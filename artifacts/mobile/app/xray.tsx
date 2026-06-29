@@ -21,8 +21,9 @@ import Markdown from "react-native-markdown-display";
 import * as Haptics from "expo-haptics";
 
 import { useColors } from "@/hooks/useColors";
-import { auth } from "@/lib/firebase";
-import { analyzeDocumentNatively } from "@/lib/xray";
+import { auth, db } from "@/lib/firebase";
+import { getStorage, ref, uploadBytes } from "firebase/storage";
+import { doc, onSnapshot } from "firebase/firestore";
 
 export default function XRayScreen() {
   const colors = useColors();
@@ -47,11 +48,6 @@ export default function XRayScreen() {
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const asset = result.assets[0];
         
-        if (asset.fileSize && asset.fileSize > 5 * 1024 * 1024) {
-          Alert.alert("File Too Large", "X-Ray Matrix is designed for instant snapshots. Please select an image smaller than 5MB.");
-          return;
-        }
-
         setSelectedFile({
           uri: asset.uri,
           name: asset.fileName || "scan.jpg",
@@ -74,11 +70,6 @@ export default function XRayScreen() {
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const asset = result.assets[0];
         
-        if (asset.size && asset.size > 5 * 1024 * 1024) {
-          Alert.alert("File Too Large", "X-Ray Matrix is designed for single-page instant snapshots. Please upload a file smaller than 5MB. Use Cloud Vault for larger PDFs.");
-          return;
-        }
-
         setSelectedFile({
           uri: asset.uri,
           name: asset.name,
@@ -105,21 +96,39 @@ export default function XRayScreen() {
         return;
       }
 
-      // Native analysis! No more localhost backend required.
-      const data = await analyzeDocumentNatively(
-        selectedFile.uri, 
-        selectedFile.type, 
-        subject,
-        user.uid
-      );
-
-      setParsedData(data);
-      setModalVisible(true);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      // Cloud Analysis: Upload to Firebase Storage and let Cloud Functions extract it!
+      const response = await fetch(selectedFile.uri);
+      const blob = await response.blob();
+      
+      const storage = getStorage();
+      const sanitizedName = selectedFile.name.replace(/[^a-zA-Z0-9.]/g, '_');
+      const timestamp = Date.now();
+      const fileName = `${timestamp}_${sanitizedName}`;
+      const storageRef = ref(storage, `xray-uploads/${user.uid}/${subject}/${fileName}`);
+      
+      await uploadBytes(storageRef, blob);
+      
+      const jobId = fileName.substring(0, fileName.lastIndexOf('.')) || fileName;
+      
+      const unsubscribe = onSnapshot(doc(db, "xray_jobs", jobId), (snapshot) => {
+        if (snapshot.exists()) {
+          const jobData = snapshot.data();
+          if (jobData.status === 'COMPLETE') {
+             setParsedData(jobData.results);
+             setModalVisible(true);
+             setIsUploading(false);
+             unsubscribe();
+             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          } else if (jobData.status === 'ERROR') {
+             Alert.alert("Analysis Failed", jobData.error || "Cloud extraction failed.");
+             setIsUploading(false);
+             unsubscribe();
+          }
+        }
+      });
       
     } catch (err: any) {
-      Alert.alert("Analysis Failed", err.message || "Could not reach the X-Ray Analysis Engine.");
-    } finally {
+      Alert.alert("Upload Failed", err.message || "Could not upload file to X-Ray Cloud Engine.");
       setIsUploading(false);
     }
   }
