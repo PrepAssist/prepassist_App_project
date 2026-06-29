@@ -447,15 +447,21 @@ export default function QuizSessionScreen() {
           })}
         </View>
 
-        {revealed && (
+        {revealed && (() => {
+          const isAnswerCorrect = selected === current.correctIndex;
+          const bg = isAnswerCorrect ? colors.success + "10" : colors.destructive + "10";
+          const border = isAnswerCorrect ? colors.success + "30" : colors.destructive + "30";
+          const color = isAnswerCorrect ? colors.success : colors.destructive;
+          
+          return (
           <View
             style={{
               marginTop: 20,
               padding: 16,
               borderRadius: 16,
-              backgroundColor: colors.primary + "08",
+              backgroundColor: bg,
               borderWidth: 1,
-              borderColor: colors.primary + "30",
+              borderColor: border,
             }}
           >
             <View
@@ -463,22 +469,34 @@ export default function QuizSessionScreen() {
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 8,
-                marginBottom: 8,
+                marginBottom: 12,
               }}
             >
-              <Feather name="info" size={14} color={colors.primary} />
+              <Feather name={isAnswerCorrect ? "check-circle" : "x-circle"} size={16} color={color} />
               <Text
                 style={{
-                  color: colors.primary,
+                  color: color,
                   fontFamily: "Inter_700Bold",
-                  fontSize: 12,
+                  fontSize: 14,
                   letterSpacing: 0.4,
                   textTransform: "uppercase",
                 }}
               >
-                Explanation
+                {isAnswerCorrect ? "Correct!" : "Incorrect"}
               </Text>
             </View>
+
+            {!isAnswerCorrect && (
+              <View style={{ marginBottom: 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.destructive + "20" }}>
+                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: colors.destructive, marginBottom: 4 }}>
+                  The correct answer is:
+                </Text>
+                <Text style={{ fontFamily: "Inter_500Medium", fontSize: 14, color: colors.foreground }}>
+                  {String.fromCharCode(65 + current.correctIndex)}. {current.options[current.correctIndex]}
+                </Text>
+              </View>
+            )}
+
             <Text
               style={{
                 color: colors.foreground,
@@ -487,10 +505,12 @@ export default function QuizSessionScreen() {
                 lineHeight: 21,
               }}
             >
+              <Text style={{ fontFamily: "Inter_700Bold", color: color }}>Explanation: </Text>
               {current.explanation}
             </Text>
           </View>
-        )}
+          );
+        })()}
       </ScrollView>
 
       <View
