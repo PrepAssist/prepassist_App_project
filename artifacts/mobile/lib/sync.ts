@@ -241,6 +241,25 @@ export async function fetchUserArticles(userId: string): Promise<SavedArticle[]>
   }
 }
 
+export function subscribeUserArticles(userId: string, callback: (articles: SavedArticle[]) => void): (() => void) {
+  const q = query(collection(db, "saved_websites"), where("userId", "==", userId));
+  return onSnapshot(q, (snap) => {
+    const existing: SavedArticle[] = [];
+    snap.forEach((docSnap) => {
+      const data = docSnap.data();
+      existing.push({
+        id: docSnap.id,
+        title: data.title || data.domain || "Article",
+        url: data.url || "",
+        savedAt: data.dateAdded || Date.now(),
+        content: data.content,
+        extractedAt: data.extractedAt
+      });
+    });
+    callback(existing.sort((a, b) => b.savedAt - a.savedAt));
+  });
+}
+
 export async function saveArticleDb(article: SavedArticle, userId: string): Promise<void> {
   try {
     const payload = {

@@ -229,6 +229,7 @@ import {
   fetchUserNotes, 
   subscribeUserNotes,
   fetchUserArticles, 
+  subscribeUserArticles,
   fetchUserChats,
   subscribeUserChats,
   fetchUserEvaluations,
@@ -268,12 +269,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let unsubscribeNotes: (() => void) | undefined;
     let unsubscribeChats: (() => void) | undefined;
+    let unsubscribeArticles: (() => void) | undefined;
 
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
         setUserNameState(user.displayName || "Aspirant");
         
-        // Start real-time listeners for Notes and RAG pipeline
+        // Start real-time listeners for Notes, Chats, and Articles
         unsubscribeNotes = subscribeUserNotes(user.uid, (notesData) => {
           setTrackerNotes(notesData);
         });
@@ -281,25 +283,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           setDocuments(chatsData.docs);
           setChats(chatsData.chats);
         });
+        unsubscribeArticles = subscribeUserArticles(user.uid, (articlesData) => {
+          setSavedArticles(articlesData);
+        });
 
         try {
           const [
             quizzesData,
             mindmapsData,
-            articlesData,
             evaluationsData,
             studyData
           ] = await Promise.all([
             fetchUserQuizzes(user.uid),
             fetchUserMindmaps(user.uid),
-            fetchUserArticles(user.uid),
             fetchUserEvaluations(user.uid),
             fetchWeeklyStudyData(user.uid)
           ]);
 
           setQuizzes(quizzesData);
           setMindmaps(mindmapsData);
-          setSavedArticles(articlesData);
           setEvaluations(evaluationsData);
           setWeeklyStudyData(studyData);
         } catch (error) {
@@ -308,6 +310,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } else {
         if (unsubscribeNotes) unsubscribeNotes();
         if (unsubscribeChats) unsubscribeChats();
+        if (unsubscribeArticles) unsubscribeArticles();
         
         // Clear state on logout
         setDocuments([]);
