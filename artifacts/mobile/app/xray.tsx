@@ -358,7 +358,7 @@ const s = StyleSheet.create({
     padding: 20,
   },
   infoRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 },
-  infoTitle: { color: "#A5B4FC", fontSize: 13, fontFamily: "Inter_800ExtraBold", textTransform: "uppercase", tracking: 1 },
+  infoTitle: { color: "#A5B4FC", fontSize: 13, fontFamily: "Inter_800ExtraBold", textTransform: "uppercase", letterSpacing: 1 },
   infoDesc: { color: "#E0E7FF", fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 22 },
 
   modalRoot: { flex: 1 },
