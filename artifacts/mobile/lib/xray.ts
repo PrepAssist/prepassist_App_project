@@ -1,3 +1,4 @@
+import { fetch as expoFetch } from "expo/fetch";
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { readAsStringAsync } from 'expo-file-system/legacy';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
@@ -19,7 +20,7 @@ export async function analyzeDocumentNatively(uri: string, mimeType: string, sub
   // 2. Extract text using Gemini Vision natively
   let extractedText = "";
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" }, { customFetch: expoFetch });
     const prompt = "Extract literally all textual data, words, numbers, and references exactly as written from this document or image. Provide only the raw transcription.";
     
     const config = {
@@ -74,7 +75,7 @@ export async function analyzeDocumentNatively(uri: string, mimeType: string, sub
     - NEVER use conversational filler. OUTPUT ONLY flat JSON strings for the 5 requested keys. Do not nest objects.`
   };
 
-  const model2 = genAI.getGenerativeModel(modelOptions);
+  const model2 = genAI.getGenerativeModel(modelOptions, { customFetch: expoFetch });
   const result2 = await model2.generateContent(agentPrompt);
   const responseText = result2.response.text().trim();
   
