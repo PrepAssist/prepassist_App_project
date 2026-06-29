@@ -46,6 +46,12 @@ export default function XRayScreen() {
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const asset = result.assets[0];
+        
+        if (asset.fileSize && asset.fileSize > 5 * 1024 * 1024) {
+          Alert.alert("File Too Large", "X-Ray Matrix is designed for instant snapshots. Please select an image smaller than 5MB.");
+          return;
+        }
+
         setSelectedFile({
           uri: asset.uri,
           name: asset.fileName || "scan.jpg",
@@ -67,6 +73,12 @@ export default function XRayScreen() {
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const asset = result.assets[0];
+        
+        if (asset.size && asset.size > 5 * 1024 * 1024) {
+          Alert.alert("File Too Large", "X-Ray Matrix is designed for single-page instant snapshots. Please upload a file smaller than 5MB. Use Cloud Vault for larger PDFs.");
+          return;
+        }
+
         setSelectedFile({
           uri: asset.uri,
           name: asset.name,
@@ -200,7 +212,7 @@ export default function XRayScreen() {
                 <Feather name="cpu" size={18} color="#fff" />
               )}
               <Text style={s.analyzeBtnText}>
-                {isUploading ? "Constructing Matrix..." : "Execute Analysis"}
+                {isUploading ? "Constructing Matrix... (this takes a moment)" : "Execute Analysis"}
               </Text>
             </TouchableOpacity>
           )}
