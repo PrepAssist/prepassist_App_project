@@ -214,7 +214,9 @@ export default function QuizScreen() {
 
     setQuizDocGenerating(true);
     try {
-      const questions = await generateQuiz(quizDoc.title, quizDocCount, {
+      const questions = await generateQuiz({
+        topic: quizDoc.title,
+        count: quizDocCount,
         documentTitle: quizDoc.title,
         documentChunks: quizDoc.chunks,
       });
@@ -269,7 +271,7 @@ export default function QuizScreen() {
 
     setGenerating(true);
     try {
-      const questions = await generateQuiz(t, count);
+      const questions = await generateQuiz({ topic: t, count });
       if (!questions.length) {
         Alert.alert(
           "Couldn't generate questions",

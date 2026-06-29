@@ -76,7 +76,7 @@ export default function VaultChatScreen() {
           retrievedChunks,
           history,
         },
-        (_delta, full) => {
+        (full) => {
           updateChatMessage(doc.id, placeholder.id, { text: full });
         },
       );

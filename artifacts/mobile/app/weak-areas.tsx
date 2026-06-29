@@ -224,7 +224,7 @@ export default function WeakAreasScreen() {
   const drillTopic = async (label: string) => {
     setDrilling(label);
     try {
-      const questions = await generateQuiz(label, 10);
+      const questions = await generateQuiz({ topic: label, count: 10 });
       if (!questions.length) {
         Alert.alert(
           "No questions",

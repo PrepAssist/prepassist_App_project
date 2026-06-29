@@ -24,6 +24,7 @@ import { useColors } from "@/hooks/useColors";
 import { auth, db } from "@/lib/firebase";
 import { getStorage, ref, uploadBytes } from "firebase/storage";
 import { doc, onSnapshot } from "firebase/firestore";
+import { getFunctions, httpsCallable } from "firebase/functions";
 
 export default function XRayScreen() {
   const colors = useColors();
@@ -32,7 +33,11 @@ export default function XRayScreen() {
   const [selectedFile, setSelectedFile] = useState<{ uri: string; name: string; type: string } | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [parsedData, setParsedData] = useState<any | null>(null);
+  const [textReadyData, setTextReadyData] = useState<any | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
+  const [explainModalVisible, setExplainModalVisible] = useState(false);
+  const [explainingSentence, setExplainingSentence] = useState<string | null>(null);
+  const [explanation, setExplanation] = useState<string | null>(null);
 
   const CORE_SUBJECTS = ["Polity", "History", "Economy", "Geography", "Environment", "Science"];
   const [subject, setSubject] = useState(CORE_SUBJECTS[0]);
@@ -113,7 +118,12 @@ export default function XRayScreen() {
       const unsubscribe = onSnapshot(doc(db, "xray_jobs", jobId), (snapshot) => {
         if (snapshot.exists()) {
           const jobData = snapshot.data();
-          if (jobData.status === 'COMPLETE') {
+          if (jobData.status === 'TEXT_READY') {
+             setTextReadyData(jobData);
+             setModalVisible(true);
+             // We do NOT unsubscribe here because COMPLETE is still coming!
+          } else if (jobData.status === 'COMPLETE') {
+             setTextReadyData(jobData);
              setParsedData(jobData.results);
              setModalVisible(true);
              setIsUploading(false);
@@ -130,6 +140,27 @@ export default function XRayScreen() {
     } catch (err: any) {
       Alert.alert("Upload Failed", err.message || "Could not upload file to X-Ray Cloud Engine.");
       setIsUploading(false);
+    }
+  }
+
+  async function explainSentence(sentence: string) {
+    Haptics.selectionAsync();
+    setExplainingSentence(sentence);
+    setExplanation(null);
+    setExplainModalVisible(true);
+    
+    try {
+       const functions = getFunctions();
+       const explainCall = httpsCallable(functions, 'xraySentenceExplain');
+       const result = await explainCall({ 
+          sentence, 
+          subject, 
+          surroundingContext: textReadyData?.extractedText?.substring(0, 500) 
+       }) as any;
+       setExplanation(result.data.explanation);
+       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (e: any) {
+       setExplanation("Failed to load explanation: " + e.message);
     }
   }
 
@@ -249,7 +280,11 @@ export default function XRayScreen() {
         visible={modalVisible}
         animationType="slide"
         presentationStyle="pageSheet"
-        onRequestClose={() => setModalVisible(false)}
+        onRequestClose={() => {
+           setModalVisible(false);
+           setParsedData(null);
+           setTextReadyData(null);
+        }}
       >
         <SafeAreaView style={[s.modalRoot, { backgroundColor: colors.background }]} edges={["top"]}>
           <View style={[s.modalHeader, { borderBottomColor: colors.border }]}>
@@ -259,20 +294,87 @@ export default function XRayScreen() {
             </TouchableOpacity>
           </View>
           <ScrollView style={s.modalScroll} contentContainerStyle={s.modalContent}>
+            
+            {/* 1. Show Extracted Text Sentences Early */}
+            {textReadyData?.extractedSentences && (
+              <View style={s.sentencesContainer}>
+                 <Text style={[s.sectionTitle, { color: colors.foreground }]}>Extracted Text</Text>
+                 <Text style={[s.sectionSub, { color: colors.mutedForeground }]}>
+                    Tap any sentence for an instant AI explanation.
+                 </Text>
+                 <View style={s.sentencesFlow}>
+                    {textReadyData.extractedSentences.map((sentence: string, i: number) => (
+                       <TouchableOpacity key={i} onPress={() => explainSentence(sentence)}>
+                          <Text style={[s.sentenceText, { color: colors.foreground }]}>{sentence} </Text>
+                       </TouchableOpacity>
+                    ))}
+                 </View>
+              </View>
+            )}
+
+            {/* 2. Show spinner if waiting for FULL ANALYSIS */}
+            {!parsedData && textReadyData && (
+              <View style={s.waitingBox}>
+                 <ActivityIndicator color={colors.primary} size="small" />
+                 <Text style={[s.waitingText, { color: colors.primary }]}>Synthesizing Deep Dive Analysis...</Text>
+              </View>
+            )}
+
+            {/* 3. Show Final Analysis once available */}
             {parsedData && (
-              <Markdown style={{ body: { color: colors.foreground, fontSize: 16, lineHeight: 24 } }}>
-                {parsedData.content || parsedData.analysis || 
-                  [
-                    parsedData.deep_dive && `## 🔍 Deep Dive\n${parsedData.deep_dive}`,
-                    parsedData.current_affairs && `## 📰 Current Affairs\n${parsedData.current_affairs}`,
-                    parsedData.prelims_practice && `## 📝 Prelims Practice\n${parsedData.prelims_practice}`,
-                    parsedData.history && `## ⏳ Historical Context\n${parsedData.history}`,
-                    parsedData.references && `## 📚 References\n${parsedData.references}`
-                  ].filter(Boolean).join('\n\n---\n\n') || "No analysis content found."}
-              </Markdown>
+              <View style={s.analysisContainer}>
+                 <Text style={[s.sectionTitle, { color: colors.foreground, marginTop: 24, marginBottom: 12 }]}>Deep Dive Analysis</Text>
+                 <Markdown style={{ body: { color: colors.foreground, fontSize: 16, lineHeight: 24 } }}>
+                   {parsedData.content || parsedData.analysis || 
+                     [
+                       parsedData.deep_dive && `## 🔍 Deep Dive\n${parsedData.deep_dive}`,
+                       parsedData.current_affairs && `## 📰 Current Affairs\n${parsedData.current_affairs}`,
+                       parsedData.prelims_practice && `## 📝 Prelims Practice\n${parsedData.prelims_practice}`,
+                       parsedData.history && `## ⏳ Historical Context\n${parsedData.history}`,
+                       parsedData.references && `## 📚 References\n${parsedData.references}`
+                     ].filter(Boolean).join('\n\n---\n\n') || "No analysis content found."}
+                 </Markdown>
+              </View>
             )}
           </ScrollView>
         </SafeAreaView>
+      </Modal>
+
+      {/* Sentence Explanation Modal */}
+      <Modal
+        visible={explainModalVisible}
+        animationType="fade"
+        transparent={true}
+        onRequestClose={() => setExplainModalVisible(false)}
+      >
+        <View style={s.explainOverlay}>
+           <View style={[s.explainCard, { backgroundColor: colors.background, borderColor: colors.border }]}>
+             <View style={s.explainHeader}>
+                <Feather name="book-open" size={20} color={colors.primary} />
+                <Text style={[s.explainTitle, { color: colors.foreground }]}>Sentence Mentorship</Text>
+                <TouchableOpacity onPress={() => setExplainModalVisible(false)} style={s.closeBtn}>
+                   <Feather name="x" size={20} color={colors.foreground} />
+                </TouchableOpacity>
+             </View>
+             
+             <View style={s.explainQuoteBox}>
+                <Text style={[s.explainQuote, { color: colors.mutedForeground }]}>"{explainingSentence}"</Text>
+             </View>
+
+             <ScrollView style={s.explainContentScroll}>
+                {!explanation ? (
+                   <View style={s.explainLoading}>
+                      <ActivityIndicator color={colors.primary} size="large" />
+                      <Text style={[s.explainLoadingText, { color: colors.primary }]}>Fetching mentorship breakdown...</Text>
+                   </View>
+                ) : (
+                   <Markdown style={{ body: { color: colors.foreground, fontSize: 15, lineHeight: 24 } }}>
+                      {explanation}
+                   </Markdown>
+                )}
+             </ScrollView>
+           </View>
+        </View>
       </Modal>
     </View>
   );
@@ -395,4 +497,24 @@ const s = StyleSheet.create({
   closeBtn: { padding: 4 },
   modalScroll: { flex: 1 },
   modalContent: { padding: 20, paddingBottom: 60 },
+
+  sentencesContainer: { marginBottom: 20 },
+  sectionTitle: { fontSize: 20, fontFamily: "Inter_800ExtraBold" },
+  sectionSub: { fontSize: 13, fontFamily: "Inter_500Medium", marginBottom: 16, marginTop: 4 },
+  sentencesFlow: { flexDirection: "row", flexWrap: "wrap" },
+  sentenceText: { fontSize: 16, fontFamily: "Inter_400Regular", lineHeight: 26, textDecorationLine: "underline", textDecorationColor: "rgba(100,100,100,0.2)" },
+  
+  waitingBox: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16, backgroundColor: "rgba(79, 70, 229, 0.1)", borderRadius: 12, marginTop: 12 },
+  waitingText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  analysisContainer: { marginTop: 12 },
+
+  explainOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", padding: 20 },
+  explainCard: { borderRadius: 24, padding: 20, borderWidth: 1, maxHeight: "80%", shadowColor: "#000", shadowOpacity: 0.2, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
+  explainHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 16 },
+  explainTitle: { flex: 1, fontSize: 18, fontFamily: "Inter_700Bold" },
+  explainQuoteBox: { backgroundColor: "rgba(0,0,0,0.03)", padding: 12, borderRadius: 12, borderLeftWidth: 4, borderLeftColor: "#4F46E5", marginBottom: 16 },
+  explainQuote: { fontSize: 14, fontFamily: "Inter_400Regular", fontStyle: "italic", lineHeight: 20 },
+  explainContentScroll: { flexGrow: 0 },
+  explainLoading: { alignItems: "center", justifyContent: "center", paddingVertical: 40, gap: 16 },
+  explainLoadingText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
 });

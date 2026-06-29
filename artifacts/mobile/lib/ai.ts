@@ -2,6 +2,7 @@ import { fetch as expoFetch } from "expo/fetch";
 import { Platform } from "react-native";
 import * as LegacyFileSystem from "expo-file-system/legacy";
 import { auth } from "./firebase";
+import { getFunctions, httpsCallable } from "firebase/functions";
 
 import type { QuizQuestion } from "@/contexts/AppContext";
 
@@ -47,8 +48,14 @@ export type RagParams = {
 };
 
 export async function ragAnswer(params: RagParams): Promise<string> {
-  const { answer } = await callApi<{ answer: string }>("/rag", params);
-  return answer || "I couldn't generate a response. Please try again.";
+  const functions = getFunctions();
+  const ragCall = httpsCallable(functions, 'ragAnswer');
+  try {
+    const result = await ragCall(params) as any;
+    return result.data.answer || "I couldn't generate a response. Please try again.";
+  } catch (e: any) {
+    throw new Error(`RAG failed: ${e.message}`);
+  }
 }
 
 export async function extractPdfChunks(pdfBase64: string): Promise<{
@@ -126,64 +133,16 @@ export function bm25Retrieve(
 
 export async function ragAnswerStream(
   params: RagParams,
-  onToken: (delta: string, full: string) => void,
-): Promise<string> {
-  const res = await expoFetch(`${API_BASE}/ai/rag/stream`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "text/event-stream",
-    },
-    body: JSON.stringify(params),
-  });
-  if (!res.ok || !res.body) {
-    throw new Error(`rag stream failed (${res.status})`);
-  }
-
-  const reader = (res.body as ReadableStream<Uint8Array>).getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-  let full = "";
-
+  onChunk: (chunk: string) => void
+): Promise<void> {
+  // STREAMING is not supported natively via Firebase Callable Functions.
+  // We will call the standard ragAnswer function and return the full text block.
   try {
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-
-      let sepIdx: number;
-      while ((sepIdx = buffer.indexOf("\n\n")) !== -1) {
-        const rawEvent = buffer.slice(0, sepIdx);
-        buffer = buffer.slice(sepIdx + 2);
-
-        for (const line of rawEvent.split("\n")) {
-          if (!line.startsWith("data:")) continue;
-          const payload = line.slice(5).trim();
-          if (!payload) continue;
-          try {
-            const parsed = JSON.parse(payload) as {
-              content?: string;
-              done?: boolean;
-              error?: string;
-            };
-            if (parsed.error) throw new Error(parsed.error);
-            if (parsed.content) {
-              full += parsed.content;
-              onToken(parsed.content, full);
-            }
-          } catch (e) {
-            if (e instanceof Error && e.message) throw e;
-          }
-        }
-      }
-    }
-  } finally {
-    try {
-      reader.releaseLock();
-    } catch {}
+    const answer = await ragAnswer(params);
+    onChunk(answer);
+  } catch (err: any) {
+    throw new Error(`Stream fallback failed: ${err.message}`);
   }
-
-  return full || "I couldn't generate a response. Please try again.";
 }
 
 export type MainsScores = {
@@ -217,17 +176,10 @@ export async function evaluateMains(params: {
   mimeType?: string;
   answerText?: string;
 }): Promise<MainsResult> {
-  const { evaluation } = await callApi<{
-    evaluation: {
-      totalScore?: number;
-      band?: string;
-      rubric?: { name: string; score: number; comment: string }[];
-      strengths?: string[];
-      improvements?: string[];
-      rankerInsight?: string;
-      modelIntro?: string;
-    };
-  }>("/ai/evaluate", params);
+  const functions = getFunctions();
+  const evaluateMainsCall = httpsCallable(functions, 'evaluateMains');
+  const result = await evaluateMainsCall(params) as any;
+  const evaluation = result.data.evaluation;
 
   const scores: MainsScores = {
     structure: 0,
@@ -331,41 +283,27 @@ export function sampleChunksForQuiz(
   return result;
 }
 
-export async function generateQuiz(
-  topic: string,
-  count: number,
-  opts?: { documentTitle?: string; documentChunks?: string[] },
-): Promise<QuizQuestion[]> {
-  const body: Record<string, unknown> = { topic, difficulty: "Medium", numQuestions: count };
-  
-  if (opts?.documentTitle && opts.documentChunks?.length) {
-    body.documentTitle = opts.documentTitle;
-    body.documentPassages = sampleChunksForQuiz(opts.documentChunks);
+export async function generateQuiz(params: {
+  topic?: string;
+  count?: number;
+  documentTitle?: string;
+  documentPassages?: string[];
+}): Promise<QuizQuestion[]> {
+  const functions = getFunctions();
+  const generateQuizCall = httpsCallable(functions, 'generateQuiz');
+  try {
+    const result = await generateQuizCall(params) as any;
+    return (result.data.questions || []).map((q: any) => ({
+      id: q.id || uid(),
+      prompt: q.prompt || q.question || "",
+      options: Array.isArray(q.options) ? q.options : [],
+      correctIndex: typeof q.correctIndex === "number" ? q.correctIndex : 0,
+      explanation: q.explanation || "",
+      subtopic: q.subtopic || q.topic || "",
+    }));
+  } catch (err: any) {
+    throw new Error(`Quiz generation failed: ${err.message}`);
   }
-  
-  const { results } = await callApi<{
-    results: {
-      questionText: string;
-      options: { id: string; text: string }[];
-      correctOptionId: string;
-      explanation: string;
-    }[];
-  }>("/quiz/generate-ai", body);
-
-  return (results ?? [])
-    .filter(q => typeof q.questionText === "string" && Array.isArray(q.options) && q.options.length >= 4)
-    .map(q => {
-      const correctIndex = Math.max(0, q.options.findIndex(o => o.id && q.correctOptionId && String(o.id).toLowerCase() === String(q.correctOptionId).toLowerCase()));
-      
-      return {
-        id: uid(),
-        prompt: q.questionText,
-        options: q.options.map(o => o.text),
-        correctIndex: correctIndex,
-        explanation: q.explanation || "",
-        subtopic: topic,
-      };
-    });
 }
 
 export async function extractQuizFromPdf(
@@ -442,10 +380,14 @@ export async function extractQuizFromPdf(
 import { uploadNoteStorage } from "./cloud_notes";
 
 export async function notesExtractOcr(base64Image: string): Promise<string> {
-  const { text } = await callApi<{ text: string }>("/notes/extract-ocr", {
-    base64Image,
-  });
-  return text ?? "";
+  const functions = getFunctions();
+  const extractOcrCall = httpsCallable(functions, 'notesExtractOcr');
+  try {
+    const result = await extractOcrCall({ base64Image }) as any;
+    return result.data.text ?? "";
+  } catch (err: any) {
+    throw new Error(`OCR extraction failed: ${err.message}`);
+  }
 }
 
 export async function notesExtractPdf(fileInfo: { uri: string; name?: string; base64?: string }): Promise<{ text: string; pages?: number }> {
@@ -464,10 +406,11 @@ export async function notesExtractPdf(fileInfo: { uri: string; name?: string; ba
       // 2. Append dummy .pdf so prepassist-web-v2's url.toLowerCase().endsWith('.pdf') check passes
       const finalUrl = publicUrl.includes("?") ? `${publicUrl}&ext=.pdf` : `${publicUrl}?ext=.pdf`;
 
-      // 3. Call the extract-url endpoint instead of extract-pdf
-      const { text } = await callApi<{ text: string }>("/notes/extract-url", {
-        url: finalUrl
-      });
+      // 3. Call the Firebase extractUrl endpoint
+      const functions = getFunctions();
+      const extractUrlCall = httpsCallable(functions, 'notesExtractUrl');
+      const result = await extractUrlCall({ url: finalUrl }) as any;
+      const text = result.data.text;
 
       let extractedText = text;
       if (extractedText && extractedText.length > 400_000) {
@@ -497,11 +440,25 @@ export async function notesExtractPdf(fileInfo: { uri: string; name?: string; ba
 }
 
 export async function notesExtractUrl(url: string): Promise<{ text: string; title?: string }> {
-  return callApi<{ text: string; title?: string }>("/notes/extract-url", { url });
+  const functions = getFunctions();
+  const extractUrlCall = httpsCallable(functions, 'notesExtractUrl');
+  try {
+    const result = await extractUrlCall({ url }) as any;
+    return { text: result.data.text, title: result.data.title };
+  } catch (err: any) {
+    throw new Error(`URL extraction failed: ${err.message}`);
+  }
 }
 
 export async function notesGenerate(topic: string): Promise<{ text: string; title: string }> {
-  return callApi<{ text: string; title: string }>("/notes/generate", { topic });
+  const functions = getFunctions();
+  const generateNotesCall = httpsCallable(functions, 'notesGenerate');
+  try {
+    const result = await generateNotesCall({ topic }) as any;
+    return { text: result.data.text, title: result.data.title };
+  } catch (err: any) {
+    throw new Error(`Note generation failed: ${err.message}`);
+  }
 }
 
 export function pickRandomTopic() {
