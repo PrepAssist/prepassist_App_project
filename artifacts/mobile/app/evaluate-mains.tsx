@@ -14,6 +14,7 @@ import {
   TextInput,
   View,
   TouchableOpacity,
+  ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -459,7 +460,9 @@ export default function EvaluateMainsScreen() {
                         {hist.question}
                       </Text>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                        <Pill label={`Target: ${hist.wordCount}`} color="#8B5A2B" background="#F3EFE9" />
+                        <View style={{ backgroundColor: "#F3EFE9", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 }}>
+                           <Text style={{ color: "#8B5A2B", fontSize: 10, fontFamily: "Inter_700Bold" }}>Target: {hist.wordCount}</Text>
+                        </View>
                         <View style={[styles.inputTypePill, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
                           <Feather name={hist.imageUri ? "image" : "pen-tool"} size={12} color={colors.accent} />
                           <Text style={[styles.inputTypePillText, { color: colors.mutedForeground }]}>
