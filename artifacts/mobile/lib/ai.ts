@@ -16,7 +16,7 @@ async function callApi<T>(path: string, body: unknown): Promise<T> {
   const user = auth.currentUser;
   const token = user ? await user.getIdToken() : "";
 
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await expoFetch(`${API_BASE}${path}`, {
     method: "POST",
     headers: { 
       "Content-Type": "application/json", 

@@ -192,9 +192,15 @@ export default function ArticlesScreen() {
             ? `## ${article.title}\n\n${text}`
             : text,
         );
-      } catch {
+      } catch (err: any) {
+        let msg = err.message || "Unknown error";
+        if (msg.includes('Could not extract meaningful content')) {
+          msg = "The page may require login, be paywalled, or block bots.";
+        } else if (msg.includes('Network request failed')) {
+          msg = "Network timed out. The URL might be taking too long to extract.";
+        }
         setExtractError(
-          `Failed to extract "${article.title}". Check the URL and try again.`,
+          `Failed to extract "${article.title}". ${msg}`
         );
         setIsExtracting(false);
         return;
