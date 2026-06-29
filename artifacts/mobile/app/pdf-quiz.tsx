@@ -168,8 +168,8 @@ export default function PdfQuizScreen() {
         });
       });
 
-      // Apply maxQuestions cap client-side as a safety net
-      const cappedRaw = rawQuestions.slice(0, maxQuestions);
+      // Remove maxQuestions cap to allow at least 100 or more questions to appear natively
+      const cappedRaw = rawQuestions;
       const questions = cappedRaw.map((q) => {
         const mappedOptions = Array.isArray(q.options) 
            ? q.options.map((o: any) => o.text || String(o)) 
@@ -581,69 +581,7 @@ export default function PdfQuizScreen() {
               </View>
             </Pressable>
 
-            {/* Max questions cap */}
-            <Text
-              style={{
-                color: colors.mutedForeground,
-                fontFamily: "Inter_600SemiBold",
-                fontSize: 11,
-                letterSpacing: 0.6,
-                marginBottom: 4,
-              }}
-            >
-              MAX QUESTIONS CAP
-            </Text>
-            <Text
-              style={{
-                color: colors.mutedForeground,
-                fontFamily: "Inter_400Regular",
-                fontSize: 12,
-                marginBottom: 10,
-              }}
-            >
-              All questions found in the PDF will be extracted — cap only limits
-              the final count.
-            </Text>
-            <View style={{ flexDirection: "row", gap: 8, marginBottom: 20 }}>
-              {MAX_OPTIONS.map((cap) => {
-                const active = maxQuestions === cap;
-                return (
-                  <Pressable
-                    key={cap}
-                    onPress={() => setMaxQuestions(cap)}
-                    style={{
-                      flex: 1,
-                      paddingVertical: 14,
-                      borderRadius: 14,
-                      borderWidth: 1.5,
-                      borderColor: active ? colors.primary : colors.border,
-                      backgroundColor: active ? colors.primary + "10" : colors.card,
-                      alignItems: "center",
-                    }}
-                  >
-                    <Text
-                      style={{
-                        color: active ? colors.primary : colors.foreground,
-                        fontFamily: "Inter_700Bold",
-                        fontSize: 20,
-                      }}
-                    >
-                      {cap === 150 ? "All" : cap}
-                    </Text>
-                    <Text
-                      style={{
-                        color: active ? colors.primary : colors.mutedForeground,
-                        fontFamily: "Inter_500Medium",
-                        fontSize: 10,
-                        marginTop: 2,
-                      }}
-                    >
-                      {cap === 150 ? "up to 150" : "questions"}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+
 
             {/* Tips box */}
             <View
