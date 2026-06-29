@@ -44,7 +44,7 @@ export async function analyzeDocumentNatively(uri: string, mimeType: string, sub
   const agentPrompt = `
     I have just submitted a parsed document to you relating to ${subject}.
     Extracted Document Text:
-    "${extractedText.substring(0, 3000)}"
+    "${extractedText.substring(0, 15000)}"
     
     Using the "UPSC Master Mentor" methodology:
     Analyze this text strictly from a UPSC Civil Services perspective.
@@ -78,13 +78,30 @@ export async function analyzeDocumentNatively(uri: string, mimeType: string, sub
   const result2 = await model2.generateContent(agentPrompt);
   const responseText = result2.response.text().trim();
   
-  let crewPayload;
-  try {
-    crewPayload = JSON.parse(responseText);
-  } catch(e) {
-    console.error("JSON Parse Error. Raw Output:", responseText);
-    throw new Error("Generative Engine failed to structure JSON natively.");
-  }
+  const parseJsonSafely = (text: string) => {
+    let parsedObj = null;
+    try {
+        parsedObj = JSON.parse(text);
+        if (parsedObj && typeof parsedObj === 'object') return parsedObj;
+    } catch (err) {}
+
+    const regex = /\{\s*\"deep_dive\"[\s\S]*\}\s*$/g;
+    let match;
+    while ((match = regex.exec(text)) !== null) {
+        try {
+            return JSON.parse(match[0]);
+        } catch (e) {}
+    }
+    return {
+        deep_dive: "Partial failure in JSON parsing.",
+        current_affairs: "",
+        prelims_practice: "",
+        history: "",
+        references: ""
+    };
+  };
+
+  const crewPayload = parseJsonSafely(responseText);
   
   const enforceString = (val: any): string => {
     if (typeof val === 'string') return val;
