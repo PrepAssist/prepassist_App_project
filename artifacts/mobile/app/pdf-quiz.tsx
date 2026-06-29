@@ -23,7 +23,7 @@ import { useColors } from "@/hooks/useColors";
 import { extractQuizFromPdf } from "@/lib/ai";
 import { useAuth } from "@/contexts/AuthContext";
 import { auth, db, storage } from "@/lib/firebase";
-import { doc, updateDoc, increment, onSnapshot } from "firebase/firestore";
+import { doc, setDoc, updateDoc, increment, onSnapshot } from "firebase/firestore";
 import { ref, uploadBytesResumable } from "firebase/storage";
 
 const MAX_OPTIONS = [50, 100, 150] as const;
@@ -129,11 +129,20 @@ export default function PdfQuizScreen() {
       const jobId = `job_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
       const storageRef = ref(storage, `extract-quiz/${userId}/English/${jobId}.pdf`);
 
-      // 1. Convert URI to blob natively
+      // 1. Create the quiz_jobs doc with maxQuestions BEFORE uploading
+      //    so the Cloud Function knows the cap when it processes the file.
+      await setDoc(doc(db, 'quiz_jobs', jobId), {
+        status: 'PENDING',
+        maxQuestions,
+        userId,
+        createdAt: Date.now(),
+      });
+
+      // 2. Convert URI to blob natively
       const res = await fetch(pdfUri);
       const blob = await res.blob();
 
-      // 2. Upload directly to Storage (bypassing Vercel limits natively)
+      // 3. Upload directly to Storage (bypassing Vercel limits natively)
       const uploadTask = uploadBytesResumable(storageRef, blob);
       await new Promise((resolve, reject) => {
         uploadTask.on('state_changed', 
@@ -159,7 +168,9 @@ export default function PdfQuizScreen() {
         });
       });
 
-      const questions = rawQuestions.map((q) => {
+      // Apply maxQuestions cap client-side as a safety net
+      const cappedRaw = rawQuestions.slice(0, maxQuestions);
+      const questions = cappedRaw.map((q) => {
         const mappedOptions = Array.isArray(q.options) 
            ? q.options.map((o: any) => o.text || String(o)) 
            : [];

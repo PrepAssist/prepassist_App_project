@@ -77,6 +77,7 @@ router.post("/process-pdf", upload.single("pdf"), async (req, res) => {
   try {
     let buffer: Buffer;
     let languageOption = "English";
+    const cap = Math.max(10, Math.min(200, Number(req.body.maxQuestions) || 100));
 
     // Handle multipart/form-data vs application/json payload
     if (req.file) {
@@ -125,8 +126,8 @@ You MUST strictly output a valid, parsable JSON Array matching this exact schema
 ]
 
 Persona Rules:
-1. Scan the document for pre-existing multiple-choice questions (MCQs). If you find pre-existing MCQs in the PDF, extract them exactly as written.
-2. If the document does NOT contain pre-existing MCQs (e.g., it is a textbook chapter, study notes, or an article), you MUST dynamically generate 10 highly challenging, conceptual UPSC Prelims-style MCQs based strictly on the factual and analytical concepts presented in the text.
+1. Scan the document for pre-existing multiple-choice questions (MCQs). If you find pre-existing MCQs in the PDF, extract them exactly as written. Extract UP TO ${cap} questions — scan the ENTIRE document and do NOT stop early.
+2. If the document does NOT contain pre-existing MCQs (e.g., it is a textbook chapter, study notes, or an article), you MUST dynamically generate exactly ${cap} highly challenging, conceptual UPSC Prelims-style MCQs based strictly on the factual and analytical concepts presented in the text.
 3. For each question (whether extracted or generated), formulate exactly 4 distinct options (a, b, c, d), specify the correctOptionId, and write a comprehensive, highly educational UPSC academic explanation.
 4. Ensure the output is strictly a JSON array matching the schema, with absolutely no surrounding introductory or explanatory text.`;
 
@@ -150,7 +151,7 @@ Persona Rules:
        finalResults = Array.isArray(foundArray) ? foundArray : [];
     }
 
-    finalResults = normalizeQuestions(finalResults);
+    finalResults = normalizeQuestions(finalResults).slice(0, cap);
 
     if (finalResults.length < 1) {
       req.log?.warn("Failed to find MCQs. Snippet: " + aiText.substring(0, 1000));
@@ -160,7 +161,7 @@ Persona Rules:
       return;
     }
     
-    req.log?.info({ extractedCount: finalResults.length }, "quiz/process-pdf: done");
+    req.log?.info({ extractedCount: finalResults.length, cap }, "quiz/process-pdf: done");
     res.json({ results: finalResults });
 
   } catch (err: any) {
