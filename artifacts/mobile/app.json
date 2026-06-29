@@ -41,13 +41,7 @@
         "android.permission.RECORD_AUDIO",
         "android.permission.VIBRATE"
       ],
-      "usesFeatures": [
-        { "name": "android.hardware.camera", "required": false },
-        { "name": "android.hardware.camera.autofocus", "required": false },
-        { "name": "android.hardware.microphone", "required": false },
-        { "name": "android.hardware.telephony", "required": false },
-        { "name": "android.hardware.wifi", "required": false }
-      ],
+
       "intentFilters": [
         {
           "action": "android.intent.action.SEND",
