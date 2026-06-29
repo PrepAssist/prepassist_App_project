@@ -1,3 +1,10 @@
+// Firebase Auth network polyfill - must be first line before any imports
+// Fixes auth/network-request-failed when using Firebase JS SDK in Expo React Native
+if (typeof window !== "undefined" && !window.navigator.userAgent) {
+  (window.navigator as any).userAgent = "ReactNative";
+} else if (typeof global !== "undefined" && !global.navigator) {
+  (global as any).navigator = { userAgent: "ReactNative" };
+}
 import {
   Inter_400Regular,
   Inter_500Medium,

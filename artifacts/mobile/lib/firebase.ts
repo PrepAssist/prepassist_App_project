@@ -5,6 +5,21 @@ import { getAuth, initializeAuth, getReactNativePersistence } from "firebase/aut
 import ReactNativeAsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
 
+// CRITICAL: Firebase JS SDK auth module checks navigator.userAgent to determine
+// whether to use XMLHttpRequest or fetch. Without this, it fails with
+// auth/network-request-failed in Expo React Native environments.
+if (typeof window !== "undefined") {
+  if (!(window as any).navigator) (window as any).navigator = {};
+  if (!(window as any).navigator.userAgent) {
+    (window as any).navigator.userAgent = "ReactNative";
+  }
+} else if (typeof global !== "undefined") {
+  if (!(global as any).navigator) (global as any).navigator = {};
+  if (!(global as any).navigator.userAgent) {
+    (global as any).navigator.userAgent = "ReactNative";
+  }
+}
+
 // Your Firebase configuration
 const firebaseConfig = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY || "YOUR_API_KEY",
