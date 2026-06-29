@@ -4,7 +4,7 @@ import { extractText, getDocumentProxy } from "unpdf";
 
 const router: IRouter = Router();
 
-const MODEL = "gpt-5.4";
+const MODEL = "gpt-4o";
 
 const CHUNK_SIZE = 1_500;
 const CHUNK_OVERLAP = 200;
