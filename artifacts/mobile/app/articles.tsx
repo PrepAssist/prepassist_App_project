@@ -194,14 +194,16 @@ export default function ArticlesScreen() {
         );
       } catch (err: any) {
         let msg = err.message || "Unknown error";
-        if (msg.includes('Could not extract meaningful content')) {
-          msg = "The page may require login, be paywalled, or block bots.";
-        } else if (msg.includes('Network request failed')) {
-          msg = "Network timed out. The URL might be taking too long to extract.";
+        if (msg.includes("The link you provided is invalid")) {
+           setExtractError("The link you provided is invalid.");
+        } else {
+           if (msg.includes('Could not extract meaningful content')) {
+             msg = "The page may require login, be paywalled, or block bots.";
+           } else if (msg.includes('Network request failed')) {
+             msg = "Network timed out. The URL might be taking too long to extract.";
+           }
+           setExtractError(`Failed to extract "${article.title}". ${msg}`);
         }
-        setExtractError(
-          `Failed to extract "${article.title}". ${msg}`
-        );
         setIsExtracting(false);
         return;
       }

@@ -1,0 +1,169 @@
+import { auth } from "./firebase";
+import { Platform } from "react-native";
+
+// Change this based on your backend environment (localhost for iOS sim, 10.0.2.2 for Android emulator)
+const API_BASE_URL = Platform.OS === "android" ? "http://10.0.2.2:8000" : "http://localhost:8000";
+
+export async function uploadDocumentAPI(fileUri: string, fileName: string, mimeType: string) {
+    const token = await auth.currentUser?.getIdToken();
+    
+    if (!token) {
+        throw new Error("You must be logged in to upload documents.");
+    }
+
+    const formData = new FormData();
+    formData.append("file", {
+        uri: fileUri,
+        name: fileName,
+        type: mimeType
+    } as any);
+
+    const response = await fetch(`${API_BASE_URL}/upload`, {
+        method: "POST",
+        headers: {
+            "Authorization": `Bearer ${token}`
+        },
+        body: formData
+    });
+
+    if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.detail || "Upload failed");
+    }
+
+    return response.json();
+}
+
+export async function xrayProcessFileAPI(fileUri: string, fileName: string, mimeType: string) {
+    const token = await auth.currentUser?.getIdToken();
+    
+    if (!token) {
+        throw new Error("You must be logged in to use X-Ray.");
+    }
+
+    const formData = new FormData();
+    formData.append("file", {
+        uri: fileUri,
+        name: fileName,
+        type: mimeType
+    } as any);
+
+    const response = await fetch(`${API_BASE_URL}/xray/process-file`, {
+        method: "POST",
+        headers: {
+            "Authorization": `Bearer ${token}`
+        },
+        body: formData
+    });
+
+    if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error.detail || "Python X-Ray Engine Failure");
+    }
+
+    return response.json();
+}
+
+export async function evaluateMainsAPI(payload: {
+    imageBase64?: string;
+    answerText?: string;
+    questionContext: string;
+    wordLimit: number;
+    includeNotes: boolean;
+    includeCurrentAffairs: boolean;
+}) {
+    const token = await auth.currentUser?.getIdToken();
+    
+    if (!token) {
+        throw new Error("You must be logged in to evaluate answers.");
+    }
+
+    const NEXT_API_URL = Platform.OS === "android" ? "http://10.0.2.2:3000" : "http://localhost:3000";
+
+    const response = await fetch(`${NEXT_API_URL}/api/evaluate`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify(payload)
+    });
+
+    if (!response.ok) {
+        let errorMsg = "Evaluation failed";
+        try {
+            const error = await response.json();
+            errorMsg = error.detail || error.error || errorMsg;
+        } catch (e) {}
+        throw new Error(errorMsg);
+    }
+
+    return response.json();
+}
+
+export async function extractQuizAPI_RN(fileUri: string, fileName: string, language: string = "English") {
+    const token = await auth.currentUser?.getIdToken();
+    if (!token) throw new Error("You must be logged in to extract a quiz.");
+
+    const formData = new FormData();
+    formData.append("file", {
+        uri: fileUri,
+        name: fileName,
+        type: "application/pdf"
+    } as any);
+    formData.append("language", language);
+
+    const response = await fetch(`${API_BASE_URL}/quiz/process-pdf`, {
+        method: "POST",
+        headers: {
+            "Authorization": `Bearer ${token}`
+        },
+        body: formData
+    });
+
+    if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.detail || "Quiz extraction failed");
+    }
+
+    return response.json();
+}
+
+export async function extractQuizJSON_RN(pdfBase64: string, language: string = "English") {
+    const token = await auth.currentUser?.getIdToken();
+    if (!token) throw new Error("You must be logged in to extract a quiz.");
+
+    const response = await fetch(`${API_BASE_URL}/quiz/process-pdf-json`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify({ pdfBase64, language })
+    });
+
+    if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.detail || "Quiz extraction failed");
+    }
+
+    return response.json();
+}
+
+export async function notesExtractUrlAPI(url: string) {
+    const token = await auth.currentUser?.getIdToken();
+    const response = await fetch(`${API_BASE_URL}/api/extract/url`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify({ url })
+    });
+
+    if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error.detail || "FastAPI URL Extraction Failed");
+    }
+    return response.json();
+}

@@ -23,6 +23,7 @@ import {
 } from "react-native";
 import { Stack, useRouter } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { getFunctions, httpsCallable } from "firebase/functions";
 
 import {
   CORE_SUBJECTS,
@@ -536,25 +537,10 @@ INSTRUCTIONS:
 6. Explicitly retain the student's original foundational information; do not summarize the original notes away.
 7. OUTPUT STRICTLY THE RAW MARKDOWN TEXT. NO INTRODUCTIONS, NO CODE BLOCKS, NO CONVERSATIONAL CHATTER. DO NOT add any 'Sources Integrated' or footer section at the end.`;
 
-       const openRouterKey = process.env.EXPO_PUBLIC_OPENROUTER_API_KEY || "";
-
-       const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-           method: "POST",
-           headers: { 
-               "Authorization": `Bearer ${openRouterKey}`, 
-               "Content-Type": "application/json" 
-           },
-           body: JSON.stringify({
-               model: "openai/gpt-4o-mini",
-               max_tokens: 3500,
-               temperature: 0.3,
-               messages: [{ role: "user", content: prompt }]
-           })
-       });
-       
-       if (!res.ok) throw new Error("AI Merge Failed from OpenRouter");
-       const data = await res.json();
-       let mergedText = data.choices?.[0]?.message?.content || "";
+       const functions = getFunctions();
+       const mergeCall = httpsCallable(functions, 'aiMergeNotes');
+       const result = await mergeCall({ prompt }) as any;
+       let mergedText = result.data.mergedText || "";
        
        // Robustly strip outer markdown code blocks (e.g. ```markdown ... ```)
        mergedText = mergedText.replace(/^```[a-z]*\n/i, "").replace(/\n```$/, "").trim();
@@ -770,7 +756,12 @@ INSTRUCTIONS:
       if (text) setAddContent(text);
       if (title && !addTitle.trim()) setAddTitle(title);
     } catch (e: any) {
-      Alert.alert("Extraction failed", e?.message ?? "Could not extract content from that URL.");
+      const msg = e?.message || "";
+      if (msg.includes("The link you provided is invalid")) {
+         Alert.alert("Invalid Link", "The link you provided is invalid.");
+      } else {
+         Alert.alert("Extraction failed", msg || "Could not extract content from that URL.");
+      }
     } finally {
       setIsExtracting(false);
     }

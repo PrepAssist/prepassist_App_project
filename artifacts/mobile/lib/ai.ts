@@ -3,6 +3,7 @@ import { Platform } from "react-native";
 import * as LegacyFileSystem from "expo-file-system/legacy";
 import { auth } from "./firebase";
 import { getFunctions, httpsCallable } from "firebase/functions";
+import { evaluateMainsAPI, extractQuizAPI_RN, extractQuizJSON_RN, notesExtractUrlAPI } from "./api";
 
 import type { QuizQuestion } from "@/contexts/AppContext";
 
@@ -176,60 +177,43 @@ export async function evaluateMains(params: {
   mimeType?: string;
   answerText?: string;
 }): Promise<MainsResult> {
-  const functions = getFunctions();
-  const evaluateMainsCall = httpsCallable(functions, 'evaluateMains');
-  const result = await evaluateMainsCall(params) as any;
-  const evaluation = result.data.evaluation;
+  const result = await evaluateMainsAPI({
+      imageBase64: params.imageBase64 ? `data:${params.mimeType || 'image/jpeg'};base64,${params.imageBase64}` : undefined,
+      answerText: params.answerText,
+      questionContext: params.question,
+      wordLimit: params.paper === "Essay" ? 1000 : 250,
+      includeNotes: true,
+      includeCurrentAffairs: true
+  });
+  
+  const evaluation = result; 
 
   const scores: MainsScores = {
-    structure: 0,
-    content: 0,
-    relevance: 0,
-    presentation: 0,
-    valueAddition: 0,
+    structure: evaluation.rubricScores?.structure || 0,
+    content: evaluation.rubricScores?.content || 0,
+    relevance: evaluation.rubricScores?.relevance || 0,
+    presentation: evaluation.rubricScores?.presentation || 0,
+    valueAddition: evaluation.rubricScores?.valueAddition || 0,
   };
-  const comments: Record<keyof MainsScores, string> = {
-    structure: "",
-    content: "",
-    relevance: "",
-    presentation: "",
-    valueAddition: "",
-  };
-
-  if (Array.isArray(evaluation.rubric)) {
-    for (const r of evaluation.rubric) {
-      const key = RUBRIC_TO_KEY[r.name];
-      if (key) {
-        scores[key] = Math.max(0, Math.min(10, Number(r.score) || 0));
-        comments[key] = r.comment || "";
-      }
-    }
-  }
-
+  
   const isEssay = params.paper === "Essay";
   const maxScore = isEssay ? 125 : 15;
-  const sumOf10 =
-    scores.structure +
-    scores.content +
-    scores.relevance +
-    scores.presentation +
-    scores.valueAddition;
-  const apiTotal = Number(evaluation.totalScore);
-  const total = Number.isFinite(apiTotal)
-    ? Math.round((apiTotal / 50) * maxScore * 10) / 10
-    : Math.round((sumOf10 / 50) * maxScore * 10) / 10;
-
+  const apiTotal = Number(evaluation.score);
+  const total = Math.round((apiTotal / 100) * maxScore * 10) / 10;
+  
   const feedback: string[] = [];
-  if (evaluation.band) feedback.push(`Examiner band: ${evaluation.band}.`);
-  for (const k of Object.keys(comments) as (keyof MainsScores)[]) {
-    if (comments[k]) feedback.push(`${labelOf(k)} — ${comments[k]}`);
+  if (evaluation.examinerRemark) feedback.push(`Examiner remark: ${evaluation.examinerRemark}`);
+  if (evaluation.detailedFeedback) {
+      Object.entries(evaluation.detailedFeedback).forEach(([k, v]) => {
+          feedback.push(`${k}: ${v}`);
+      });
   }
   if (Array.isArray(evaluation.strengths))
     for (const s of evaluation.strengths) feedback.push(`Strength: ${s}`);
-  if (Array.isArray(evaluation.improvements))
-    for (const s of evaluation.improvements) feedback.push(`Improve: ${s}`);
+  if (Array.isArray(evaluation.improvementPlan))
+    for (const s of evaluation.improvementPlan) feedback.push(`Improve: ${s}`);
 
-  const modelAnswerHint = [evaluation.rankerInsight, evaluation.modelIntro]
+  const modelAnswerHint = [evaluation.rewrittenIntro, evaluation.rewrittenConclusion]
     .filter(Boolean)
     .join("\n\n");
 
@@ -317,46 +301,17 @@ export async function extractQuizFromPdf(
     const token = user ? await user.getIdToken() : "";
 
     if (Platform.OS !== "web") {
-      const res = await LegacyFileSystem.uploadAsync(`${API_BASE}/quiz/process-pdf`, fileInfo.uri, {
-        httpMethod: 'POST',
-        uploadType: 1, // FileSystem.FileSystemUploadType.MULTIPART
-        fieldName: 'pdf',
-        mimeType: 'application/pdf',
-        headers: { Authorization: `Bearer ${token}` },
-        parameters: { language: "English" }
-      });
-
-      if (res.status >= 400) {
-        const err = res.body || "";
-        throw new Error(`API failed (${res.status}): ${err.slice(0, 200)}`);
-      }
-      results = JSON.parse(res.body).results;
+      const response = await extractQuizAPI_RN(fileInfo.uri, fileInfo.name || "upload.pdf", "English");
+      results = response.results;
     } else {
       // React Native web environment: upload file via FormData
-      const formData = new FormData();
-      formData.append("pdf", {
-        uri: fileInfo.uri,
-        name: fileInfo.name || "upload.pdf",
-        type: "application/pdf",
-      } as any);
-      formData.append("language", "English");
-
-      const res = await fetch(`${API_BASE}/quiz/process-pdf`, {
-        method: "POST",
-        body: formData,
-        headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
-      });
-
-      if (!res.ok) {
-        const err = await res.text().catch(() => "");
-        throw new Error(`API failed (${res.status}): ${err.slice(0, 200)}`);
-      }
-      results = (await res.json()).results;
+      const response = await extractQuizAPI_RN(fileInfo.uri, fileInfo.name || "upload.pdf", "English");
+      results = response.results;
     }
   } else {
     // Fallback: send base64
-    const res = await callApi<{ results: any[] }>("/quiz/process-pdf", { pdfBase64: fileInfo.base64, language: "English" });
-    results = res.results;
+    const response = await extractQuizJSON_RN(fileInfo.base64 || "", "English");
+    results = response.results;
   }
 
   return (results ?? [])
@@ -440,11 +395,9 @@ export async function notesExtractPdf(fileInfo: { uri: string; name?: string; ba
 }
 
 export async function notesExtractUrl(url: string): Promise<{ text: string; title?: string }> {
-  const functions = getFunctions();
-  const extractUrlCall = httpsCallable(functions, 'notesExtractUrl');
   try {
-    const result = await extractUrlCall({ url }) as any;
-    return { text: result.data.text, title: result.data.title };
+    const result = await notesExtractUrlAPI(url);
+    return { text: result.text, title: result.pageTitle };
   } catch (err: any) {
     throw new Error(`URL extraction failed: ${err.message}`);
   }

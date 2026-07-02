@@ -23,6 +23,7 @@ import { useApp, CORE_SUBJECTS } from "@/contexts/AppContext";
 import { saveCloudNote, fetchCloudNotes } from "@/lib/cloud_notes";
 import { auth, db } from "@/lib/firebase";
 import { doc, updateDoc, increment } from "firebase/firestore";
+import { getFunctions, httpsCallable } from "firebase/functions";
 import { bm25Retrieve } from "@/lib/ai";
 
 export default function RAGNotesScreen() {
@@ -96,26 +97,10 @@ ${rawTexts ? rawTexts : "No vault uploads found."}
 3. Use a professional UPSC format (clear headings, bullet points, contemporary context).
 4. Do not mention that you are an AI or make conversational chat. Just output the final Markdown note.`;
 
-      const openRouterKey = process.env.EXPO_PUBLIC_OPENROUTER_API_KEY || "";
-
-      const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-           method: "POST",
-           headers: { 
-               "Authorization": `Bearer ${openRouterKey}`, 
-               "Content-Type": "application/json" 
-           },
-           body: JSON.stringify({
-               model: "openai/gpt-4o-mini",
-               max_tokens: 3500,
-               temperature: 0.3,
-               messages: [{ role: "user", content: prompt }]
-           })
-      });
-
-      if (!response.ok) throw new Error("AI responded with " + response.status);
-
-      const data = await response.json();
-      let resultText = data.choices?.[0]?.message?.content || "";
+      const functions = getFunctions();
+      const ragNotesCall = httpsCallable(functions, 'ragNotesChat');
+      const result = await ragNotesCall({ prompt }) as any;
+      let resultText = result.data.resultText || "";
       
       // Strip markdown code blocks if necessary
       resultText = resultText.replace(/^```[a-z]*\n/i, "").replace(/\n```$/, "").trim();

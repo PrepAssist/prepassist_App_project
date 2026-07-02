@@ -23,6 +23,7 @@ import { useColors } from "@/hooks/useColors";
 import { evaluateMains } from "@/lib/ai";
 import { Stack } from "expo-router";
 import { useAuth } from "@/contexts/AuthContext";
+import { CircularProgress } from "@/components/ui";
 import { auth, db } from "@/lib/firebase";
 import { doc, updateDoc, increment } from "firebase/firestore";
 
@@ -50,6 +51,23 @@ export default function EvaluateMainsScreen() {
   const [imageMime, setImageMime] = useState<string>("image/jpeg");
   const [answerText, setAnswerText] = useState("");
   const [isEvaluating, setIsEvaluating] = useState(false);
+  const [simulatedProgress, setSimulatedProgress] = useState(0);
+
+  React.useEffect(() => {
+    let interval: any;
+    if (isEvaluating) {
+      setSimulatedProgress(0);
+      interval = setInterval(() => {
+        setSimulatedProgress((p) => {
+          if (p >= 95) return 95;
+          return p + Math.random() * 5;
+        });
+      }, 500);
+    } else {
+      setSimulatedProgress(100);
+    }
+    return () => clearInterval(interval);
+  }, [isEvaluating]);
 
   const captureFromCamera = async () => {
     if (Platform.OS === "web") {
@@ -423,7 +441,9 @@ export default function EvaluateMainsScreen() {
             >
               {isEvaluating ? (
                 <>
-                  <ActivityIndicator color={colors.background} size="small" />
+                  <View style={{ marginVertical: 10, alignItems: 'center' }}>
+                    <CircularProgress progress={simulatedProgress} size={35} />
+                  </View>
                   <Text style={[styles.evalBtnText, { color: colors.background }]}>Deep Scanning Vault...</Text>
                 </>
               ) : (

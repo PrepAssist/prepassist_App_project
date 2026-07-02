@@ -25,6 +25,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { auth, db, storage } from "@/lib/firebase";
 import { doc, setDoc, updateDoc, increment, onSnapshot } from "firebase/firestore";
 import { ref, uploadBytesResumable } from "firebase/storage";
+import { extractQuizAPI_RN } from "@/lib/api";
 
 const MAX_OPTIONS = [50, 100, 150] as const;
 
@@ -126,47 +127,9 @@ export default function PdfQuizScreen() {
       const userId = auth.currentUser?.uid;
       if (!userId) throw new Error("Must be logged in.");
 
-      const jobId = `job_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
-      const storageRef = ref(storage, `extract-quiz/${userId}/English/${jobId}.pdf`);
-
-      // 1. Create the quiz_jobs doc with maxQuestions BEFORE uploading
-      //    so the Cloud Function knows the cap when it processes the file.
-      await setDoc(doc(db, 'quiz_jobs', jobId), {
-        status: 'PENDING',
-        maxQuestions,
-        userId,
-        createdAt: Date.now(),
-      });
-
-      // 2. Convert URI to blob natively
-      const res = await fetch(pdfUri);
-      const blob = await res.blob();
-
-      // 3. Upload directly to Storage (bypassing Vercel limits natively)
-      const uploadTask = uploadBytesResumable(storageRef, blob);
-      await new Promise((resolve, reject) => {
-        uploadTask.on('state_changed', 
-          null, 
-          (error) => reject(error), 
-          () => resolve(true)
-        );
-      });
-
-      // 3. Listen to Firestore quiz_jobs collection
-      const rawQuestions = await new Promise<any[]>((resolve, reject) => {
-        const unsubscribe = onSnapshot(doc(db, 'quiz_jobs', jobId), (docSnap) => {
-          if (docSnap.exists()) {
-            const jobData = docSnap.data();
-            if (jobData.status === 'COMPLETE') {
-              unsubscribe();
-              resolve(jobData.results || []);
-            } else if (jobData.status === 'FAILED') {
-              unsubscribe();
-              reject(new Error(jobData.error || "Quiz Extraction failed in Cloud Logic."));
-            }
-          }
-        });
-      });
+      // Call FastAPI Extractor natively (bypassing Firebase Cloud Functions)
+      const response = await extractQuizAPI_RN(pdfUri, pdfName || "upload.pdf", "English");
+      const rawQuestions = response.results || [];
 
       // Remove maxQuestions cap to allow at least 100 or more questions to appear natively
       const cappedRaw = rawQuestions;

@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
+import { getFunctions, httpsCallable } from "firebase/functions";
 
 type MessagePart = { text: string };
 type ChatMessage = { role: "user" | "model"; parts: MessagePart[] };
@@ -91,40 +92,15 @@ export default function AIMentorScreen() {
 
       mappedMessages.unshift({ role: "system", content: systemPrompt });
 
-      const openRouterKey = process.env.EXPO_PUBLIC_OPENROUTER_API_KEY || "";
-
-      const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${openRouterKey}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          model: "openai/gpt-4o-mini",
-          messages: mappedMessages,
-          temperature: 0.7,
-          max_tokens: 3000
-        }),
-      });
-
-      const contentType = res.headers.get("content-type");
-      let data;
+      const functions = getFunctions();
+      const coreChatCall = httpsCallable(functions, 'coreChat');
+      const result = await coreChatCall({ messages: mappedMessages }) as any;
+      const textOutput = result.data.text;
       
-      if (contentType && contentType.includes("application/json")) {
-        data = await res.json();
-      } else {
-        throw new Error(`Network Error: OpenRouter returned HTML. Status: ${res.status}`);
-      }
-
-      if (!res.ok) {
-        throw new Error(data.error?.message || "Failed to reach AI Core.");
-      } else {
-        const textOutput = data.choices?.[0]?.message?.content;
-        if (!textOutput) throw new Error("AI Returned Null Output Mapping");
-        
-        setMessages([...currentHistory, { role: "model", parts: [{ text: textOutput }] }]);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      }
+      if (!textOutput) throw new Error("AI Returned Null Output Mapping");
+      
+      setMessages([...currentHistory, { role: "model", parts: [{ text: textOutput }] }]);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err: any) {
       Alert.alert("Error", err.message || "Failed to reach the AI Mentor.");
       setMessages(messages); // rollback

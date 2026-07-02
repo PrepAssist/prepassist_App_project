@@ -21,10 +21,12 @@ import Markdown from "react-native-markdown-display";
 import * as Haptics from "expo-haptics";
 
 import { useColors } from "@/hooks/useColors";
+import { CircularProgress } from "@/components/ui";
 import { auth, db } from "@/lib/firebase";
 import { getStorage, ref, uploadBytes } from "firebase/storage";
 import { doc, onSnapshot } from "firebase/firestore";
 import { getFunctions, httpsCallable } from "firebase/functions";
+import { uploadDocumentAPI, xrayProcessFileAPI } from "@/lib/api";
 
 export default function XRayScreen() {
   const colors = useColors();
@@ -32,6 +34,23 @@ export default function XRayScreen() {
 
   const [selectedFile, setSelectedFile] = useState<{ uri: string; name: string; type: string } | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [simulatedProgress, setSimulatedProgress] = useState(0);
+
+  useEffect(() => {
+    let interval: any;
+    if (isUploading) {
+      setSimulatedProgress(0);
+      interval = setInterval(() => {
+        setSimulatedProgress((p) => {
+          if (p >= 95) return 95;
+          return p + Math.random() * 5;
+        });
+      }, 500);
+    } else {
+      setSimulatedProgress(100);
+    }
+    return () => clearInterval(interval);
+  }, [isUploading]);
   const [parsedData, setParsedData] = useState<any | null>(null);
   const [textReadyData, setTextReadyData] = useState<any | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
@@ -101,41 +120,18 @@ export default function XRayScreen() {
         return;
       }
 
-      // Cloud Analysis: Upload to Firebase Storage and let Cloud Functions extract it!
-      const response = await fetch(selectedFile.uri);
-      const blob = await response.blob();
+      // Cloud Analysis: Upload to FastAPI Backend
+      const apiResponse = await xrayProcessFileAPI(
+          selectedFile.uri,
+          selectedFile.name,
+          selectedFile.type
+      );
       
-      const storage = getStorage();
-      const sanitizedName = selectedFile.name.replace(/[^a-zA-Z0-9.]/g, '_');
-      const timestamp = Date.now();
-      const fileName = `${timestamp}_${sanitizedName}`;
-      const storageRef = ref(storage, `xray-uploads/${user.uid}/${subject}/${fileName}`);
-      
-      await uploadBytes(storageRef, blob);
-      
-      const jobId = fileName.substring(0, fileName.lastIndexOf('.')) || fileName;
-      
-      const unsubscribe = onSnapshot(doc(db, "xray_jobs", jobId), (snapshot) => {
-        if (snapshot.exists()) {
-          const jobData = snapshot.data();
-          if (jobData.status === 'TEXT_READY') {
-             setTextReadyData(jobData);
-             setModalVisible(true);
-             // We do NOT unsubscribe here because COMPLETE is still coming!
-          } else if (jobData.status === 'COMPLETE') {
-             setTextReadyData(jobData);
-             setParsedData(jobData.results);
-             setModalVisible(true);
-             setIsUploading(false);
-             unsubscribe();
-             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-          } else if (jobData.status === 'ERROR') {
-             Alert.alert("Analysis Failed", jobData.error || "Cloud extraction failed.");
-             setIsUploading(false);
-             unsubscribe();
-          }
-        }
-      });
+      setParsedData(apiResponse);
+      setTextReadyData({ extractedSentences: [apiResponse.extracted_text] });
+      setModalVisible(true);
+      setIsUploading(false);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       
     } catch (err: any) {
       Alert.alert("Upload Failed", err.message || "Could not upload file to X-Ray Cloud Engine.");
@@ -247,7 +243,9 @@ export default function XRayScreen() {
               disabled={isUploading}
             >
               {isUploading ? (
-                <ActivityIndicator color="#fff" size="small" />
+                  <View style={{ marginVertical: 10, alignItems: 'center' }}>
+                    <CircularProgress progress={simulatedProgress} size={35} />
+                  </View>
               ) : (
                 <Feather name="cpu" size={18} color="#fff" />
               )}
@@ -295,20 +293,13 @@ export default function XRayScreen() {
           </View>
           <ScrollView style={s.modalScroll} contentContainerStyle={s.modalContent}>
             
-            {/* 1. Show Extracted Text Sentences Early */}
-            {textReadyData?.extractedSentences && (
-              <View style={s.sentencesContainer}>
-                 <Text style={[s.sectionTitle, { color: colors.foreground }]}>Extracted Text</Text>
-                 <Text style={[s.sectionSub, { color: colors.mutedForeground }]}>
-                    Tap any sentence for an instant AI explanation.
+            {/* 1. Show Target Sequence */}
+            {textReadyData?.extractedSentences && textReadyData.extractedSentences[0] && (
+              <View style={s.targetSequenceBox}>
+                 <Text style={s.targetSequenceTitle}>TARGET SEQUENCE</Text>
+                 <Text style={s.targetSequenceText} numberOfLines={3} ellipsizeMode="tail">
+                    "{textReadyData.extractedSentences[0]}"
                  </Text>
-                 <View style={s.sentencesFlow}>
-                    {textReadyData.extractedSentences.map((sentence: string, i: number) => (
-                       <TouchableOpacity key={i} onPress={() => explainSentence(sentence)}>
-                          <Text style={[s.sentenceText, { color: colors.foreground }]}>{sentence} </Text>
-                       </TouchableOpacity>
-                    ))}
-                 </View>
               </View>
             )}
 
@@ -498,12 +489,30 @@ const s = StyleSheet.create({
   modalScroll: { flex: 1 },
   modalContent: { padding: 20, paddingBottom: 60 },
 
-  sentencesContainer: { marginBottom: 20 },
+  targetSequenceBox: {
+    backgroundColor: "#312E81",
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 20,
+    marginTop: 8,
+  },
   sectionTitle: { fontSize: 20, fontFamily: "Inter_800ExtraBold" },
   sectionSub: { fontSize: 13, fontFamily: "Inter_500Medium", marginBottom: 16, marginTop: 4 },
-  sentencesFlow: { flexDirection: "row", flexWrap: "wrap" },
-  sentenceText: { fontSize: 16, fontFamily: "Inter_400Regular", lineHeight: 26, textDecorationLine: "underline", textDecorationColor: "rgba(100,100,100,0.2)" },
-  
+  targetSequenceTitle: {
+    color: "#A5B4FC",
+    fontSize: 12,
+    fontFamily: "Inter_800ExtraBold",
+    textTransform: "uppercase",
+    letterSpacing: 1,
+    marginBottom: 8,
+  },
+  targetSequenceText: {
+    color: "#E0E7FF",
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+    fontStyle: "italic",
+    lineHeight: 24,
+  },
   waitingBox: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16, backgroundColor: "rgba(79, 70, 229, 0.1)", borderRadius: 12, marginTop: 12 },
   waitingText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   analysisContainer: { marginTop: 12 },

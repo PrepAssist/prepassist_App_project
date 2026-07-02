@@ -485,3 +485,51 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
   },
 });
+
+import Svg, { Circle } from 'react-native-svg';
+
+export function CircularProgress({ 
+  progress, 
+  size = 50, 
+  strokeWidth = 4, 
+  color = '#F97316' 
+}: { 
+  progress: number; 
+  size?: number; 
+  strokeWidth?: number; 
+  color?: string; 
+}) {
+  const radius = (size - strokeWidth) / 2;
+  const circumference = radius * 2 * Math.PI;
+  const strokeDashoffset = circumference - (progress / 100) * circumference;
+
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={size} height={size} style={{ position: 'absolute' }}>
+        <Circle
+          stroke="rgba(249, 115, 22, 0.2)"
+          fill="none"
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          strokeWidth={strokeWidth}
+        />
+        <Circle
+          stroke={color}
+          fill="none"
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          strokeWidth={strokeWidth}
+          strokeDasharray={circumference}
+          strokeDashoffset={strokeDashoffset}
+          strokeLinecap="round"
+          transform={`rotate(-90 ${size/2} ${size/2})`}
+        />
+      </Svg>
+      <Text style={{ fontSize: size * 0.25, fontWeight: 'bold', color: color }}>
+        {Math.round(progress)}%
+      </Text>
+    </View>
+  );
+}
