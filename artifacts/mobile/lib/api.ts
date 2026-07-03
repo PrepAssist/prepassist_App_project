@@ -2,7 +2,7 @@ import { auth } from "./firebase";
 import { Platform } from "react-native";
 
 // Change this based on your backend environment (localhost for iOS sim, 10.0.2.2 for Android emulator)
-const API_BASE_URL = Platform.OS === "android" ? "http://10.0.2.2:8000" : "http://localhost:8000";
+const API_BASE_URL = "https://extractor-api-r928.onrender.com";
 
 export async function uploadDocumentAPI(fileUri: string, fileName: string, mimeType: string) {
     const token = await auth.currentUser?.getIdToken();
