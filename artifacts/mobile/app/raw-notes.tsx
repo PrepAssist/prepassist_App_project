@@ -22,9 +22,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { uploadNoteStorage, saveCloudNote } from "@/lib/cloud_notes";
 import { notesExtractPdf, notesExtractOcr } from "@/lib/ai";
 import { CORE_SUBJECTS, OPTIONAL_SUBJECTS } from "@/contexts/AppContext";
+import { doc, onSnapshot, setDoc, query, where, getDocs, collection, Timestamp, deleteDoc } from "firebase/firestore";
+import { getDownloadURL, ref, uploadBytesResumable, deleteObject } from "firebase/storage";
+import { getFunctions, httpsCallable } from "firebase/functions";
 import { db, storage } from "@/lib/firebase";
-import { doc, onSnapshot } from "firebase/firestore";
-import { ref, uploadBytesResumable } from "firebase/storage";
 
 interface StagedFile {
   uri: string;
@@ -170,34 +171,13 @@ export default function RawNotesStaging() {
             if (ocrRes) extractedText = ocrRes;
           } else if (activeFile.mimeType === "application/pdf" || activeFile.name.endsWith(".pdf")) {
             setFeedingStatus("Pushing Bytes to Extraction Engine...");
-            const res = await fetch(activeFile.uri);
-            const arrayBuffer = await res.arrayBuffer();
-            
-            const jobId = `job_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
-            const storageRef = ref(storage, `extract-split/${user.uid}/${jobId}.pdf`);
-            const metadata = { contentType: "application/pdf" };
-            const uploadTask = uploadBytesResumable(storageRef, arrayBuffer, metadata);
-            
-            await new Promise((resolve, reject) => {
-               uploadTask.on('state_changed', null, (error) => reject(error), () => resolve(true));
-            });
-
             setFeedingStatus("Extracting Document AI (This might take a minute)...");
-            extractedText = await new Promise<string>((resolve, reject) => {
-               const unsubscribe = onSnapshot(doc(db, 'pdf_jobs', jobId), (docSnap) => {
-                  if (docSnap.exists()) {
-                     const jobData = docSnap.data();
-                     if (jobData.status === 'COMPLETE') {
-                        unsubscribe();
-                        const combined = jobData.chunks ? Object.values(jobData.chunks).join("\n\n---\n\n") : jobData.text;
-                        resolve(combined || "AI Extraction complete but no text generated.");
-                     } else if (jobData.status === 'FAILED') {
-                        unsubscribe();
-                        reject(new Error(jobData.error || "Failed to parse PDF"));
-                     }
-                  }
-               });
-            });
+            try {
+              const res = await notesExtractPdf(activeFile);
+              extractedText = res.text || "AI Extraction complete but no text generated.";
+            } catch (err: any) {
+              throw new Error(err.message || "Failed to parse PDF");
+            }
           }
         } catch (extractErr) {
           console.warn("AI Extraction failed, saving physical file only", extractErr);
@@ -437,9 +417,11 @@ export default function RawNotesStaging() {
                     disabled={isFeeding || !pageTitle.trim()}
                   >
                     {isFeeding ? (
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 10 }}>
                         <ActivityIndicator color="#fff" size="small" />
-                        <Text style={styles.actionBtnText}>{feedingStatus}</Text>
+                        <Text style={[styles.actionBtnText, { flexShrink: 1, textAlign: 'center' }]} numberOfLines={2}>
+                          {feedingStatus}
+                        </Text>
                       </View>
                     ) : (
                       <Text style={styles.actionBtnText}>Initialize Cloud Feeding</Text>

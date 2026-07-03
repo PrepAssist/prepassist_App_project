@@ -45,6 +45,7 @@ import { saveCloudNote as saveCloudVaultNote } from "@/lib/cloud_notes";
 import { db, storage } from "@/lib/firebase";
 import { doc, onSnapshot } from "firebase/firestore";
 import { ref, uploadBytesResumable } from "firebase/storage";
+import { aiMergeNotesAPI } from "@/lib/api";
 function buildMarkdownStyles(colors: {
   foreground: string;
   mutedForeground: string;
@@ -537,10 +538,8 @@ INSTRUCTIONS:
 6. Explicitly retain the student's original foundational information; do not summarize the original notes away.
 7. OUTPUT STRICTLY THE RAW MARKDOWN TEXT. NO INTRODUCTIONS, NO CODE BLOCKS, NO CONVERSATIONAL CHATTER. DO NOT add any 'Sources Integrated' or footer section at the end.`;
 
-       const functions = getFunctions();
-       const mergeCall = httpsCallable(functions, 'aiMergeNotes');
-       const result = await mergeCall({ prompt }) as any;
-       let mergedText = result.data.mergedText || "";
+       const result = await aiMergeNotesAPI(note.content, updatesToMerge);
+       let mergedText = result.mergedText || "";
        
        // Robustly strip outer markdown code blocks (e.g. ```markdown ... ```)
        mergedText = mergedText.replace(/^```[a-z]*\n/i, "").replace(/\n```$/, "").trim();
@@ -787,45 +786,14 @@ INSTRUCTIONS:
     try {
       if (!user) throw new Error("User not authenticated.");
       
-      const fetchRes = await fetch(asset.uri);
-      const arrayBuffer = await fetchRes.arrayBuffer();
-
-      setExtractingProgress("Uploading to AI Engine...");
-      
-      const isPdf = asset.name.endsWith(".pdf") || asset.mimeType === "application/pdf";
-      const ext = isPdf ? "pdf" : "docx";
-      const contentType = asset.mimeType || (isPdf ? "application/pdf" : "application/octet-stream");
-      
-      const jobId = `job_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
-      const bucket = isPdf ? 'extract-split' : 'extract-single';
-      const storageRef = ref(storage, `${bucket}/${user.uid}/${jobId}.${ext}`);
-      const metadata = { contentType };
-      const uploadTask = uploadBytesResumable(storageRef, arrayBuffer, metadata);
-
-      await new Promise((resolve, reject) => {
-         uploadTask.on('state_changed', null, (error) => reject(error), () => resolve(true));
-      });
-
       setExtractingProgress("Extracting Content (This might take a minute)...");
-      const extractedText = await new Promise<string>((resolve, reject) => {
-         const unsubscribe = onSnapshot(doc(db, 'pdf_jobs', jobId), (docSnap) => {
-            if (docSnap.exists()) {
-               const jobData = docSnap.data();
-               if (jobData.status === 'COMPLETE') {
-                  unsubscribe();
-                  if (isPdf && jobData.chunks) {
-                     const combined = Object.values(jobData.chunks).join("\n\n---\n\n");
-                     resolve(combined || "AI Extraction complete but no text generated.");
-                  } else {
-                     resolve(jobData.text || "AI Extraction complete but no text generated.");
-                  }
-               } else if (jobData.status === 'FAILED') {
-                  unsubscribe();
-                  reject(new Error(jobData.error || "Failed to parse document"));
-               }
-            }
-         });
-      });
+      let extractedText = "";
+      try {
+        const res = await notesExtractPdf(asset);
+        extractedText = res.text || "AI Extraction complete but no text generated.";
+      } catch (err: any) {
+        throw new Error(err.message || "Failed to parse document");
+      }
 
       if (extractedText) setAddContent(extractedText);
       if (!addTitle.trim() && asset.name) {
@@ -2599,6 +2567,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     extractingText: {
       fontSize: 13,
       fontFamily: "Inter_400Regular",
+      flexShrink: 1,
     },
     mergedSourcesContainer: {
       marginTop: 24,
