@@ -46,6 +46,7 @@ import { db, storage } from "@/lib/firebase";
 import { doc, onSnapshot } from "firebase/firestore";
 import { ref, uploadBytesResumable } from "firebase/storage";
 import { aiMergeNotesAPI } from "@/lib/api";
+import ExtractionLoader from "../../components/ExtractionLoader";
 function buildMarkdownStyles(colors: {
   foreground: string;
   mutedForeground: string;
@@ -1150,10 +1151,7 @@ INSTRUCTIONS:
                   )}
                   {isExtracting ? (
                     <View style={s.extractingRow}>
-                      <ActivityIndicator color={colors.primary} />
-                      <Text style={[s.extractingText, { color: colors.mutedForeground }]}>
-                        Reading handwriting…
-                      </Text>
+                      <ExtractionLoader statusText="Reading handwriting…" color={colors.primary} size={24} />
                     </View>
                   ) : (
                     <View style={s.imageRow}>
@@ -1199,7 +1197,7 @@ INSTRUCTIONS:
                       disabled={isExtracting}
                     >
                       {isExtracting ? (
-                        <ActivityIndicator color="#fff" size="small" />
+                        <ExtractionLoader statusText="" color="#fff" size={18} />
                       ) : (
                         <Feather name="arrow-right" size={18} color="#fff" />
                       )}
@@ -1220,10 +1218,7 @@ INSTRUCTIONS:
                   </Text>
                   {isExtracting ? (
                     <View style={s.extractingRow}>
-                      <ActivityIndicator color={colors.primary} />
-                      <Text style={[s.extractingText, { color: colors.mutedForeground }]}>
-                        {extractingProgress || "Extracting document content…"}
-                      </Text>
+                      <ExtractionLoader statusText={extractingProgress || "Extracting document content…"} color={colors.primary} size={24} />
                     </View>
                   ) : (
                     <TouchableOpacity

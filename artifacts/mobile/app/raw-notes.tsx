@@ -19,6 +19,7 @@ import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import * as FileSystem from "expo-file-system";
 import { useAuth } from "@/contexts/AuthContext";
+import ExtractionLoader from "../../components/ExtractionLoader";
 import { uploadNoteStorage, saveCloudNote } from "@/lib/cloud_notes";
 import { notesExtractPdf, notesExtractOcr } from "@/lib/ai";
 import { CORE_SUBJECTS, OPTIONAL_SUBJECTS } from "@/contexts/AppContext";
@@ -417,12 +418,7 @@ export default function RawNotesStaging() {
                     disabled={isFeeding || !pageTitle.trim()}
                   >
                     {isFeeding ? (
-                      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 10 }}>
-                        <ActivityIndicator color="#fff" size="small" />
-                        <Text style={[styles.actionBtnText, { flexShrink: 1, textAlign: 'center' }]} numberOfLines={2}>
-                          {feedingStatus}
-                        </Text>
-                      </View>
+                      <ExtractionLoader statusText={feedingStatus} color="#fff" size={24} />
                     ) : (
                       <Text style={styles.actionBtnText}>Initialize Cloud Feeding</Text>
                     )}
