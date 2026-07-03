@@ -29,9 +29,19 @@ export const uploadNoteStorage = async (uri: string, userId: string, fileName: s
     const cleanName = `${userId}/${Date.now()}_${Math.random().toString(36).substring(7)}.${ext}`;
     const storageRef = ref(storage, `cloud_vault/${cleanName}`);
     
-    // Fetch blob from local URI
-    const response = await fetch(uri);
-    const blob = await response.blob();
+    // Fetch blob from local URI using XMLHttpRequest (React Native compatible for Firebase)
+    const blob: Blob = await new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.onload = function() {
+        resolve(xhr.response);
+      };
+      xhr.onerror = function(e) {
+        reject(new TypeError("Network request failed"));
+      };
+      xhr.responseType = "blob";
+      xhr.open("GET", uri, true);
+      xhr.send(null);
+    });
     
     await uploadBytes(storageRef, blob);
     const publicUrl = await getDownloadURL(storageRef);
