@@ -19,7 +19,7 @@ import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import * as FileSystem from "expo-file-system";
 import { useAuth } from "@/contexts/AuthContext";
-import ExtractionLoader from "../../components/ExtractionLoader";
+import ExtractionLoader from "@/components/ExtractionLoader";
 import { uploadNoteStorage, saveCloudNote } from "@/lib/cloud_notes";
 import { notesExtractPdf, notesExtractOcr } from "@/lib/ai";
 import { CORE_SUBJECTS, OPTIONAL_SUBJECTS } from "@/contexts/AppContext";

@@ -46,7 +46,7 @@ import { db, storage } from "@/lib/firebase";
 import { doc, onSnapshot } from "firebase/firestore";
 import { ref, uploadBytesResumable } from "firebase/storage";
 import { aiMergeNotesAPI } from "@/lib/api";
-import ExtractionLoader from "../../components/ExtractionLoader";
+import ExtractionLoader from "@/components/ExtractionLoader";
 function buildMarkdownStyles(colors: {
   foreground: string;
   mutedForeground: string;
