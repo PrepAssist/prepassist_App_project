@@ -2,7 +2,7 @@ import { auth } from "./firebase";
 import { Platform } from "react-native";
 
 // Change this based on your backend environment (localhost for iOS sim, 10.0.2.2 for Android emulator)
-let API_BASE_URL = "https://extractor-api-r928.onrender.com";
+export let API_BASE_URL = "https://extractor-api-r928.onrender.com";
 if (__DEV__) {
     API_BASE_URL = Platform.OS === "android" ? "http://10.0.2.2:8000" : "http://localhost:8000";
 }
@@ -168,5 +168,30 @@ export async function notesExtractUrlAPI(url: string) {
         const error = await response.json().catch(() => ({}));
         throw new Error(error.detail || "FastAPI URL Extraction Failed");
     }
+    return response.json();
+}
+
+export async function aiMergeNotesAPI(existingContent: string, updates: any[]) {
+    const token = await auth.currentUser?.getIdToken();
+    if (!token) throw new Error("You must be logged in to merge notes.");
+
+    const response = await fetch(`${API_BASE_URL}/api/notes/merge-updates`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify({ existingContent, updates })
+    });
+
+    if (!response.ok) {
+        let errorMsg = "Merge failed";
+        try {
+            const error = await response.json();
+            errorMsg = error.detail || error.error || errorMsg;
+        } catch (e) {}
+        throw new Error(errorMsg);
+    }
+
     return response.json();
 }

@@ -3,7 +3,7 @@ import { Platform } from "react-native";
 import * as LegacyFileSystem from "expo-file-system/legacy";
 import { auth } from "./firebase";
 import { getFunctions, httpsCallable } from "firebase/functions";
-import { evaluateMainsAPI, extractQuizAPI_RN, extractQuizJSON_RN, notesExtractUrlAPI } from "./api";
+import { evaluateMainsAPI, extractQuizAPI_RN, extractQuizJSON_RN, notesExtractUrlAPI, API_BASE_URL } from "./api";
 
 import type { QuizQuestion } from "@/contexts/AppContext";
 
@@ -351,23 +351,28 @@ export async function notesExtractPdf(fileInfo: { uri: string; name?: string; ba
     if (!user) throw new Error("Authentication required to process large PDF files.");
 
     try {
-      // 1. Upload to Firebase Bucket to bypass 4.5MB Vercel Limit
-      const publicUrl = await uploadNoteStorage(
-        fileInfo.uri, 
-        user.uid, 
-        fileInfo.name || "document.pdf"
-      );
+      // Send directly to the Extractor API (FastAPI) via FormData!
+      const formData = new FormData();
+      formData.append("pdf", {
+        uri: fileInfo.uri,
+        name: fileInfo.name || "document.pdf",
+        type: "application/pdf"
+      } as any);
+
+      const res = await fetch(`${API_BASE_URL}/api/extract/advanced/pdf`, {
+        method: "POST",
+        body: formData,
+        // Let the browser/React Native automatically set the multipart boundary headers
+      });
+
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(errText || `Server error: ${res.status}`);
+      }
+
+      const result = await res.json();
+      let extractedText = result.text || "";
       
-      // 2. Append dummy .pdf so prepassist-web-v2's url.toLowerCase().endsWith('.pdf') check passes
-      const finalUrl = publicUrl.includes("?") ? `${publicUrl}&ext=.pdf` : `${publicUrl}?ext=.pdf`;
-
-      // 3. Call the Firebase extractUrl endpoint
-      const functions = getFunctions();
-      const extractUrlCall = httpsCallable(functions, 'notesExtractUrl');
-      const result = await extractUrlCall({ url: finalUrl }) as any;
-      const text = result.data.text;
-
-      let extractedText = text;
       if (extractedText && extractedText.length > 400_000) {
         extractedText = extractedText.substring(0, 400_000);
       }
