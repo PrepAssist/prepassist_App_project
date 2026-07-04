@@ -22,7 +22,12 @@
         "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "prepassist-v2",
         "EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET": "prepassist-v2.firebasestorage.app",
         "EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID": "848376794933",
-        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:848376794933:web:6f10da60d65ccdc470067c"
+        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:848376794933:web:6f10da60d65ccdc470067c",
+        "EXPO_PUBLIC_API_URL": "https://www.prepassist.in/api",
+        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "848376794933-mi9qaheeafnn35c1rcb8dbl91fatcha1.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "848376794933-kufnkpjn5orb5p3sinl4l1s8snflkr0v.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID": "848376794933-l22mr9bu1hpk2nj7f9gaom733j6mcs1n.apps.googleusercontent.com",
+        "EXPO_PUBLIC_EXTRACTOR_API_URL": "https://extractor-api-r928.onrender.com"
       }
     },
     "production-apk": {
@@ -35,7 +40,12 @@
         "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "prepassist-v2",
         "EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET": "prepassist-v2.firebasestorage.app",
         "EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID": "848376794933",
-        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:848376794933:web:6f10da60d65ccdc470067c"
+        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:848376794933:web:6f10da60d65ccdc470067c",
+        "EXPO_PUBLIC_API_URL": "https://www.prepassist.in/api",
+        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "848376794933-mi9qaheeafnn35c1rcb8dbl91fatcha1.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "848376794933-kufnkpjn5orb5p3sinl4l1s8snflkr0v.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID": "848376794933-l22mr9bu1hpk2nj7f9gaom733j6mcs1n.apps.googleusercontent.com",
+        "EXPO_PUBLIC_EXTRACTOR_API_URL": "https://extractor-api-r928.onrender.com"
       }
     }
   },
