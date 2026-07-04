@@ -20,7 +20,7 @@ export async function uploadDocumentAPI(fileUri: string, fileName: string, mimeT
         type: mimeType
     } as any);
 
-    const response = await fetch(`${API_BASE_URL}/upload`, {
+    const response = await fetch(`${API_BASE_URL}/api/upload`, {
         method: "POST",
         headers: {
             "Authorization": `Bearer ${token}`
