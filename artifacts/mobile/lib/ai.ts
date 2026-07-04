@@ -273,19 +273,59 @@ export async function generateQuiz(params: {
   documentTitle?: string;
   documentPassages?: string[];
 }): Promise<QuizQuestion[]> {
-  const functions = getFunctions();
-  const generateQuizCall = httpsCallable(functions, 'generateQuiz');
   try {
-    const result = await generateQuizCall(params) as any;
-    return (result.data.questions || []).map((q: any) => ({
-      id: q.id || uid(),
-      prompt: q.prompt || q.question || "",
-      options: Array.isArray(q.options) ? q.options : [],
-      correctIndex: typeof q.correctIndex === "number" ? q.correctIndex : 0,
-      explanation: q.explanation || "",
-      subtopic: q.subtopic || q.topic || "",
-    }));
+    const token = await auth.currentUser?.getIdToken();
+    const jobId = `job_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+
+    let topicText = params.topic || "General Studies";
+    if (params.documentPassages && params.documentPassages.length > 0) {
+      topicText = `Specifically analyze and generate questions from the following text passages:\n\n${params.documentPassages.slice(0, 10).join("\n\n")}`;
+    }
+
+    const response = await fetch(`${API_BASE_URL}/quiz/generate-ai`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { "Authorization": `Bearer ${token}` } : {})
+      },
+      body: JSON.stringify({
+        topic: topicText,
+        difficulty: "Medium",
+        numQuestions: params.count || 5,
+        language: "English",
+        job_id: jobId
+      })
+    });
+
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(`API failed: ${response.status} ${errText.slice(0, 150)}`);
+    }
+
+    const data = await response.json();
+    const results = data.results || [];
+
+    return results.map((q: any) => {
+      const correctIndex = Array.isArray(q.options)
+        ? q.options.findIndex((o: any) => o.id && q.correctOptionId && String(o.id).toLowerCase() === String(q.correctOptionId).toLowerCase())
+        : -1;
+      const finalCorrectIndex = correctIndex !== -1 ? correctIndex : 0;
+
+      const optionTexts = Array.isArray(q.options)
+        ? q.options.map((o: any) => typeof o === "object" ? o.text : String(o))
+        : [];
+
+      return {
+        id: uid(),
+        prompt: q.questionText || q.question || "",
+        options: optionTexts,
+        correctIndex: finalCorrectIndex,
+        explanation: q.explanation || "",
+        subtopic: q.subject || "General",
+      };
+    });
   } catch (err: any) {
+    console.error("generateQuiz Error:", err);
     throw new Error(`Quiz generation failed: ${err.message}`);
   }
 }
