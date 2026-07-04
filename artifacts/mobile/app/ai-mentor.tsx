@@ -75,27 +75,28 @@ export default function AIMentorScreen() {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       const token = await user.getIdToken();
-      const domain = process.env.EXPO_PUBLIC_DOMAIN;
-      const systemPrompt = `You are the PrepAssist AI Core, an elite, highly qualified Mentor for students preparing for the grueling Indian UPSC Civil Services Examination. 
-      Your goal is to guide students precisely. Use structured formatting.
-      - STRICTLY format your major headings using Markdown ### (Example: ### Geography Strategy)
-      - Make sure to use **bold** text to emphasize crucial terms.
-      - Use numbered lists or bullet points to make logic digestible.
-      - Never hallucinate data. Be encouraging, highly professional, and strictly accurate.`;
+      
+      const NEXT_API = process.env.EXPO_PUBLIC_API_URL || "https://www.prepassist.in/api";
+      
+      const res = await fetch(`${NEXT_API}/agent`, {
+         method: "POST",
+         headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`
+         },
+         body: JSON.stringify({ 
+            messages: currentHistory.filter((m, i) => !(i === 0 && m.role === "model"))
+         })
+      });
 
-      const mappedMessages = currentHistory
-        .filter((m, i) => !(i === 0 && m.role === "model"))
-        .map(msg => ({
-          role: msg.role === "model" ? "assistant" : "user",
-          content: msg.parts?.[0]?.text || ""
-        }));
-
-      mappedMessages.unshift({ role: "system", content: systemPrompt });
-
-      const functions = getFunctions();
-      const coreChatCall = httpsCallable(functions, 'coreChat');
-      const result = await coreChatCall({ messages: mappedMessages }) as any;
-      const textOutput = result.data.text;
+      const data = await res.json();
+      if (!res.ok) {
+         if (res.status === 402) {
+            throw new Error("Insufficient AI Credits. Please upgrade plan.");
+         }
+         throw new Error(data.error || "Network matrix failure.");
+      }
+      const textOutput = data.text;
       
       if (!textOutput) throw new Error("AI Returned Null Output Mapping");
       

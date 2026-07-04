@@ -61,9 +61,6 @@ export const saveCloudNote = async (note: CloudNote): Promise<string> => {
     const token = await auth.currentUser?.getIdToken();
 
     let API_BASE = process.env.EXPO_PUBLIC_EXTRACTOR_API_URL || "https://extractor-api-r928.onrender.com";
-    if (__DEV__ && !process.env.EXPO_PUBLIC_EXTRACTOR_API_URL) {
-      API_BASE = "http://localhost:8000";
-    }
 
     const payload = {
       ...note,
