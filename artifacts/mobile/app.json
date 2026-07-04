@@ -20,7 +20,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.prepassist.mobile",
-      "buildNumber": "4",
+      "buildNumber": "5",
       "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
         "NSCameraUsageDescription": "PrepAssist needs camera access to capture handwritten essays for AI evaluation.",
@@ -30,7 +30,7 @@
     },
     "android": {
       "package": "com.prepassist.mobile",
-      "versionCode": 7,
+      "versionCode": 6,
       "googleServicesFile": "./google-services.json",
       "permissions": [
         "android.permission.INTERNET",
@@ -41,7 +41,6 @@
         "android.permission.RECORD_AUDIO",
         "android.permission.VIBRATE"
       ],
-
       "intentFilters": [
         {
           "action": "android.intent.action.SEND",
@@ -88,6 +87,7 @@
       ],
       "@react-native-community/datetimepicker",
       "@react-native-google-signin/google-signin",
+      "expo-apple-authentication",
       [
         "expo-build-properties",
         {

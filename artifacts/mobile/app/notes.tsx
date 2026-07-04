@@ -371,8 +371,11 @@ export default function NotesScreen() {
   const [addUrl, setAddUrl] = useState("");
   const [addTopic, setAddTopic] = useState("");
   const [isExtracting, setIsExtracting] = useState(false);
+  const [isExtractingMulti, setIsExtractingMulti] = useState(false);
   const [extractingProgress, setExtractingProgress] = useState("");
+  const [extractingProgressValue, setExtractingProgressValue] = useState<number>(0);
   const [showContentPreview, setShowContentPreview] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const [editTitle, setEditTitle] = useState("");
   const [editContent, setEditContent] = useState("");
@@ -380,6 +383,7 @@ export default function NotesScreen() {
 
   const [customOptional, setCustomOptional] = useState("");
   const [newCustomSubject, setNewCustomSubject] = useState("");
+  const [extractedSubjectsAlert, setExtractedSubjectsAlert] = useState<string[] | null>(null);
 
   const [expandedSources, setExpandedSources] = useState<Record<string, boolean>>({});
   const [expandedSourcesFull, setExpandedSourcesFull] = useState<Record<string, boolean>>({});
@@ -750,20 +754,31 @@ INSTRUCTIONS:
       Alert.alert("Invalid URL", "Please enter a valid URL starting with http or https.");
       return;
     }
-    setIsExtracting(true);
     try {
-      const { text, title } = await notesExtractUrl(addUrl.trim());
-      if (text) setAddContent(text);
-      if (title && !addTitle.trim()) setAddTitle(title);
+      const jobId = `job_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+      const noteId = `temp_${Date.now()}`;
+      const title = addUrl.trim().split('/').pop() || addUrl.trim();
+      
+      const newNote = {
+        id: noteId,
+        userId: user?.uid || "",
+        title: `[Extracting] ${title}`,
+        subject: activeSubject || "Processing",
+        categoryType: "core" as const,
+        type: "url" as const,
+        content: "AI is analyzing this URL...",
+        isExtracting: true,
+        jobId: jobId,
+        createdAt: Date.now()
+      };
+      
+      await saveCloudVaultNote(newNote as any);
+      setShowAddModal(false);
+      resetAddModal();
+
+      notesExtractUrl(addUrl.trim(), jobId, noteId).catch(e => console.error("URL Background extract failed:", e));
     } catch (e: any) {
-      const msg = e?.message || "";
-      if (msg.includes("The link you provided is invalid")) {
-         Alert.alert("Invalid Link", "The link you provided is invalid.");
-      } else {
-         Alert.alert("Extraction failed", msg || "Could not extract content from that URL.");
-      }
-    } finally {
-      setIsExtracting(false);
+      Alert.alert("Extraction failed", "Could not initialize extraction.");
     }
   };
 
@@ -782,28 +797,143 @@ INSTRUCTIONS:
       return;
     }
     
-    setIsExtracting(true);
-    setExtractingProgress("");
     try {
       if (!user) throw new Error("User not authenticated.");
       
-      setExtractingProgress("Extracting Content (This might take a minute)...");
-      let extractedText = "";
+      const jobId = `job_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+      const noteId = `temp_${Date.now()}`;
+      
+      const newNote = {
+        id: noteId,
+        userId: user?.uid || "",
+        title: `[Extracting] ${asset.name}`,
+        subject: activeSubject || "Processing",
+        categoryType: "core" as const,
+        type: "file" as const,
+        content: "AI is analyzing this document...",
+        isExtracting: true,
+        jobId: jobId,
+        createdAt: Date.now()
+      };
+      
+      await saveCloudVaultNote(newNote as any);
+      setShowAddModal(false);
+      resetAddModal();
+
+      notesExtractPdf({ ...asset, jobId, noteId }).catch(err => console.error("PDF Background extract failed:", err));
+    } catch (e: any) {
+      Alert.alert("Extraction failed", e?.message ?? "Could not initialize extraction.");
+    }
+  };
+
+  const extractPdfMultiSubject = async () => {
+    const res = await DocumentPicker.getDocumentAsync({
+      type: ["application/pdf", "application/msword",
+             "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+      copyToCacheDirectory: true,
+    });
+    if (res.canceled || !res.assets?.[0]) return;
+    const asset = res.assets[0];
+    
+    // 100 MB Limit check natively in mobile app
+    if (asset.size && asset.size > 100 * 1024 * 1024) {
+      Alert.alert("File Too Large", "Please select a document smaller than 100 MB.");
+      return;
+    }
+    
+    try {
+      if (!user) throw new Error("User not authenticated.");
+      
+      // Generate a real job_id so the backend can write Firestore progress
+      const jobId = `split_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+      
+      setExtractingProgressValue(5);
+      setExtractingProgress("Uploading to AI Engine...");
+      setIsExtractingMulti(true);
+      
+      // Subscribe to real backend progress via Firestore
+      const jobRef = doc(db, "extraction_jobs", jobId);
+      const unsubProgress = onSnapshot(jobRef, (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        if (typeof data?.progress === 'number') {
+          setExtractingProgressValue(data.progress);
+        }
+        if (typeof data?.status === 'string') {
+          setExtractingProgress(data.status);
+        }
+      });
+
+      const formData = new FormData();
+      formData.append("pdf", {
+        uri: asset.uri,
+        name: asset.name,
+        type: asset.mimeType || 'application/pdf',
+      } as any);
+      formData.append("job_id", jobId);
+
+      const apiUrl = process.env.EXPO_PUBLIC_EXTRACTOR_API_URL;
+      
+      // 4-minute hard timeout
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 4 * 60 * 1000);
+
+      let response: Response;
       try {
-        const res = await notesExtractPdf(asset);
-        extractedText = res.text || "AI Extraction complete but no text generated.";
-      } catch (err: any) {
-        throw new Error(err.message || "Failed to parse document");
+        response = await fetch(`${apiUrl}/api/extract/advanced/pdf-split`, {
+           method: "POST",
+           body: formData,
+           signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timeoutId);
+        unsubProgress(); // stop listening after request completes
       }
 
-      if (extractedText) setAddContent(extractedText);
-      if (!addTitle.trim() && asset.name) {
-        setAddTitle(asset.name.replace(/\.(pdf|docx?)$/i, ""));
+      if (!response.ok) {
+         const errData = await response.json().catch(() => ({}));
+         throw new Error(errData.detail || "AI PDF Extraction failed.");
       }
+
+      setExtractingProgressValue(95);
+      setExtractingProgress("Saving chunks to your vault...");
+      const data = await response.json();
+      const chunks = data.chunks || {};
+
+      if (!chunks || Object.keys(chunks).length === 0) {
+         throw new Error("AI could not extract any Core Subject information from this document.");
+      }
+      
+      for (const subject of Object.keys(chunks)) {
+         const content = chunks[subject];
+         const title = `[Extracted] ${asset.name.split('.')[0]} - ${subject}`;
+         
+         const noteId = `temp_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+         const notePayload = {
+            id: noteId,
+            userId: user.uid,
+            title,
+            subject,
+            categoryType: 'core' as const,
+            type: 'text' as const,
+            content,
+            fileUrl: "",
+            fileSizeBytes: asset.size || 0,
+            sourceUrl: "",
+            tags: [],
+            createdAt: Date.now()
+         };
+         await saveCloudVaultNote(notePayload as any);
+      }
+      
+      setExtractingProgressValue(100);
+      setExtractingProgress("Done!");
+      setExtractedSubjectsAlert(Object.keys(chunks));
     } catch (e: any) {
-      Alert.alert("Extraction failed", e?.message ?? "Could not read the document.");
+      Alert.alert("Extraction failed", e?.message ?? "Could not process PDF Split.");
     } finally {
-      setIsExtracting(false);
+      setIsExtractingMulti(false);
+      setExtractingProgressValue(0);
       setExtractingProgress("");
     }
   };
@@ -880,7 +1010,22 @@ INSTRUCTIONS:
         <Text style={s.headerTitle} numberOfLines={1}>
           {activeSubject ?? "Notes Tracker"}
         </Text>
-        {activeSubject ? (
+        {!activeSubject ? (
+          <TouchableOpacity
+            style={s.extractPdfBtn}
+            onPress={extractPdfMultiSubject}
+            hitSlop={4}
+          >
+            {isExtractingMulti ? (
+               <ActivityIndicator color="#fff" size="small" />
+            ) : (
+               <>
+                  <Feather name="file-text" size={14} color="#fff" />
+                  <Text style={s.extractPdfBtnText}>Split PDF</Text>
+               </>
+            )}
+          </TouchableOpacity>
+        ) : (
           <TouchableOpacity
             style={s.addFab}
             onPress={() => setShowAddModal(true)}
@@ -888,7 +1033,7 @@ INSTRUCTIONS:
           >
             <Feather name="plus" size={18} color="#fff" />
           </TouchableOpacity>
-        ) : null}
+        )}
       </View>
 
       {/* Cloud sync banner */}
@@ -910,6 +1055,12 @@ INSTRUCTIONS:
               <Feather name="x" size={16} color={colors.mutedForeground} />
             </TouchableOpacity>
           )}
+        </View>
+      )}
+
+      {isExtractingMulti && (
+        <View style={s.multiExtractProgress}>
+           <ExtractionLoader statusText={extractingProgress} progress={extractingProgressValue} color={colors.primary} size={24} />
         </View>
       )}
 
@@ -1218,7 +1369,7 @@ INSTRUCTIONS:
                   </Text>
                   {isExtracting ? (
                     <View style={s.extractingRow}>
-                      <ExtractionLoader statusText={extractingProgress || "Extracting document content…"} color={colors.primary} size={24} />
+                      <ExtractionLoader statusText={extractingProgress || "Extracting document content…"} progress={extractingProgressValue} color={colors.primary} size={24} />
                     </View>
                   ) : (
                     <TouchableOpacity
@@ -1841,6 +1992,126 @@ INSTRUCTIONS:
           </View>
         </SafeAreaView>
       </Modal>
+
+      {/* Subject Distribution Success Modal */}
+      <Modal
+        visible={extractedSubjectsAlert !== null && extractedSubjectsAlert.length > 0}
+        transparent
+        animationType="fade"
+      >
+        <View style={{
+          flex: 1,
+          backgroundColor: "rgba(0,0,0,0.5)",
+          justifyContent: "center",
+          alignItems: "center",
+          padding: 24
+        }}>
+          <View style={{
+            backgroundColor: "#FDFCFB",
+            borderRadius: 24,
+            width: "100%",
+            maxWidth: 340,
+            padding: 28,
+            alignItems: "center",
+            borderWidth: 1,
+            borderColor: "#E5E0D8",
+            shadowColor: "#000",
+            shadowOffset: { width: 0, height: 10 },
+            shadowOpacity: 0.1,
+            shadowRadius: 20,
+            elevation: 10
+          }}>
+            <View style={{
+              width: 56,
+              height: 56,
+              borderRadius: 28,
+              backgroundColor: "#F3EFE9",
+              alignItems: "center",
+              justifyContent: "center",
+              marginBottom: 20,
+              borderWidth: 1,
+              borderColor: "#D1C8B8"
+            }}>
+              <Feather name="check" size={24} color="#10B981" />
+            </View>
+
+            <Text style={{
+              fontSize: 24,
+              fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
+              fontWeight: "700",
+              color: "#2A2A2A",
+              marginBottom: 12,
+              textAlign: "center"
+            }}>
+              Extraction Complete
+            </Text>
+
+            <Text style={{
+              fontSize: 13,
+              fontFamily: "Inter_500Medium",
+              color: "#8B5A2B",
+              textAlign: "center",
+              marginBottom: 24,
+              lineHeight: 19
+            }}>
+              Your PDF was successfully analyzed. The information was chunked and automatically saved into the following Core Studies in your Tracker:
+            </Text>
+
+            <View style={{
+              flexDirection: "row",
+              flexWrap: "wrap",
+              justifyContent: "center",
+              gap: 8,
+              marginBottom: 28
+            }}>
+              {extractedSubjectsAlert?.map((subj) => (
+                <View
+                  key={subj}
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 7,
+                    backgroundColor: "#FDF4ED",
+                    borderRadius: 8,
+                    borderWidth: 1,
+                    borderColor: "rgba(249, 115, 22, 0.2)"
+                  }}
+                >
+                  <Text style={{
+                    color: "#F97316",
+                    fontSize: 10,
+                    fontFamily: "Inter_700Bold",
+                    textTransform: "uppercase",
+                    letterSpacing: 0.8
+                  }}>
+                    {subj}
+                  </Text>
+                </View>
+              ))}
+            </View>
+
+            <TouchableOpacity
+              onPress={() => setExtractedSubjectsAlert(null)}
+              style={{
+                width: "100%",
+                paddingVertical: 15,
+                backgroundColor: "#2A2A2A",
+                borderRadius: 12,
+                alignItems: "center"
+              }}
+            >
+              <Text style={{
+                color: "#fff",
+                fontSize: 13,
+                fontFamily: "Inter_700Bold",
+                textTransform: "uppercase",
+                letterSpacing: 1
+              }}>
+                Acknowledge
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -1880,6 +2151,38 @@ function SubjectCard({
         <View style={[s.subjectDot, { backgroundColor: accent }]} />
       )}
     </Pressable>
+  );
+}
+
+function ExtractionProgress({ jobId, colors }: { jobId: string, colors: ReturnType<typeof useColors> }) {
+  const [progress, setProgress] = useState(0);
+  const [status, setStatus] = useState("Initializing...");
+  
+  useEffect(() => {
+    if (!jobId) return;
+    const unsubscribe = onSnapshot(doc(db, "extraction_jobs", jobId), (docSnap) => {
+      if (docSnap.exists()) {
+        const data = docSnap.data();
+        if (data.progress !== undefined) setProgress(data.progress);
+        if (data.status) setStatus(data.status);
+      }
+    });
+    return () => unsubscribe();
+  }, [jobId]);
+
+  return (
+    <View style={{ marginTop: 12, backgroundColor: colors.muted, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <ActivityIndicator size="small" color="#F97316" />
+          <Text style={{ fontSize: 11, fontWeight: "700", color: "#F97316", textTransform: "uppercase" }}>{status}</Text>
+        </View>
+        <Text style={{ fontSize: 11, fontWeight: "700", color: "#8B5A2B" }}>{progress}%</Text>
+      </View>
+      <View style={{ width: "100%", height: 6, backgroundColor: colors.border, borderRadius: 3, overflow: "hidden" }}>
+        <View style={{ width: `${progress}%`, height: "100%", backgroundColor: "#F97316", borderRadius: 3 }} />
+      </View>
+    </View>
   );
 }
 
@@ -1941,6 +2244,11 @@ function NoteCard({
             📷 Image attached
           </Text>
         ) : null}
+        
+        {note.isExtracting && note.jobId && (
+          <ExtractionProgress jobId={note.jobId} colors={colors} />
+        )}
+        
         <View style={s.noteCardBottom}>
           {note.tags.slice(0, 3).map((tag) => (
             <View key={tag} style={[s.tag, { backgroundColor: accent + "18" }]}>
@@ -2025,6 +2333,29 @@ function styles(colors: ReturnType<typeof useColors>) {
       backgroundColor: colors.primary,
       alignItems: "center",
       justifyContent: "center",
+    },
+    extractPdfBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: '#f59e0b',
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 12,
+      gap: 6,
+    },
+    extractPdfBtnText: {
+      color: '#fff',
+      fontFamily: 'Inter_700Bold',
+      fontSize: 13,
+    },
+    multiExtractProgress: {
+      marginHorizontal: 20,
+      marginBottom: 12,
+      padding: 14,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.card,
     },
     syncBanner: {
       flexDirection: "row",

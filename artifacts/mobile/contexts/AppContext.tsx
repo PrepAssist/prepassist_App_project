@@ -88,6 +88,8 @@ export type TrackerNote = {
   hasUpdates?: boolean;
   updatesList?: any[];
   ignoredUpdateIds?: string[];
+  isExtracting?: boolean;
+  jobId?: string;
 };
 
 export type SavedArticle = {

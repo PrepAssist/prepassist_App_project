@@ -1,8 +1,7 @@
 import { auth } from "./firebase";
 import { Platform } from "react-native";
 
-// Change this based on your backend environment (localhost for iOS sim, 10.0.2.2 for Android emulator)
-export let API_BASE_URL = "https://extractor-api-r928.onrender.com";
+export let API_BASE_URL = process.env.EXPO_PUBLIC_EXTRACTOR_API_URL || "https://extractor-api-r928.onrender.com";
 if (__DEV__) {
     API_BASE_URL = Platform.OS === "android" ? "http://10.0.2.2:8000" : "http://localhost:8000";
 }
@@ -104,7 +103,7 @@ export async function evaluateMainsAPI(payload: {
     return response.json();
 }
 
-export async function extractQuizAPI_RN(fileUri: string, fileName: string, language: string = "English") {
+export async function extractQuizAPI_RN(fileUri: string, fileName: string, language: string = "English", jobId?: string) {
     const token = await auth.currentUser?.getIdToken();
     if (!token) throw new Error("You must be logged in to extract a quiz.");
 
@@ -115,6 +114,9 @@ export async function extractQuizAPI_RN(fileUri: string, fileName: string, langu
         type: "application/pdf"
     } as any);
     formData.append("language", language);
+    if (jobId) {
+        formData.append("job_id", jobId);
+    }
 
     const response = await fetch(`${API_BASE_URL}/quiz/process-pdf`, {
         method: "POST",
@@ -153,7 +155,7 @@ export async function extractQuizJSON_RN(pdfBase64: string, language: string = "
     return response.json();
 }
 
-export async function notesExtractUrlAPI(url: string) {
+export async function notesExtractUrlAPI(url: string, jobId?: string, noteId?: string) {
     const token = await auth.currentUser?.getIdToken();
     const response = await fetch(`${API_BASE_URL}/api/extract/url`, {
         method: "POST",
@@ -161,7 +163,7 @@ export async function notesExtractUrlAPI(url: string) {
             "Content-Type": "application/json",
             "Authorization": `Bearer ${token}`
         },
-        body: JSON.stringify({ url })
+        body: JSON.stringify({ url, jobId, noteId })
     });
 
     if (!response.ok) {

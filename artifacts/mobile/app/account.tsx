@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity } from "react-native";
+import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, Alert } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import { Feather } from "@expo/vector-icons";
 import { auth, db } from "@/lib/firebase";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, deleteDoc } from "firebase/firestore";
 import { useRouter } from "expo-router";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -22,6 +22,40 @@ export default function AccountScreen() {
     } catch (error) {
       console.error("Logout failed:", error);
     }
+  };
+
+  const handleDeleteAccount = () => {
+    Alert.alert(
+      "Delete Account",
+      "Are you sure you want to permanently delete your account? This action cannot be undone and all your synced notes will be lost.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { 
+          text: "Delete", 
+          style: "destructive", 
+          onPress: async () => {
+            try {
+              if (auth.currentUser) {
+                // Delete user document in Firestore
+                await deleteDoc(doc(db, "users", auth.currentUser.uid));
+                // Delete auth user
+                await auth.currentUser.delete();
+                // Logout to clear state
+                await signOut();
+                router.replace("/login");
+              }
+            } catch (error: any) {
+              console.error("Account deletion failed:", error);
+              if (error.code === 'auth/requires-recent-login') {
+                 Alert.alert("Action Required", "For security reasons, please log out and log back in before deleting your account.");
+              } else {
+                 Alert.alert("Error", error.message);
+              }
+            }
+          }
+        }
+      ]
+    );
   };
 
   if (loading) {
@@ -65,6 +99,11 @@ export default function AccountScreen() {
         <TouchableOpacity style={[styles.logoutBtn, { borderColor: "#EF4444" }]} onPress={handleLogout}>
           <Feather name="log-out" size={18} color="#EF4444" />
           <Text style={styles.logoutText}>Logout</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={[styles.logoutBtn, { borderColor: "#7F1D1D", backgroundColor: "#7F1D1D" + "20" }]} onPress={handleDeleteAccount}>
+          <Feather name="trash-2" size={18} color="#7F1D1D" />
+          <Text style={[styles.logoutText, { color: "#7F1D1D" }]}>Delete Account</Text>
         </TouchableOpacity>
 
       </View>

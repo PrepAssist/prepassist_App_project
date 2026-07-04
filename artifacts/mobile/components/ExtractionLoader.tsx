@@ -1,34 +1,21 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import CircularProgress from './CircularProgress';
 
 interface ExtractionLoaderProps {
   statusText?: string;
+  progress?: number;
   color?: string;
   size?: number;
 }
 
 export default function ExtractionLoader({
   statusText = "Extracting...",
+  progress = 0,
   color = "#FFFFFF",
   size = 40
 }: ExtractionLoaderProps) {
-  const [progress, setProgress] = useState(0);
 
-  useEffect(() => {
-    // Fake progress animation
-    const interval = setInterval(() => {
-      setProgress((prev) => {
-        // Fast up to 60%, slow to 85%, then very slow to 95%
-        if (prev < 60) return prev + Math.random() * 8;
-        if (prev < 85) return prev + Math.random() * 3;
-        if (prev < 95) return prev + Math.random() * 1;
-        return 95; // Wait at 95% for the actual response
-      });
-    }, 500);
-
-    return () => clearInterval(interval);
-  }, []);
 
   return (
     <View style={styles.container}>

@@ -70,6 +70,8 @@ export default function PdfQuizScreen() {
   const [maxQuestions, setMaxQuestions] = useState<(typeof MAX_OPTIONS)[number]>(100);
   const [processing, setProcessing] = useState(false);
   const [tipIndex, setTipIndex] = useState(0);
+  const [quizProgress, setQuizProgress] = useState(0);
+  const [quizProgressText, setQuizProgressText] = useState("");
   const tipTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
@@ -123,12 +125,29 @@ export default function PdfQuizScreen() {
     }
 
     setProcessing(true);
+    setQuizProgress(5);
+    setQuizProgressText("Uploading PDF to AI Engine...");
     try {
       const userId = auth.currentUser?.uid;
       if (!userId) throw new Error("Must be logged in.");
 
+      // Generate job_id and subscribe to real backend progress via Firestore
+      const jobId = `quiz_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+      const jobRef = doc(db, "extraction_jobs", jobId);
+      const unsubProgress = onSnapshot(jobRef, (snap) => {
+        if (!snap.exists()) return;
+        const d = snap.data();
+        if (typeof d?.progress === 'number') setQuizProgress(d.progress);
+        if (typeof d?.status === 'string') setQuizProgressText(d.status);
+      });
+
       // Call FastAPI Extractor natively (bypassing Firebase Cloud Functions)
-      const response = await extractQuizAPI_RN(pdfUri, pdfName || "upload.pdf", "English");
+      let response: any;
+      try {
+        response = await extractQuizAPI_RN(pdfUri, pdfName || "upload.pdf", "English", jobId);
+      } finally {
+        unsubProgress();
+      }
       const rawQuestions = response.results || [];
 
       // Remove maxQuestions cap to allow at least 100 or more questions to appear natively
@@ -290,58 +309,27 @@ export default function PdfQuizScreen() {
             >
               Scanning all pages…
             </Text>
-            <Text
-              style={{
-                color: colors.mutedForeground,
-                fontFamily: "Inter_500Medium",
-                fontSize: 14,
-                textAlign: "center",
-                marginBottom: 12,
-                lineHeight: 21,
-                maxWidth: 300,
-              }}
-            >
-              The PDF is being chunked and each section processed in parallel.
-              Every question — from page 1 to the last page — will be captured.
-            </Text>
 
-            {/* Live status pills */}
-            <View
-              style={{
-                flexDirection: "row",
-                gap: 8,
-                marginBottom: 28,
-                flexWrap: "wrap",
-                justifyContent: "center",
-              }}
-            >
-              {["Extracting text", "Chunking pages", "Running AI in parallel", "Deduplicating"].map(
-                (step) => (
-                  <View
-                    key={step}
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 5,
-                      backgroundColor: colors.primary + "12",
-                      borderRadius: 999,
-                      paddingHorizontal: 10,
-                      paddingVertical: 5,
-                    }}
-                  >
-                    <ActivityIndicator color={colors.primary} size="small" style={{ transform: [{ scale: 0.6 }] }} />
-                    <Text
-                      style={{
-                        color: colors.primary,
-                        fontFamily: "Inter_600SemiBold",
-                        fontSize: 11,
-                      }}
-                    >
-                      {step}
-                    </Text>
-                  </View>
-                ),
-              )}
+            {/* Real progress bar */}
+            <View style={{ width: "90%", marginBottom: 6 }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 4 }}>
+                <Text style={{ color: colors.mutedForeground, fontFamily: "Inter_500Medium", fontSize: 12 }}>
+                  {quizProgressText || "Initialising..."}
+                </Text>
+                <Text style={{ color: colors.primary, fontFamily: "Inter_700Bold", fontSize: 12 }}>
+                  {quizProgress}%
+                </Text>
+              </View>
+              <View style={{ height: 8, backgroundColor: colors.border, borderRadius: 999, overflow: "hidden" }}>
+                <View
+                  style={{
+                    height: "100%",
+                    width: `${quizProgress}%`,
+                    backgroundColor: colors.primary,
+                    borderRadius: 999,
+                  }}
+                />
+              </View>
             </View>
 
             {/* Rotating UPSC tip */}

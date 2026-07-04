@@ -57,6 +57,7 @@ export default function RawNotesStaging() {
   const [isFeeding, setIsFeeding] = useState(false);
   const [feedingStatus, setFeedingStatus] = useState("");
   const [feedSuccess, setFeedSuccess] = useState(false);
+  const [extractingProgress, setExtractingProgress] = useState<number>(0);
 
   const allSubjects = [
     { title: "Core Studies", items: CORE_SUBJECTS },
@@ -174,7 +175,19 @@ export default function RawNotesStaging() {
             setFeedingStatus("Pushing Bytes to Extraction Engine...");
             setFeedingStatus("Extracting Document AI (This might take a minute)...");
             try {
-              const res = await notesExtractPdf(activeFile);
+              const jobId = `job_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+              
+              const unsubscribe = onSnapshot(doc(db, "extraction_jobs", jobId), (docSnap) => {
+                if (docSnap.exists()) {
+                  const data = docSnap.data();
+                  if (data.progress !== undefined) setExtractingProgress(data.progress);
+                  if (data.status) setFeedingStatus(data.status);
+                }
+              });
+
+              const res = await notesExtractPdf({ ...activeFile, jobId });
+              unsubscribe();
+              
               extractedText = res.text || "AI Extraction complete but no text generated.";
             } catch (err: any) {
               throw new Error(err.message || "Failed to parse PDF");
@@ -418,7 +431,7 @@ export default function RawNotesStaging() {
                     disabled={isFeeding || !pageTitle.trim()}
                   >
                     {isFeeding ? (
-                      <ExtractionLoader statusText={feedingStatus} color="#fff" size={24} />
+                      <ExtractionLoader statusText={feedingStatus} progress={extractingProgress} color="#fff" size={24} />
                     ) : (
                       <Text style={styles.actionBtnText}>Initialize Cloud Feeding</Text>
                     )}

@@ -27,8 +27,43 @@ import {
   CloudNote,
   deleteCloudNote,
   fetchCloudNotes,
+  subscribeCloudNotes,
   formatBytes,
 } from "@/lib/cloud_notes";
+import { onSnapshot, doc } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+
+function ExtractionProgress({ jobId, colors }: { jobId: string, colors: ReturnType<typeof useColors> }) {
+  const [progress, setProgress] = useState(0);
+  const [status, setStatus] = useState("Initializing...");
+  
+  useEffect(() => {
+    if (!jobId) return;
+    const unsubscribe = onSnapshot(doc(db, "extraction_jobs", jobId), (docSnap) => {
+      if (docSnap.exists()) {
+        const data = docSnap.data();
+        if (data.progress !== undefined) setProgress(data.progress);
+        if (data.status) setStatus(data.status);
+      }
+    });
+    return () => unsubscribe();
+  }, [jobId]);
+
+  return (
+    <View style={{ marginTop: 12, backgroundColor: colors.muted, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <ActivityIndicator size="small" color="#F97316" />
+          <Text style={{ fontSize: 11, fontWeight: "700", color: "#F97316", textTransform: "uppercase" }}>{status}</Text>
+        </View>
+        <Text style={{ fontSize: 11, fontWeight: "700", color: "#8B5A2B" }}>{progress}%</Text>
+      </View>
+      <View style={{ width: "100%", height: 6, backgroundColor: colors.border, borderRadius: 3, overflow: "hidden" }}>
+        <View style={{ width: `${progress}%`, height: "100%", backgroundColor: "#F97316", borderRadius: 3 }} />
+      </View>
+    </View>
+  );
+}
 
 export const formatNoteTitle = (title: string) => {
   if (!title) return "Untitled";
@@ -84,20 +119,12 @@ export default function CloudVaultManager() {
       setIsLoading(false);
       return;
     }
-    let mounted = true;
-    fetchCloudNotes(user.uid)
-      .then((data) => {
-        if (mounted) {
-          setNotes(data);
-          setIsLoading(false);
-        }
-      })
-      .catch((err) => {
-        console.error("Failed to hydrate Vault Data", err);
-        if (mounted) setIsLoading(false);
-      });
+    const unsubscribe = subscribeCloudNotes(user.uid, (data) => {
+      setNotes(data);
+      setIsLoading(false);
+    });
     return () => {
-      mounted = false;
+      unsubscribe();
     };
   }, [user]);
 
@@ -374,6 +401,10 @@ export default function CloudVaultManager() {
                   </View>
                 )}
               </View>
+
+              {item.isExtracting && item.jobId && (
+                <ExtractionProgress jobId={item.jobId} colors={colors} />
+              )}
 
               <View style={styles.cardDivider} />
 

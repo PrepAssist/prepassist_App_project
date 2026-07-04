@@ -345,7 +345,7 @@ export async function notesExtractOcr(base64Image: string): Promise<string> {
   }
 }
 
-export async function notesExtractPdf(fileInfo: { uri: string; name?: string; base64?: string }): Promise<{ text: string; pages?: number }> {
+export async function notesExtractPdf(fileInfo: { uri: string; name?: string; base64?: string; jobId?: string; noteId?: string }): Promise<{ text: string; pages?: number }> {
   if (fileInfo.uri && !fileInfo.uri.startsWith("data:")) {
     const user = auth.currentUser;
     if (!user) throw new Error("Authentication required to process large PDF files.");
@@ -358,8 +358,17 @@ export async function notesExtractPdf(fileInfo: { uri: string; name?: string; ba
         name: fileInfo.name || "document.pdf",
         type: "application/pdf"
       } as any);
+      
+      if (fileInfo.jobId) {
+        formData.append("job_id", fileInfo.jobId);
+      }
+      if (fileInfo.noteId) {
+        formData.append("note_id", fileInfo.noteId);
+      }
 
-      const res = await fetch(`${API_BASE_URL}/api/extract/advanced/pdf`, {
+      let apiUrl = `${API_BASE_URL}/api/extract/advanced/pdf`;
+
+      const res = await fetch(apiUrl, {
         method: "POST",
         body: formData,
         // Let the browser/React Native automatically set the multipart boundary headers
@@ -399,9 +408,9 @@ export async function notesExtractPdf(fileInfo: { uri: string; name?: string; ba
   }
 }
 
-export async function notesExtractUrl(url: string): Promise<{ text: string; title?: string }> {
+export async function notesExtractUrl(url: string, jobId?: string, noteId?: string): Promise<{ text: string; title?: string }> {
   try {
-    const result = await notesExtractUrlAPI(url);
+    const result = await notesExtractUrlAPI(url, jobId, noteId);
     return { text: result.text, title: result.pageTitle };
   } catch (err: any) {
     throw new Error(`URL extraction failed: ${err.message}`);

@@ -19,6 +19,8 @@ import { Alert } from "react-native";
 import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import * as Google from "expo-auth-session/providers/google";
+import * as AppleAuthentication from "expo-apple-authentication";
+import * as Crypto from "expo-crypto";
 let GoogleSignin: any = null;
 try {
   GoogleSignin = require('@react-native-google-signin/google-signin').GoogleSignin;
@@ -33,7 +35,7 @@ try {
 
 export default function LoginScreen() {
   const colors = useColors();
-  const { signIn, signUp, signInWithGoogleIdToken } = useAuth();
+  const { signIn, signUp, signInWithGoogleIdToken, signInWithApple } = useAuth();
   const router = useRouter();
 
   const [mode, setMode] = useState<Mode>("signin");
@@ -76,9 +78,46 @@ export default function LoginScreen() {
     }
   };
 
+  const handleAppleSignIn = async () => {
+    try {
+      setLoading(true);
+      const rawNonce = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+      const hashedNonce = await Crypto.digestStringAsync(
+        Crypto.CryptoDigestAlgorithm.SHA256,
+        rawNonce
+      );
 
+      const credential = await AppleAuthentication.signInAsync({
+        requestedScopes: [
+          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+          AppleAuthentication.AppleAuthenticationScope.EMAIL,
+        ],
+        nonce: hashedNonce,
+      });
 
-
+      const { identityToken, fullName } = credential;
+      if (identityToken) {
+        const name = fullName?.givenName ? `${fullName.givenName} ${fullName.familyName || ""}`.trim() : undefined;
+        // Pass the RAW nonce to Firebase so it can hash it and verify against the token's hashed nonce
+        const err = await signInWithApple(identityToken, rawNonce, name);
+        if (err) {
+          setError(err);
+        } else {
+          router.replace("/(tabs)/" as any);
+        }
+      } else {
+        setError("Apple Sign-In Error: Missing identity token");
+      }
+    } catch (e: any) {
+      if (e.code === "ERR_REQUEST_CANCELED") {
+        // user cancelled
+      } else {
+        setError(`Apple Sign-In Error: ${e.message}`);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (response?.type === "success") {
@@ -97,13 +136,32 @@ export default function LoginScreen() {
 
   async function handleSubmit() {
     setError("");
-    if (!email.trim() || !password.trim()) {
+    const emailStr = email.trim();
+    const passStr = password.trim();
+
+    if (!emailStr || !passStr) {
       setError("Please enter your email and password.");
       return;
     }
-    if (mode === "signup" && !name.trim()) {
-      setError("Please enter your name.");
+    
+    // Basic email format validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(emailStr)) {
+      setError("Please enter a valid email address.");
       return;
+    }
+
+    if (passStr.length < 6) {
+      setError("Password must be at least 6 characters long.");
+      return;
+    }
+
+    if (mode === "signup") {
+      const nameStr = name.trim();
+      if (!nameStr || nameStr.length < 2) {
+        setError("Please enter your full name (at least 2 characters).");
+        return;
+      }
     }
     setLoading(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -287,6 +345,28 @@ export default function LoginScreen() {
             <Feather name="globe" size={18} color={colors.foreground} style={s.googleIcon} />
             <Text style={[s.googleBtnText, { color: colors.foreground }]}>Continue with Google</Text>
           </TouchableOpacity>
+
+          {/* Apple Sign In */}
+          {Platform.OS === "ios" && (
+            <AppleAuthentication.AppleAuthenticationButton
+              buttonType={
+                mode === "signup" 
+                  ? AppleAuthentication.AppleAuthenticationButtonType.SIGN_UP 
+                  : AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN
+              }
+              buttonStyle={
+                colors.background === "#ffffff" // Rough check for light/dark mode
+                  ? AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
+                  : AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
+              }
+              cornerRadius={14}
+              style={{ height: 52, marginTop: 8 }}
+              onPress={async () => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                handleAppleSignIn();
+              }}
+            />
+          )}
 
         </View>
       </KeyboardAvoidingView>

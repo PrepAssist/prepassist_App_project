@@ -1,5 +1,6 @@
-import { collection, deleteDoc, doc, getDocs, query, where, setDoc } from "firebase/firestore";
+import { collection, deleteDoc, doc, getDocs, query, where, setDoc, onSnapshot } from "firebase/firestore";
 import { deleteObject, ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import * as FileSystem from "expo-file-system/legacy";
 import { db, storage, auth } from "./firebase";
 
 export type NoteType = 'text' | 'file' | 'camera' | 'url';
@@ -20,7 +21,9 @@ export interface CloudNote {
   hasUpdates?: boolean;
   updatesList?: any[];
   ignoredUpdateIds?: string[];
-  mergedSources?: any[];
+  mergedSources?: { title: string; source: string; date: string; excerpt?: string; content?: string; imageUrl?: string }[];
+  isExtracting?: boolean;
+  jobId?: string;
 }
 
 export const uploadNoteStorage = async (uri: string, userId: string, fileName: string): Promise<string> => {
@@ -29,8 +32,7 @@ export const uploadNoteStorage = async (uri: string, userId: string, fileName: s
     const cleanName = `${userId}/${Date.now()}_${Math.random().toString(36).substring(7)}.${ext}`;
     const storageRef = ref(storage, `cloud_vault/${cleanName}`);
     
-    // Fetch blob from local URI using XMLHttpRequest (React Native compatible for Firebase)
-    const blob: Blob = await new Promise((resolve, reject) => {
+    const blob: any = await new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.onload = function() {
         resolve(xhr.response);
@@ -56,44 +58,33 @@ export const uploadNoteStorage = async (uri: string, userId: string, fileName: s
 export const saveCloudNote = async (note: CloudNote): Promise<string> => {
   try {
     const noteId = note.id || "local_" + Date.now().toString(36);
-    
-    const finalNote = {
+    const token = await auth.currentUser?.getIdToken();
+
+    const API_BASE = process.env.EXPO_PUBLIC_EXTRACTOR_API_URL;
+    if (!API_BASE) throw new Error("Extractor API URL not configured.");
+
+    const payload = {
       ...note,
       id: noteId,
       createdAt: note.createdAt || Date.now(),
     };
-    
-    const cleanData = JSON.parse(JSON.stringify(finalNote));
-    const firestorePayload = {
-       ...cleanData,
-       isVerified: false
-    };
 
-    await setDoc(doc(db, "cloud_notes", noteId), firestorePayload);
+    const res = await fetch(`${API_BASE}/api/notes/`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { "Authorization": `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(payload),
+    });
 
-    // Trigger Native API-Server RAG Background Process
-    try {
-      const DOMAIN = process.env.EXPO_PUBLIC_DOMAIN ?? "";
-      const API_BASE = process.env.EXPO_PUBLIC_API_URL || (DOMAIN ? `https://${DOMAIN}/api` : "http://localhost:3000/api");
-      
-      const token = await auth.currentUser?.getIdToken();
-      if (token) {
-        setTimeout(() => {
-          fetch(`${API_BASE}/rag/sync`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "Authorization": `Bearer ${token}`
-            },
-            body: JSON.stringify({ noteId })
-          }).catch(err => console.error("Native RAG sync fetch failed:", err));
-        }, 1500);
-      }
-    } catch (e) {
-      console.warn("Async Pinecone sync trigger failed:", e);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `Save failed: ${res.status}`);
     }
 
-    return noteId;
+    const data = await res.json();
+    return data.id || noteId;
   } catch (error) {
     console.error("Cloud Vault Save Error:", error);
     throw error;
@@ -119,6 +110,28 @@ export const fetchCloudNotes = async (userId: string): Promise<CloudNote[]> => {
     console.error("Cloud Vault Fetch Error:", error);
     throw error;
   }
+};
+
+export const subscribeCloudNotes = (
+  userId: string,
+  callback: (notes: CloudNote[]) => void
+) => {
+  const q = query(collection(db, "cloud_notes"), where("userId", "==", userId));
+  return onSnapshot(q, (snap) => {
+    const existing: CloudNote[] = [];
+    snap.forEach((doc) => {
+      existing.push({ id: doc.id, ...doc.data() } as CloudNote);
+    });
+    
+    existing.sort((a, b) => {
+      const timeA = typeof a.createdAt === 'number' ? a.createdAt : 0;
+      const timeB = typeof b.createdAt === 'number' ? b.createdAt : 0;
+      return timeB - timeA;
+    });
+    callback(existing);
+  }, (error) => {
+    console.error("Cloud Vault Subscribe Error:", error);
+  });
 };
 
 export const deleteCloudNote = async (note: CloudNote): Promise<void> => {

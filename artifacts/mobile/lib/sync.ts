@@ -148,7 +148,9 @@ export async function fetchUserNotes(userId: string): Promise<TrackerNote[]> {
         hasUpdates: data.hasUpdates || false,
         updatesList: data.updatesList || [],
         ignoredUpdateIds: data.ignoredUpdateIds || [],
-        mergedSources: data.mergedSources || []
+        mergedSources: data.mergedSources || [],
+        isExtracting: data.isExtracting || false,
+        jobId: data.jobId || undefined
       });
     });
     return existing.sort((a, b) => b.createdAt - a.createdAt);
@@ -180,7 +182,9 @@ export function subscribeUserNotes(userId: string, callback: (notes: TrackerNote
         hasUpdates: data.hasUpdates || false,
         updatesList: data.updatesList || [],
         ignoredUpdateIds: data.ignoredUpdateIds || [],
-        mergedSources: data.mergedSources || []
+        mergedSources: data.mergedSources || [],
+        isExtracting: data.isExtracting || false,
+        jobId: data.jobId || undefined
       });
     });
     callback(existing.sort((a, b) => b.createdAt - a.createdAt));

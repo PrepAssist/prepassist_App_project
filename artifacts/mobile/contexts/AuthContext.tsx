@@ -6,10 +6,12 @@ import {
   User,
   updateProfile,
   GoogleAuthProvider,
+  OAuthProvider,
   signInWithCredential,
   sendPasswordResetEmail
 } from "firebase/auth";
-import { doc, onSnapshot, setDoc } from "firebase/firestore";
+import {
+  doc, onSnapshot, setDoc } from "firebase/firestore";
 import React, {
   createContext,
   useCallback,
@@ -37,6 +39,7 @@ type AuthState = {
   signIn: (email: string, password: string) => Promise<string | null>;
   signUp: (email: string, password: string, name: string) => Promise<string | null>;
   signInWithGoogleIdToken: (idToken: string) => Promise<string | null>;
+  signInWithApple: (idToken: string, rawNonce: string, name?: string) => Promise<string | null>;
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<string | null>;
 };
@@ -76,12 +79,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  const getFriendlyErrorMessage = (error: any): string => {
+    const code = error?.code || "";
+    switch (code) {
+      case "auth/invalid-email":
+        return "The email address is badly formatted.";
+      case "auth/user-not-found":
+      case "auth/invalid-credential":
+      case "auth/wrong-password":
+        return "Incorrect email or password. Please try again.";
+      case "auth/email-already-in-use":
+        return "An account already exists with this email address.";
+      case "auth/network-request-failed":
+        return "Network error. Please check your internet connection.";
+      case "auth/too-many-requests":
+        return "Too many failed login attempts. Please try again later.";
+      default:
+        return error?.message ?? "An unexpected authentication error occurred.";
+    }
+  };
+
   const signIn = useCallback(async (email: string, password: string): Promise<string | null> => {
     try {
       await signInWithEmailAndPassword(auth, email, password);
       return null;
     } catch (err: any) {
-      return err?.message ?? "An error occurred during sign in.";
+      return getFriendlyErrorMessage(err);
     }
   }, []);
 
@@ -106,7 +129,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       return null;
     } catch (err: any) {
-      return err?.message ?? "An error occurred during sign up.";
+      return getFriendlyErrorMessage(err);
     }
   }, []);
 
@@ -116,7 +139,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await signInWithCredential(auth, credential);
       return null;
     } catch (err: any) {
-      return err?.message ?? "An error occurred during Google Sign In.";
+      return getFriendlyErrorMessage(err);
+    }
+  }, []);
+
+  const signInWithApple = useCallback(async (idToken: string, rawNonce: string, name?: string): Promise<string | null> => {
+    try {
+      const provider = new OAuthProvider('apple.com');
+      const credential = provider.credential({
+        idToken,
+        rawNonce
+      });
+      const userCredential = await signInWithCredential(auth, credential);
+      
+      // Update profile with name if provided (Apple only provides it on the first login)
+      if (name && userCredential.user) {
+         await updateProfile(userCredential.user, { displayName: name });
+         // Create profile in firestore
+         const userRef = doc(db, "users", userCredential.user.uid);
+         await setDoc(userRef, {
+           userId: userCredential.user.uid,
+           email: userCredential.user.email || "",
+           fullName: name,
+           credits: 10,
+           tier: "free",
+           role: "student",
+           createdAt: new Date().toISOString()
+         }, { merge: true });
+      }
+      return null;
+    } catch (err: any) {
+      return getFriendlyErrorMessage(err);
     }
   }, []);
 
@@ -155,6 +208,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signIn,
         signUp,
         signInWithGoogleIdToken,
+        signInWithApple,
         signOut,
         resetPassword,
       }}
