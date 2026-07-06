@@ -16,6 +16,9 @@
       "distribution": "internal"
     },
     "production": {
+      "ios": {
+        "image": "latest"
+      },
       "env": {
         "EXPO_PUBLIC_FIREBASE_API_KEY": "AIzaSyCi5nA-ZtNLgVDM0UIJj7cWrPQhulEPy70",
         "EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN": "prepassist-v2.firebaseapp.com",
