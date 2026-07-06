@@ -54,7 +54,7 @@ export default function QuestionBankScreen() {
           q = query(
             collection(db, "question_bank"),
             where("language", "==", "Hindi"),
-            limit(50)
+            limit(200)
           );
         } else {
           q = query(
@@ -74,7 +74,7 @@ export default function QuestionBankScreen() {
             return docLang === language;
         });
 
-        data = data.sort(() => Math.random() - 0.5).slice(0, 50);
+        data = data.sort(() => Math.random() - 0.5).slice(0, 100);
 
         if (mounted) {
           setQuestions(data);
@@ -270,6 +270,18 @@ export default function QuestionBankScreen() {
             />
           </TouchableOpacity>
         </View>
+
+        {questions.length > 0 && (
+          <View style={{ marginTop: 14, height: 6, backgroundColor: colors.border, borderRadius: 3, overflow: 'hidden' }}>
+            <View 
+              style={{ 
+                height: '100%', 
+                backgroundColor: '#10B981', 
+                width: `${(Object.keys(revealedAnswers).length / questions.length) * 100}%` 
+              }} 
+            />
+          </View>
+        )}
       </View>
 
       {loading ? (
