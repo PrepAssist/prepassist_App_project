@@ -61,6 +61,16 @@ export default function XRayScreen() {
   const CORE_SUBJECTS = ["Polity", "History", "Economy", "Geography", "Environment", "Science"];
   const [subject, setSubject] = useState(CORE_SUBJECTS[0]);
 
+  const getSubjectHistoryLabel = () => {
+    const s = (subject || "History").toLowerCase();
+    if (s === "polity") return "Constitutional Evolution";
+    if (s === "economy") return "Economic Background";
+    if (s === "geography") return "Geographical Context";
+    if (s === "environment") return "Environmental Context";
+    if (s === "science") return "Scientific Background";
+    return "Historical Context";
+  };
+
   async function handlePickImage() {
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -322,7 +332,7 @@ export default function XRayScreen() {
                        parsedData.deep_dive && `## 🔍 Deep Dive\n${parsedData.deep_dive}`,
                        parsedData.current_affairs && `## 📰 Current Affairs\n${parsedData.current_affairs}`,
                        parsedData.prelims_practice && `## 📝 Prelims Practice\n${parsedData.prelims_practice}`,
-                       parsedData.history && `## ⏳ Historical Context\n${parsedData.history}`,
+                       parsedData.history && `## ⏳ ${getSubjectHistoryLabel()}\n${parsedData.history}`,
                        parsedData.references && `## 📚 References\n${parsedData.references}`
                      ].filter(Boolean).join('\n\n---\n\n') || "No analysis content found."}
                  </Markdown>
