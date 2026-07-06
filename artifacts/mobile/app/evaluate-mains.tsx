@@ -183,8 +183,9 @@ export default function EvaluateMainsScreen() {
       setImageBase64(null);
       setAnswerText("");
       setQuestion("");
-    } catch (err) {
-      Alert.alert("Evaluation failed", "Could not reach the AI evaluator.");
+    } catch (err: any) {
+      console.error("Evaluation error detail:", err);
+      Alert.alert("Evaluation failed", err.message || "Could not reach the AI evaluator.");
     } finally {
       setIsEvaluating(false);
     }
