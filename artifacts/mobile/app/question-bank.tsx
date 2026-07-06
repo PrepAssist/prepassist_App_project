@@ -148,7 +148,7 @@ export default function QuestionBankScreen() {
     );
   };
 
-  const renderCard = ({ item }: { item: Question }) => {
+  const renderCard = ({ item, index }: { item: Question; index: number }) => {
     const isRevealed = revealedAnswers[item.id!];
     const hasSelected = !!selectedOptions[item.id!];
 
@@ -163,6 +163,17 @@ export default function QuestionBankScreen() {
           },
         ]}
       >
+        <View style={styles.cardHeaderRow}>
+          <Text style={[styles.cardIndexText, { color: colors.textMuted }]}>
+            Question {index + 1} of {questions.length}
+          </Text>
+          {isRevealed && (
+            <View style={[styles.completedBadge, { backgroundColor: 'rgba(16, 185, 129, 0.1)' }]}>
+              <Text style={styles.completedBadgeText}>COMPLETED</Text>
+            </View>
+          )}
+        </View>
+
         <Text style={[styles.questionText, { color: colors.text }]} selectable>
           {item.question}
         </Text>
@@ -224,13 +235,22 @@ export default function QuestionBankScreen() {
           >
             <Feather name="chevron-left" size={24} color={colors.text} />
           </TouchableOpacity>
-          <View>
+          <View style={{ flex: 1 }}>
             <Text style={[styles.headerTitle, { color: colors.text }]}>
               Global Question Bank
             </Text>
-            <Text style={[styles.headerSubtitle, { color: colors.textMuted }]}>
-              Adaptive Quiz Engine
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
+              <Text style={[styles.headerSubtitle, { color: colors.textMuted }]}>
+                Adaptive Quiz Engine
+              </Text>
+              {questions.length > 0 && (
+                <View style={[styles.badgeWrap, { backgroundColor: colors.primary + '15' }]}>
+                  <Text style={[styles.badgeText, { color: colors.primary }]}>
+                    {Object.keys(revealedAnswers).length}/{questions.length} Solved
+                  </Text>
+                </View>
+              )}
+            </View>
           </View>
         </View>
 
@@ -267,7 +287,7 @@ export default function QuestionBankScreen() {
         <FlatList
           data={questions}
           keyExtractor={(item) => item.id!}
-          renderItem={renderCard}
+          renderItem={({ item, index }) => renderCard({ item, index })}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
         />
@@ -413,5 +433,34 @@ const styles = StyleSheet.create({
     fontFamily: "Inter-Medium",
     textAlign: "center",
     lineHeight: 22,
+  },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  cardIndexText: {
+    fontSize: 12,
+    fontFamily: 'Inter-Medium',
+  },
+  completedBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  completedBadgeText: {
+    fontSize: 10,
+    fontFamily: 'Inter-Black',
+    color: '#10B981',
+  },
+  badgeWrap: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  badgeText: {
+    fontSize: 11,
+    fontFamily: "Inter-Bold",
   },
 });
