@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -228,7 +229,11 @@ export default function LoginScreen() {
         </LinearGradient>
 
         <View style={[s.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          {/* Mode toggle */}
+          <ScrollView 
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ padding: 24, gap: 12, paddingBottom: 40 }}
+          >
+            {/* Mode toggle */}
           <View style={[s.modeRow, { backgroundColor: colors.muted }]}>
             {(["signin", "signup"] as Mode[]).map((m) => (
               <TouchableOpacity
@@ -351,7 +356,7 @@ export default function LoginScreen() {
 
           {/* Apple Sign In */}
           {Platform.OS === "ios" && (
-            <View style={{ width: "100%", height: 56, marginBottom: 20 }}>
+            <View style={{ width: "100%", height: 56, marginTop: 16, marginBottom: 20 }}>
               <AppleAuthentication.AppleAuthenticationButton
                 buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
                 buttonStyle={
@@ -369,6 +374,10 @@ export default function LoginScreen() {
             </View>
           )}
 
+          {/* Spacer to push Apple button up away from bottom device bezel */}
+          <View style={{ height: 40 }} />
+
+          </ScrollView>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -400,10 +409,8 @@ const s = StyleSheet.create({
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     marginTop: -20,
-    padding: 24,
     borderWidth: 1,
     borderBottomWidth: 0,
-    gap: 12,
   },
   modeRow: {
     flexDirection: "row",
