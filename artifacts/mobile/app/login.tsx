@@ -333,6 +333,7 @@ export default function LoginScreen() {
           <View style={s.dividerWrap}>
             <View style={[s.dividerLine, { backgroundColor: colors.border }]} />
             <Text style={[s.dividerText, { color: colors.mutedForeground, backgroundColor: colors.background }]}>OR</Text>
+            <View style={[s.dividerLine, { backgroundColor: colors.border }]} />
           </View>
 
           {/* Google Sign In */}
@@ -350,13 +351,9 @@ export default function LoginScreen() {
 
           {/* Apple Sign In */}
           {Platform.OS === "ios" && (
-            <View style={{ width: "100%", height: 52 }}>
+            <View style={{ width: "100%", height: 56, marginBottom: 20 }}>
               <AppleAuthentication.AppleAuthenticationButton
-                buttonType={
-                  mode === "signup" 
-                    ? AppleAuthentication.AppleAuthenticationButtonType.SIGN_UP 
-                    : AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN
-                }
+                buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
                 buttonStyle={
                   systemScheme === "dark"
                     ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
@@ -443,7 +440,7 @@ const s = StyleSheet.create({
   },
   errorText: { fontSize: 13, fontFamily: "Inter_500Medium", color: "#DC2626", flex: 1 },
   btn: {
-    height: 52,
+    height: 56,
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
@@ -454,7 +451,7 @@ const s = StyleSheet.create({
   dividerLine: { flex: 1, height: StyleSheet.hairlineWidth },
   dividerText: { marginHorizontal: 12, fontSize: 12, fontFamily: "Inter_600SemiBold", paddingHorizontal: 4 },
   googleBtn: {
-    height: 52,
+    height: 56,
     borderRadius: 14,
     borderWidth: 1,
     flexDirection: "row",
