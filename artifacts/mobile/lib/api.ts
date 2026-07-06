@@ -1,7 +1,7 @@
 import { auth } from "./firebase";
 import { Platform } from "react-native";
 
-export let API_BASE_URL = process.env.EXPO_PUBLIC_EXTRACTOR_API_URL || "https://extractor-api-r928.onrender.com";
+export let API_BASE_URL = process.env.EXPO_PUBLIC_EXTRACTOR_API_URL || "https://prepassist-extractor-848376794933.europe-west1.run.app";
 
 export async function uploadDocumentAPI(fileUri: string, fileName: string, mimeType: string) {
     const token = await auth.currentUser?.getIdToken();
@@ -81,9 +81,7 @@ export async function evaluateMainsAPI(payload: {
         throw new Error("You must be logged in to evaluate answers.");
     }
 
-    const NEXT_API_URL = Platform.OS === "android" ? "http://10.0.2.2:3000" : "http://localhost:3000";
-
-    const response = await fetch(`${NEXT_API_URL}/api/evaluate`, {
+    const response = await fetch(`${API_BASE_URL}/api/evaluate`, {
         method: "POST",
         headers: {
             "Content-Type": "application/json",

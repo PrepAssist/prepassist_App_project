@@ -27,7 +27,7 @@
         "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "848376794933-mi9qaheeafnn35c1rcb8dbl91fatcha1.apps.googleusercontent.com",
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "848376794933-kufnkpjn5orb5p3sinl4l1s8snflkr0v.apps.googleusercontent.com",
         "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID": "848376794933-l22mr9bu1hpk2nj7f9gaom733j6mcs1n.apps.googleusercontent.com",
-        "EXPO_PUBLIC_EXTRACTOR_API_URL": "https://extractor-api-r928.onrender.com"
+        "EXPO_PUBLIC_EXTRACTOR_API_URL": "https://prepassist-extractor-848376794933.europe-west1.run.app"
       }
     },
     "production-apk": {
@@ -45,7 +45,7 @@
         "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "848376794933-mi9qaheeafnn35c1rcb8dbl91fatcha1.apps.googleusercontent.com",
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "848376794933-kufnkpjn5orb5p3sinl4l1s8snflkr0v.apps.googleusercontent.com",
         "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID": "848376794933-l22mr9bu1hpk2nj7f9gaom733j6mcs1n.apps.googleusercontent.com",
-        "EXPO_PUBLIC_EXTRACTOR_API_URL": "https://extractor-api-r928.onrender.com"
+        "EXPO_PUBLIC_EXTRACTOR_API_URL": "https://prepassist-extractor-848376794933.europe-west1.run.app"
       }
     }
   },
