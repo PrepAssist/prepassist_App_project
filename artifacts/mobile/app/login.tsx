@@ -11,6 +11,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  useColorScheme,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -35,6 +36,7 @@ try {
 
 export default function LoginScreen() {
   const colors = useColors();
+  const systemScheme = useColorScheme();
   const { signIn, signUp, signInWithGoogleIdToken, signInWithApple } = useAuth();
   const router = useRouter();
 
@@ -348,24 +350,26 @@ export default function LoginScreen() {
 
           {/* Apple Sign In */}
           {Platform.OS === "ios" && (
-            <AppleAuthentication.AppleAuthenticationButton
-              buttonType={
-                mode === "signup" 
-                  ? AppleAuthentication.AppleAuthenticationButtonType.SIGN_UP 
-                  : AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN
-              }
-              buttonStyle={
-                colors.background === "#ffffff" // Rough check for light/dark mode
-                  ? AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
-                  : AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
-              }
-              cornerRadius={14}
-              style={{ height: 52, marginTop: 8 }}
-              onPress={async () => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                handleAppleSignIn();
-              }}
-            />
+            <View style={{ width: "100%", height: 52 }}>
+              <AppleAuthentication.AppleAuthenticationButton
+                buttonType={
+                  mode === "signup" 
+                    ? AppleAuthentication.AppleAuthenticationButtonType.SIGN_UP 
+                    : AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN
+                }
+                buttonStyle={
+                  systemScheme === "dark"
+                    ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
+                    : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
+                }
+                cornerRadius={14}
+                style={{ width: "100%", height: "100%" }}
+                onPress={async () => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  handleAppleSignIn();
+                }}
+              />
+            </View>
           )}
 
         </View>
