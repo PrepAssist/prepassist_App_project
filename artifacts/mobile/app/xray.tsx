@@ -124,7 +124,8 @@ export default function XRayScreen() {
       const apiResponse = await xrayProcessFileAPI(
           selectedFile.uri,
           selectedFile.name,
-          selectedFile.type
+          selectedFile.type,
+          subject
       );
       
       setParsedData(apiResponse);

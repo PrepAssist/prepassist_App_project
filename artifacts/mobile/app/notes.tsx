@@ -890,14 +890,27 @@ INSTRUCTIONS:
         unsubProgress(); // stop listening after request completes
       }
 
+      const resText = await response.text();
       if (!response.ok) {
-         const errData = await response.json().catch(() => ({}));
-         throw new Error(errData.detail || "AI PDF Extraction failed.");
+         let errMsg = "AI PDF Extraction failed.";
+         try {
+            const errData = JSON.parse(resText);
+            errMsg = errData.detail || errMsg;
+         } catch (e) {
+            errMsg = `${errMsg} ${resText.slice(0, 150)}`;
+         }
+         throw new Error(errMsg);
       }
 
       setExtractingProgressValue(95);
       setExtractingProgress("Saving chunks to your vault...");
-      const data = await response.json();
+      
+      let data: any;
+      try {
+         data = JSON.parse(resText);
+      } catch (e) {
+         throw new Error(`JSON Parse error: ${resText.slice(0, 150)}`);
+      }
       const chunks = data.chunks || {};
 
       if (!chunks || Object.keys(chunks).length === 0) {

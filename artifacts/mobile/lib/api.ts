@@ -33,7 +33,7 @@ export async function uploadDocumentAPI(fileUri: string, fileName: string, mimeT
     return response.json();
 }
 
-export async function xrayProcessFileAPI(fileUri: string, fileName: string, mimeType: string) {
+export async function xrayProcessFileAPI(fileUri: string, fileName: string, mimeType: string, subject?: string) {
     const token = await auth.currentUser?.getIdToken();
     
     if (!token) {
@@ -46,6 +46,10 @@ export async function xrayProcessFileAPI(fileUri: string, fileName: string, mime
         name: fileName,
         type: mimeType
     } as any);
+
+    if (subject) {
+        formData.append("subject", subject);
+    }
 
     const response = await fetch(`${API_BASE_URL}/xray/process-file`, {
         method: "POST",
@@ -123,12 +127,23 @@ export async function extractQuizAPI_RN(fileUri: string, fileName: string, langu
         body: formData
     });
 
+    const resText = await response.text();
     if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.detail || "Quiz extraction failed");
+        let errMsg = "Quiz extraction failed";
+        try {
+            const errorJson = JSON.parse(resText);
+            errMsg = errorJson.detail || errMsg;
+        } catch (e) {
+            errMsg = `${errMsg}: ${resText.slice(0, 150)}`;
+        }
+        throw new Error(errMsg);
     }
 
-    return response.json();
+    try {
+        return JSON.parse(resText);
+    } catch (e) {
+        throw new Error(`JSON Parse error: ${resText.slice(0, 150)}`);
+    }
 }
 
 export async function extractQuizJSON_RN(pdfBase64: string, language: string = "English") {

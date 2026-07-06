@@ -15,21 +15,26 @@ export default function ExtractionLoader({
   color = "#FFFFFF",
   size = 40
 }: ExtractionLoaderProps) {
-
+  const showPercentInside = size >= 36;
+  const displayStatusText = !showPercentInside && progress > 0
+    ? `${statusText} (${Math.round(progress)}%)`
+    : statusText;
 
   return (
     <View style={styles.container}>
-      <View style={styles.circleContainer}>
+      <View style={[styles.circleContainer, { width: size, height: size }]}>
         <CircularProgress progress={progress} size={size} color={color} />
-        <View style={styles.percentageContainer}>
-          <Text style={[styles.percentageText, { color }]}>
-            {Math.round(progress)}%
-          </Text>
-        </View>
+        {showPercentInside && (
+          <View style={styles.percentageContainer}>
+            <Text style={[styles.percentageText, { color, fontSize: Math.max(8, size * 0.22) }]} numberOfLines={1}>
+              {Math.round(progress)}%
+            </Text>
+          </View>
+        )}
       </View>
-      {statusText ? (
+      {displayStatusText ? (
         <Text style={[styles.statusText, { color }]} numberOfLines={2}>
-          {statusText}
+          {displayStatusText}
         </Text>
       ) : null}
     </View>
@@ -51,13 +56,14 @@ const styles = StyleSheet.create({
   },
   percentageContainer: {
     position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     justifyContent: 'center',
     alignItems: 'center',
-    width: '100%',
-    height: '100%',
   },
   percentageText: {
-    fontSize: 10,
     fontWeight: '700',
     textAlign: 'center',
   },
