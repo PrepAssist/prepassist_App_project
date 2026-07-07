@@ -58,11 +58,16 @@ export default function OnboardingScreen() {
       title: "AI Prelims Engine",
       description: "Evaluate your Prelims preparation with instant score diagnostics, detailed subject analysis, and target focus guidelines.",
       visual: () => (
-        <View style={[s.visualBox, { backgroundColor: colors.muted + "40" }]}>
+        <LinearGradient
+          colors={["#EEF2F6", "#E0E7FF"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={s.visualBox}
+        >
           <View style={[s.cardMock, { borderColor: colors.border, backgroundColor: colors.card }]}>
             <View style={s.cardHeaderRow}>
               <Text style={[s.cardMockTag, { backgroundColor: "#EEF2F6", color: colors.foreground }]}>POLITY CORE DRILL</Text>
-              <Text style={[s.cardMockTag, { backgroundColor: "#DCFCE7", color: "#166534" }]}>EVALUATED</Text>
+              <Text style={[s.cardMockTag, { backgroundColor: "#DCFCE7", color: "#166534" }]}>EVALUATION COMPLETE</Text>
             </View>
             <View style={s.cardScoreRow}>
               <View>
@@ -75,6 +80,20 @@ export default function OnboardingScreen() {
                 <Text style={[s.scoreValue, { color: "#166534" }]}>71.0%</Text>
               </View>
             </View>
+            
+            {/* Custom Progress Bar */}
+            <View style={s.progressContainer}>
+              <View style={s.progressBarTrack}>
+                <LinearGradient
+                  colors={["#4F39F6", "#06B6D4"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={[s.progressBarFill, { width: "71%" }]}
+                />
+              </View>
+              <Text style={s.progressPercentText}>71% target achieved</Text>
+            </View>
+            
             <View style={[s.aiSuggestionBox, { backgroundColor: colors.primary + "10" }]}>
               <Feather name="cpu" size={14} color={colors.primary} />
               <Text style={[s.aiSuggestionText, { color: colors.foreground }]}>
@@ -82,77 +101,112 @@ export default function OnboardingScreen() {
               </Text>
             </View>
           </View>
-        </View>
+        </LinearGradient>
       ),
     },
     {
       title: "AI Mains Evaluation",
       description: "Upload photos of your handwritten answers for structural feedback, essay scoring, and UPSC syllabus alignment analysis.",
       visual: () => (
-        <View style={[s.visualBox, { backgroundColor: colors.muted + "40" }]}>
+        <LinearGradient
+          colors={["#EEF2F6", "#FAE8FF"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={s.visualBox}
+        >
           <View style={[s.cardMock, { borderColor: colors.border, backgroundColor: colors.card }]}>
             <View style={s.cardHeaderRow}>
               <Text style={[s.cardMockTag, { backgroundColor: "#F3E8FF", color: "#6B21A8" }]}>GS PAPER II • MAINS ESSAY</Text>
-              <Text style={[s.cardMockTag, { backgroundColor: "#FEF3C7", color: "#92400E" }]}>68/100</Text>
+              <View style={s.ratingBadge}>
+                <Feather name="star" size={10} color="#F59E0B" />
+                <Text style={s.ratingText}>68/100</Text>
+              </View>
             </View>
             <Text style={[s.articleMockTitle, { color: colors.foreground }]} numberOfLines={1}>
               Topic: Federalism Challenges & Prospects
             </Text>
-            <View style={[s.aiSuggestionBox, { backgroundColor: "#10B981" + "10" }]}>
-              <Feather name="check-circle" size={14} color="#10B981" />
-              <Text style={[s.aiSuggestionText, { color: colors.foreground }]}>
-                Strong introduction. <Text style={{ color: "#475569" }}>Needs more recent cases in arguments.</Text>
-              </Text>
+
+            {/* Simulated Manuscript Lines */}
+            <View style={s.manuscriptContainer}>
+              <View style={s.manuscriptLine} />
+              <View style={[s.manuscriptLine, { width: "80%" }]} />
+              <View style={[s.feedbackCallout, { borderColor: "#F59E0B" }]}>
+                <Feather name="alert-circle" size={10} color="#D97706" />
+                <Text style={s.feedbackCalloutText}>✗ Add landmark case laws on Article 356.</Text>
+              </View>
             </View>
           </View>
-        </View>
+        </LinearGradient>
       ),
     },
     {
       title: "Smart Notes & Quizzes",
       description: "Create study folders synced to the cloud and instantly generate customized quizzes directly from your reading materials.",
       visual: () => (
-        <View style={[s.visualBox, { backgroundColor: colors.muted + "40" }]}>
+        <LinearGradient
+          colors={["#EEF2F6", "#E0F2FE"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={s.visualBox}
+        >
           <View style={[s.cardMock, { borderColor: colors.border, backgroundColor: colors.card }]}>
             <View style={s.cardHeaderRow}>
-              <Text style={[s.cardMockTag, { backgroundColor: "#E0F2FE", color: "#0369A1" }]}>POLITY FOLDER</Text>
+              <Text style={[s.cardMockTag, { backgroundColor: "#E0F2FE", color: "#0369A1" }]}>UPSC STUDY FOLDER</Text>
               <View style={s.syncIndicator}>
-                <Feather name="cloud-lightning" size={12} color="#166534" />
+                <Feather name="cloud-drizzle" size={12} color="#166534" />
                 <Text style={s.syncText}>SYNCED</Text>
               </View>
             </View>
+            
             <View style={s.notesListMock}>
               <View style={s.notesItemMock}>
                 <Feather name="file-text" size={14} color={colors.primary} />
                 <Text style={[s.notesItemTitle, { color: colors.foreground }]}>Laxmikanth Notes.pdf</Text>
+                <Feather name="check" size={14} color="#166534" />
               </View>
+              
+              <View style={s.arrowDivider}>
+                <Feather name="arrow-down" size={14} color={colors.primary} />
+              </View>
+
               <TouchableOpacity style={[s.quizGenBtn, { backgroundColor: colors.primary }]} disabled>
                 <Feather name="zap" size={12} color="#fff" />
                 <Text style={s.quizGenBtnText}>Generate Custom Quiz</Text>
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </LinearGradient>
       ),
     },
     {
       title: "GS Current Affairs",
       description: "Stay updated with daily UPSC briefs, editorial summaries, and core GS syllabus mappings compiled by experts.",
       visual: () => (
-        <View style={[s.visualBox, { backgroundColor: colors.muted + "40" }]}>
+        <LinearGradient
+          colors={["#EEF2F6", "#FEF3C7"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={s.visualBox}
+        >
           <View style={[s.cardMock, { borderColor: colors.border, backgroundColor: colors.card }]}>
             <View style={s.cardHeaderRow}>
-              <Text style={[s.cardMockTag, { backgroundColor: "#FEF3C7", color: "#92400E" }]}>DAILY NEWS • GS PAPER III</Text>
+              <Text style={[s.cardMockTag, { backgroundColor: "#FEF3C7", color: "#92400E" }]}>DAILY SUMMARY • GS PAPER III</Text>
               <Text style={s.readTimeText}>5 min read</Text>
             </View>
             <Text style={[s.articleMockTitle, { color: colors.foreground }]}>
-              Rethinking India's Solar Integration & Energy Goals
+              Solar Grid Integration & Energy Storage Goals
             </Text>
             <Text style={[s.articleMockSummary, { color: colors.mutedForeground }]} numberOfLines={2}>
-              National clean energy mandates call for grid balancing and domestic manufacturing infrastructure to meet targets...
+              New ministerial directives emphasize clean grid integration and domestic solar storage cell manufacturing...
             </Text>
+            
+            {/* Custom Syllabus Tags */}
+            <View style={s.syllabusTagRow}>
+              <View style={s.syllabusTag}><Text style={s.syllabusTagText}>Infrastructure</Text></View>
+              <View style={s.syllabusTag}><Text style={s.syllabusTagText}>Renewable Energy</Text></View>
+            </View>
           </View>
-        </View>
+        </LinearGradient>
       ),
     },
   ];
@@ -277,16 +331,21 @@ const s = StyleSheet.create({
     borderBottomWidth: 0,
   },
   visualBox: {
-    height: 180,
-    borderRadius: 16,
+    height: 200,
+    borderRadius: 20,
     justifyContent: "center",
     alignItems: "center",
     padding: 16,
     marginBottom: 8,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 3,
   },
   cardMock: {
     width: "100%",
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
     padding: 14,
     shadowColor: "#000",
@@ -331,18 +390,53 @@ const s = StyleSheet.create({
     width: 1,
     height: 28,
   },
+  progressContainer: {
+    marginTop: 6,
+    marginBottom: 8,
+    gap: 4,
+  },
+  progressBarTrack: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#E2E8F0",
+    overflow: "hidden",
+  },
+  progressBarFill: {
+    height: "100%",
+    borderRadius: 3,
+  },
+  progressPercentText: {
+    fontSize: 8,
+    fontFamily: "Inter_500Medium",
+    color: "#64748B",
+    textAlign: "right",
+  },
   aiSuggestionBox: {
     flexDirection: "row",
     alignItems: "center",
     padding: 6,
     borderRadius: 8,
-    marginTop: 10,
+    marginTop: 4,
     gap: 6,
   },
   aiSuggestionText: {
     fontSize: 9,
     fontFamily: "Inter_500Medium",
     flex: 1,
+  },
+  ratingBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    backgroundColor: "#FEF3C7",
+  },
+  ratingText: {
+    fontSize: 9,
+    fontFamily: "Inter_700Bold",
+    color: "#B45309",
   },
   articleMockTitle: {
     fontSize: 12,
@@ -359,6 +453,32 @@ const s = StyleSheet.create({
     fontFamily: "Inter_500Medium",
     color: "#64748B",
   },
+  manuscriptContainer: {
+    marginTop: 8,
+    gap: 6,
+  },
+  manuscriptLine: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#F1F5F9",
+    width: "100%",
+  },
+  feedbackCallout: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 8,
+    backgroundColor: "#FFFBEB",
+    marginTop: 4,
+  },
+  feedbackCalloutText: {
+    fontSize: 9,
+    fontFamily: "Inter_500Medium",
+    color: "#B45309",
+    flex: 1,
+  },
   syncIndicator: {
     flexDirection: "row",
     alignItems: "center",
@@ -370,18 +490,23 @@ const s = StyleSheet.create({
     color: "#166534",
   },
   notesListMock: {
-    gap: 10,
-    marginTop: 4,
+    gap: 6,
+    marginTop: 2,
   },
   notesItemMock: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+    paddingVertical: 4,
   },
   notesItemTitle: {
     fontSize: 11,
     fontFamily: "Inter_500Medium",
     flex: 1,
+  },
+  arrowDivider: {
+    alignItems: "center",
+    marginVertical: 2,
   },
   quizGenBtn: {
     flexDirection: "row",
@@ -396,6 +521,22 @@ const s = StyleSheet.create({
     fontSize: 10,
     fontFamily: "Inter_700Bold",
     color: "#fff",
+  },
+  syllabusTagRow: {
+    flexDirection: "row",
+    gap: 6,
+    marginTop: 8,
+  },
+  syllabusTag: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    backgroundColor: "#F1F5F9",
+  },
+  syllabusTagText: {
+    fontSize: 8,
+    fontFamily: "Inter_600SemiBold",
+    color: "#475569",
   },
   textContainer: {
     alignItems: "center",
