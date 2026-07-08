@@ -801,28 +801,47 @@ INSTRUCTIONS:
       if (!user) throw new Error("User not authenticated.");
       
       const jobId = `job_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-      const noteId = `temp_${Date.now()}`;
       
-      const newNote = {
-        id: noteId,
-        userId: user?.uid || "",
-        title: `[Extracting] ${asset.name}`,
-        subject: activeSubject || "Processing",
-        categoryType: "core" as const,
-        type: "file" as const,
-        content: "AI is analyzing this document...",
-        isExtracting: true,
-        jobId: jobId,
-        createdAt: Date.now()
-      };
-      
-      await saveCloudVaultNote(newNote as any);
-      setShowAddModal(false);
-      resetAddModal();
+      setExtractingProgressValue(5);
+      setExtractingProgress("Uploading to AI Engine...");
+      setIsExtracting(true);
 
-      notesExtractPdf({ ...asset, jobId, noteId }).catch(err => console.error("PDF Background extract failed:", err));
+      // Subscribe to real backend progress via Firestore
+      const jobRef = doc(db, "extraction_jobs", jobId);
+      const unsubProgress = onSnapshot(jobRef, (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        if (typeof data?.progress === 'number') {
+          setExtractingProgressValue(data.progress);
+        }
+        if (typeof data?.status === 'string') {
+          setExtractingProgress(data.status);
+        }
+      });
+      
+      let extractedText = "";
+      try {
+        const result = await notesExtractPdf({ ...asset, jobId });
+        extractedText = result.text;
+      } finally {
+        unsubProgress();
+      }
+
+      setAddContent(extractedText);
+      if (!addTitle.trim()) {
+         let defaultTitle = asset.name || "Extracted Note";
+         if (defaultTitle.toLowerCase().endsWith(".pdf") || defaultTitle.toLowerCase().endsWith(".doc") || defaultTitle.toLowerCase().endsWith(".docx")) {
+             defaultTitle = defaultTitle.split(".").slice(0, -1).join(".");
+         }
+         setAddTitle(defaultTitle);
+      }
+      
     } catch (e: any) {
-      Alert.alert("Extraction failed", e?.message ?? "Could not initialize extraction.");
+      Alert.alert("Extraction failed", e?.message ?? "Could not extract document.");
+    } finally {
+      setIsExtracting(false);
+      setExtractingProgressValue(0);
+      setExtractingProgress("");
     }
   };
 
@@ -1265,9 +1284,7 @@ INSTRUCTIONS:
                 [
                   { key: "type", icon: "edit-2", label: "Type" },
                   { key: "camera", icon: "camera", label: "Camera" },
-                  { key: "url", icon: "globe", label: "Web URL" },
                   { key: "pdf", icon: "file-text", label: "PDF / Doc" },
-                  { key: "generate", icon: "zap", label: "AI Generate" },
                 ] as { key: AddMode; icon: string; label: string }[]
               ).map((tab) => (
                 <TouchableOpacity

@@ -60,7 +60,7 @@ function ShareHandler() {
   return null;
 }
 
-SplashScreen.preventAutoHideAsync().catch(() => {});
+SplashScreen.preventAutoHideAsync().catch(() => { });
 
 LogBox.ignoreLogs(['A props object containing a "key" prop is being spread into JSX']);
 
@@ -68,10 +68,10 @@ const queryClient = new QueryClient();
 
 function RootLayoutNav() {
   return (
-    <Stack screenOptions={{ 
+    <Stack screenOptions={{
       headerBackTitle: "Back",
       gestureEnabled: true,
-      fullScreenGestureEnabled: true,
+      fullScreenGestureEnabled: false,
       headerShown: false
     }}>
       <Stack.Screen name="login" options={{ headerShown: false }} />
@@ -165,7 +165,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (fontsLoaded || fontError) {
-      SplashScreen.hideAsync().catch(() => {});
+      SplashScreen.hideAsync().catch(() => { });
     }
   }, [fontsLoaded, fontError]);
 

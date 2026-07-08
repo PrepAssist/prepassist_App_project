@@ -39,14 +39,14 @@ export default function QuestionBankScreen() {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loading, setLoading] = useState(true);
   const [language, setLanguage] = useState<"English" | "Hindi">("English");
-  
+
   const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
   const [revealedAnswers, setRevealedAnswers] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let mounted = true;
     setLoading(true);
-    
+
     (async () => {
       try {
         let q;
@@ -68,10 +68,10 @@ export default function QuestionBankScreen() {
           id: doc.id,
           ...doc.data(),
         })) as Question[];
-        
+
         data = data.filter(q => {
-            const docLang = q.language || 'English';
-            return docLang === language;
+          const docLang = q.language || 'English';
+          return docLang === language;
         });
 
         data = data.sort(() => Math.random() - 0.5).slice(0, 100);
@@ -92,7 +92,7 @@ export default function QuestionBankScreen() {
   }, [language]);
 
   const handleSelectOption = (questionId: string, option: string) => {
-    if (revealedAnswers[questionId]) return; 
+    if (revealedAnswers[questionId]) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setSelectedOptions(prev => ({ ...prev, [questionId]: option }));
   };
@@ -107,44 +107,44 @@ export default function QuestionBankScreen() {
     const isSelected = selectedOptions[item.id!] === optionKey;
     const isRevealed = revealedAnswers[item.id!];
     const isCorrect = item.correctAnswer === optionKey;
-    
+
     let bgColor = colors.card;
     let borderColor = colors.border;
     let textColor = colors.text;
 
     if (isRevealed) {
-        if (isCorrect) {
-            bgColor = 'rgba(16, 185, 129, 0.1)';
-            borderColor = '#10B981';
-            textColor = '#10B981';
-        } else if (isSelected) {
-            bgColor = 'rgba(239, 68, 68, 0.1)';
-            borderColor = '#EF4444';
-            textColor = '#EF4444';
-        }
+      if (isCorrect) {
+        bgColor = 'rgba(16, 185, 129, 0.1)';
+        borderColor = '#10B981';
+        textColor = '#10B981';
+      } else if (isSelected) {
+        bgColor = 'rgba(239, 68, 68, 0.1)';
+        borderColor = '#EF4444';
+        textColor = '#EF4444';
+      }
     } else if (isSelected) {
-        bgColor = colors.primary + '20';
-        borderColor = colors.primary;
-        textColor = colors.primary;
+      bgColor = colors.primary + '20';
+      borderColor = colors.primary;
+      textColor = colors.primary;
     }
 
     return (
-        <TouchableOpacity
-            key={optionKey}
-            onPress={() => handleSelectOption(item.id!, optionKey)}
-            style={[
-                styles.optionButton,
-                { backgroundColor: bgColor, borderColor }
-            ]}
-            disabled={isRevealed}
-        >
-            <View style={styles.optionRow}>
-                <View style={[styles.optionBadge, { borderColor }]}>
-                    <Text style={[styles.optionBadgeText, { color: textColor }]}>{optionKey}</Text>
-                </View>
-                <Text style={[styles.optionText, { color: colors.text }]} selectable>{optionText}</Text>
-            </View>
-        </TouchableOpacity>
+      <TouchableOpacity
+        key={optionKey}
+        onPress={() => handleSelectOption(item.id!, optionKey)}
+        style={[
+          styles.optionButton,
+          { backgroundColor: bgColor, borderColor }
+        ]}
+        disabled={isRevealed}
+      >
+        <View style={styles.optionRow}>
+          <View style={[styles.optionBadge, { borderColor }]}>
+            <Text style={[styles.optionBadgeText, { color: textColor }]}>{optionKey}</Text>
+          </View>
+          <Text style={[styles.optionText, { color: colors.text }]} selectable>{optionText}</Text>
+        </View>
+      </TouchableOpacity>
     );
   };
 
@@ -179,38 +179,38 @@ export default function QuestionBankScreen() {
         </Text>
 
         <View style={styles.optionsContainer}>
-            {renderOption(item, 'A', item.optionA)}
-            {renderOption(item, 'B', item.optionB)}
-            {renderOption(item, 'C', item.optionC)}
-            {renderOption(item, 'D', item.optionD)}
+          {renderOption(item, 'A', item.optionA)}
+          {renderOption(item, 'B', item.optionB)}
+          {renderOption(item, 'C', item.optionC)}
+          {renderOption(item, 'D', item.optionD)}
         </View>
 
         {!isRevealed ? (
-            <TouchableOpacity
-                onPress={() => handleReveal(item.id!)}
-                disabled={!hasSelected}
-                style={[
-                    styles.revealButton,
-                    { 
-                        backgroundColor: hasSelected ? colors.primary : colors.card,
-                        borderColor: hasSelected ? colors.primary : colors.border
-                    }
-                ]}
-            >
-                <Text style={[
-                    styles.revealButtonText, 
-                    { color: hasSelected ? 'white' : colors.textMuted }
-                ]}>
-                    Check Answer
-                </Text>
-            </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => handleReveal(item.id!)}
+            disabled={!hasSelected}
+            style={[
+              styles.revealButton,
+              {
+                backgroundColor: hasSelected ? colors.primary : colors.card,
+                borderColor: hasSelected ? colors.primary : colors.border
+              }
+            ]}
+          >
+            <Text style={[
+              styles.revealButtonText,
+              { color: hasSelected ? 'white' : colors.textMuted }
+            ]}>
+              Check Answer
+            </Text>
+          </TouchableOpacity>
         ) : (
-            <View style={[styles.explanationBox, { backgroundColor: colors.background, borderColor: colors.border }]}>
-                <Text style={[styles.explanationLabel, { color: colors.primary }]}>Explanation</Text>
-                <Text style={[styles.explanationText, { color: colors.text }]} selectable>
-                    {item.explanation}
-                </Text>
-            </View>
+          <View style={[styles.explanationBox, { backgroundColor: colors.background, borderColor: colors.border }]}>
+            <Text style={[styles.explanationLabel, { color: colors.primary }]}>Explanation</Text>
+            <Text style={[styles.explanationText, { color: colors.text }]} selectable>
+              {item.explanation}
+            </Text>
+          </View>
         )}
       </View>
     );
@@ -273,12 +273,12 @@ export default function QuestionBankScreen() {
 
         {questions.length > 0 && (
           <View style={{ marginTop: 14, height: 6, backgroundColor: colors.border, borderRadius: 3, overflow: 'hidden' }}>
-            <View 
-              style={{ 
-                height: '100%', 
-                backgroundColor: '#10B981', 
-                width: `${(Object.keys(revealedAnswers).length / questions.length) * 100}%` 
-              }} 
+            <View
+              style={{
+                height: '100%',
+                backgroundColor: '#10B981',
+                width: `${(Object.keys(revealedAnswers).length / questions.length) * 100}%`
+              }}
             />
           </View>
         )}
