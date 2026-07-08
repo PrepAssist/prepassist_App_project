@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Dimensions } from "react-native";
+import React, { useState, useEffect } from "react";
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Dimensions, Platform, ActivityIndicator, Alert } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import { Feather } from "@expo/vector-icons";
@@ -8,6 +8,14 @@ import { Stack, useRouter } from "expo-router";
 import Constants, { ExecutionEnvironment } from "expo-constants";
 import { auth, db } from "@/lib/firebase";
 import { doc, updateDoc, setDoc, increment } from "firebase/firestore";
+import {
+  initializeStoreKit,
+  purchaseProduct,
+  purchaseSubscription,
+  setupIAPListeners,
+  restoreUserPurchases,
+  IOS_PRODUCTS
+} from "@/lib/iap";
 
 let RazorpayCheckout: any = null;
 if (Constants.executionEnvironment !== ExecutionEnvironment.StoreClient) {
@@ -24,13 +32,149 @@ export default function UpgradeScreen() {
   const colors = useColors();
   const router = useRouter();
   const [selectedPack, setSelectedPack] = useState(1);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS !== "ios") return;
+
+    let cleanupListeners: (() => void) | undefined;
+
+    const setupIAP = async () => {
+      try {
+        setLoading(true);
+        await initializeStoreKit();
+        cleanupListeners = setupIAPListeners(
+          ({ purchase, result }) => {
+            setLoading(false);
+            
+            const getPlanName = (id: string) => {
+              switch(id) {
+                case IOS_PRODUCTS.CLOUD_VAULT: return "Cloud Vault";
+                case IOS_PRODUCTS.ULTIMATE: return "Ultimate";
+                case IOS_PRODUCTS.PRO: return "UPSC Pro";
+                case IOS_PRODUCTS.STARTER: return "Starter";
+                case IOS_PRODUCTS.CREDIT_1: return "1 AI Credit";
+                case IOS_PRODUCTS.CREDIT_40: return "40 AI Credits";
+                case IOS_PRODUCTS.CREDIT_100: return "100 AI Credits";
+                case IOS_PRODUCTS.CREDIT_260: return "260 AI Credits";
+                default: return "Credit Pack";
+              }
+            };
+
+            router.replace({
+              pathname: "/payment-success",
+              params: {
+                plan: getPlanName(result.productId),
+                amount: (result.amount || 0).toString(),
+                credits: (result.creditsAdded || 0).toString()
+              }
+            });
+          },
+          (error) => {
+            setLoading(false);
+            if (error?.code === 'E_DEVELOPER_ERROR' && __DEV__) {
+              return;
+            } else if (error?.code !== 'E_USER_CANCELLED' && error?.message?.indexOf('cancelled') === -1) {
+              console.error("[IAP] Listener error:", error);
+              Alert.alert("Purchase Failed", error?.message || "An error occurred during the transaction.");
+            } else {
+              console.warn("[IAP] Purchase cancelled by user:", error);
+            }
+          }
+        );
+      } catch (err) {
+        console.warn("[IAP] Failed to initialize StoreKit:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    setupIAP();
+
+    return () => {
+      if (cleanupListeners) cleanupListeners();
+    };
+  }, []);
+
+  const handleRestorePurchases = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setLoading(true);
+    try {
+      const restoredCount = await restoreUserPurchases(
+        ({ productId, result }) => {
+          console.log(`[IAP] Successfully restored product: ${productId}`);
+        },
+        (error) => {
+          console.error("[IAP] Restore item error:", error);
+        }
+      );
+      Alert.alert(
+        "Restore Complete",
+        restoredCount > 0 
+          ? `Successfully restored ${restoredCount} subscription entitlements.`
+          : "No active subscriptions found to restore."
+      );
+    } catch (err: any) {
+      Alert.alert("Restore Failed", err.message || "Failed to restore purchases.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleUpgrade = async (tier: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-    
+
     const user = auth.currentUser;
     if (!user) {
       alert("Please login to subscribe.");
+      return;
+    }
+
+    if (Platform.OS === "ios") {
+      setLoading(true);
+      try {
+        let productId = "";
+        let isSub = false;
+
+        if (tier === "Starter") {
+          productId = IOS_PRODUCTS.STARTER;
+          isSub = true;
+        } else if (tier === "UPSC Pro") {
+          productId = IOS_PRODUCTS.PRO;
+          isSub = true;
+        } else if (tier === "Ultimate") {
+          productId = IOS_PRODUCTS.ULTIMATE;
+          isSub = true;
+        } else if (tier === "Cloud Vault") {
+          productId = IOS_PRODUCTS.CLOUD_VAULT;
+          isSub = true;
+        } else if (tier === "Top Up 1") {
+          productId = IOS_PRODUCTS.CREDIT_1;
+        } else if (tier === "Top Up 40") {
+          productId = IOS_PRODUCTS.CREDIT_40;
+        } else if (tier === "Top Up 100") {
+          productId = IOS_PRODUCTS.CREDIT_100;
+        } else if (tier === "Top Up 260") {
+          productId = IOS_PRODUCTS.CREDIT_260;
+        }
+
+        if (!productId) {
+          throw new Error("Invalid product selected.");
+        }
+
+        if (isSub) {
+          await purchaseSubscription(productId);
+        } else {
+          await purchaseProduct(productId);
+        }
+      } catch (error: any) {
+        setLoading(false);
+        if (error?.code === 'E_DEVELOPER_ERROR' && __DEV__) {
+          return;
+        } else if (error?.code !== 'E_USER_CANCELLED' && error?.message?.indexOf('cancelled') === -1) {
+          Alert.alert("Purchase Error", error.message || "Failed to launch purchase sheet.");
+        }
+      }
       return;
     }
 
@@ -38,8 +182,8 @@ export default function UpgradeScreen() {
     let creditsToAdd = 0;
 
     if (tier === "Starter") {
-      amountPaise = 100;
-      creditsToAdd = 20;
+      amountPaise = 1000;
+      creditsToAdd = 1;
     } else if (tier === "UPSC Pro") {
       amountPaise = 39900;
       creditsToAdd = 200;
@@ -50,7 +194,7 @@ export default function UpgradeScreen() {
       amountPaise = 19900;
       creditsToAdd = 0;
     } else if (tier === "Top Up 1") {
-      amountPaise = 100;
+      amountPaise = 1000;
       creditsToAdd = 1;
     } else if (tier === "Top Up 40") {
       amountPaise = 9900;
@@ -73,10 +217,10 @@ export default function UpgradeScreen() {
         body: JSON.stringify({
           amount: amountPaise,
           currency: "INR",
-          receipt: "receipt_" + user.uid.slice(0,10) + "_" + Date.now(),
+          receipt: "receipt_" + user.uid.slice(0, 10) + "_" + Date.now(),
         })
       });
-      
+
       const orderData = await response.json();
       if (!orderData.id) throw new Error("Failed to generate Order ID");
 
@@ -108,7 +252,7 @@ export default function UpgradeScreen() {
           else if (tier === "Starter") updatePayload.tier = "starter";
           else updatePayload.tier = tier.toLowerCase();
         }
-        
+
         await setDoc(userRef, updatePayload, { merge: true });
 
         const paymentRef = doc(db, "payments", data.razorpay_payment_id);
@@ -141,7 +285,7 @@ export default function UpgradeScreen() {
   };
 
   const topUpPricing: any = {
-    1: { price: 1 },
+    1: { price: 10 },
     40: { price: 99 },
     100: { price: 199 },
     260: { price: 499 }
@@ -164,113 +308,113 @@ export default function UpgradeScreen() {
         </TouchableOpacity>
       </View>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        
+
         <View style={styles.heroWrap}>
-           <Text style={[styles.heroTitle, { color: colors.foreground }]}>Supercharge your Output.</Text>
-           <Text style={[styles.heroDesc, { color: colors.mutedForeground }]}>
-             Access hyper-optimized analysis, unlimited semantic querying, and granular Mains evaluation arrays.
-           </Text>
+          <Text style={[styles.heroTitle, { color: colors.foreground }]}>Supercharge your Output.</Text>
+          <Text style={[styles.heroDesc, { color: colors.mutedForeground }]}>
+            Access hyper-optimized analysis, unlimited semantic querying, and granular Mains evaluation arrays.
+          </Text>
         </View>
 
         {/* Starter Tier */}
         <View style={[styles.planCard, { backgroundColor: colors.card, borderColor: "#0ea5e9", shadowColor: "#0ea5e9", shadowOpacity: 0.1, shadowRadius: 10 }]}>
-           <Text style={[styles.planName, { color: colors.foreground }]}>Starter</Text>
-           <Text style={[styles.planDesc, { color: "#0ea5e9" }]}>A trial expansion array to test the primary capabilities live.</Text>
-           <Text style={[styles.planPrice, { color: colors.foreground }]}>₹1<Text style={{ fontSize: 14, color: colors.mutedForeground }}> /mo</Text></Text>
-           
-           <View style={styles.featuresList}>
-             <FeatureItem text="20 AI Credits natively" />
-             <FeatureItem text="Trial Pipeline Execution" />
-             <FeatureItem text="Entry-level Analytics" />
-           </View>
+          <Text style={[styles.planName, { color: colors.foreground }]}>Starter</Text>
+          <Text style={[styles.planDesc, { color: "#0ea5e9" }]}>A trial expansion array to test the primary capabilities live.</Text>
+          <Text style={[styles.planPrice, { color: colors.foreground }]}>₹10<Text style={{ fontSize: 14, color: colors.mutedForeground }}> /mo</Text></Text>
 
-           <TouchableOpacity style={[styles.btn, { backgroundColor: "#0ea5e9" }]} onPress={() => handleUpgrade("Starter")}>
-             <Text style={styles.btnText}>Unlock Starter</Text>
-           </TouchableOpacity>
+          <View style={styles.featuresList}>
+            <FeatureItem text="1 AI Credit natively" />
+            <FeatureItem text="Trial Pipeline Execution" />
+            <FeatureItem text="Entry-level Analytics" />
+          </View>
+
+          <TouchableOpacity style={[styles.btn, { backgroundColor: "#0ea5e9" }]} onPress={() => handleUpgrade("Starter")}>
+            <Text style={styles.btnText}>Unlock Starter</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Pro Tier */}
         <View style={[styles.planCard, { backgroundColor: colors.card, borderColor: "#6366F1", shadowColor: "#6366F1", shadowOpacity: 0.2, shadowRadius: 20, marginTop: 24 }]}>
-           <View style={styles.popularBadge}>
-             <Text style={styles.popularText}>MOST POPULAR</Text>
-           </View>
-           <Text style={[styles.planName, { color: colors.foreground }]}>UPSC Pro</Text>
-           <Text style={[styles.planDesc, { color: "#6366F1" }]}>Aggressive extraction logic unlocking the full potential of Semantic AI.</Text>
-           <Text style={[styles.planPrice, { color: colors.foreground }]}>₹399<Text style={{ fontSize: 14, color: colors.mutedForeground }}> /mo</Text></Text>
-           
-           <View style={styles.featuresList}>
-             <FeatureItem text="200 AI Credits natively" />
-             <FeatureItem text="Premium RAG DB Interface" />
-             <FeatureItem text="Vision AI Mains Evaluator Access" />
-             <FeatureItem text="Priority Pipeline Extraction" />
-           </View>
+          <View style={styles.popularBadge}>
+            <Text style={styles.popularText}>MOST POPULAR</Text>
+          </View>
+          <Text style={[styles.planName, { color: colors.foreground }]}>UPSC Pro</Text>
+          <Text style={[styles.planDesc, { color: "#6366F1" }]}>Aggressive extraction logic unlocking the full potential of Semantic AI.</Text>
+          <Text style={[styles.planPrice, { color: colors.foreground }]}>₹399<Text style={{ fontSize: 14, color: colors.mutedForeground }}> /mo</Text></Text>
 
-           <TouchableOpacity style={[styles.btn, { backgroundColor: "#6366F1" }]} onPress={() => handleUpgrade("UPSC Pro")}>
-             <Text style={styles.btnText}>Upgrade to Pro</Text>
-           </TouchableOpacity>
+          <View style={styles.featuresList}>
+            <FeatureItem text="200 AI Credits natively" />
+            <FeatureItem text="Premium RAG DB Interface" />
+            <FeatureItem text="Vision AI Mains Evaluator Access" />
+            <FeatureItem text="Priority Pipeline Extraction" />
+          </View>
+
+          <TouchableOpacity style={[styles.btn, { backgroundColor: "#6366F1" }]} onPress={() => handleUpgrade("UPSC Pro")}>
+            <Text style={styles.btnText}>Upgrade to Pro</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Ultimate Tier */}
         <View style={[styles.planCard, { backgroundColor: colors.card, borderColor: colors.border, marginTop: 24 }]}>
-           <Text style={[styles.planName, { color: colors.foreground }]}>Ultimate</Text>
-           <Text style={[styles.planDesc, { color: colors.mutedForeground }]}>Maximum compute limits strictly tailored for extreme intensive preparation.</Text>
-           <Text style={[styles.planPrice, { color: colors.foreground }]}>₹699<Text style={{ fontSize: 14, color: colors.mutedForeground }}> /mo</Text></Text>
-           
-           <View style={styles.featuresList}>
-             <FeatureItem text="400 AI Credits natively" />
-             <FeatureItem text="2 GB Cloud Storage Vault natively" />
-             <FeatureItem text="Dedicated Mentorship Dashboard" />
-             <FeatureItem text="Early Access LLM Testing" />
-           </View>
+          <Text style={[styles.planName, { color: colors.foreground }]}>Ultimate</Text>
+          <Text style={[styles.planDesc, { color: colors.mutedForeground }]}>Maximum compute limits strictly tailored for extreme intensive preparation.</Text>
+          <Text style={[styles.planPrice, { color: colors.foreground }]}>₹699<Text style={{ fontSize: 14, color: colors.mutedForeground }}> /mo</Text></Text>
 
-           <TouchableOpacity style={[styles.btn, { backgroundColor: colors.foreground }]} onPress={() => handleUpgrade("Ultimate")}>
-             <Text style={[styles.btnText, { color: colors.background }]}>Select Ultimate</Text>
-           </TouchableOpacity>
+          <View style={styles.featuresList}>
+            <FeatureItem text="400 AI Credits natively" />
+            <FeatureItem text="2 GB Cloud Storage Vault natively" />
+            <FeatureItem text="Dedicated Mentorship Dashboard" />
+            <FeatureItem text="Early Access LLM Testing" />
+          </View>
+
+          <TouchableOpacity style={[styles.btn, { backgroundColor: colors.foreground }]} onPress={() => handleUpgrade("Ultimate")}>
+            <Text style={[styles.btnText, { color: colors.background }]}>Select Ultimate</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Cloud Vault Storage Expansion */}
         <View style={[styles.planCard, { backgroundColor: "rgba(14, 165, 233, 0.05)", borderColor: "rgba(14, 165, 233, 0.3)", marginTop: 24 }]}>
-           <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
-             <View style={{ paddingHorizontal: 10, paddingVertical: 4, backgroundColor: "rgba(14, 165, 233, 0.1)", borderRadius: 12, borderWidth: 1, borderColor: "rgba(14, 165, 233, 0.2)" }}>
-               <Text style={{ color: "#0ea5e9", fontSize: 10, fontFamily: "Inter_800ExtraBold", textTransform: "uppercase", letterSpacing: 1 }}>Storage Expansion</Text>
-             </View>
-           </View>
-           <Text style={[styles.planName, { color: colors.foreground }]}>PrepAssist Cloud Vault</Text>
-           <Text style={[styles.planDesc, { color: colors.mutedForeground }]}>Unlock the full power of native Document Tracking. Bypass the Free Tier restrictions and securely upload up to 1 GB Memory Size of encrypted PDFs directly into your Firebase Cloud Storage container.</Text>
-           <Text style={[styles.planPrice, { color: colors.foreground }]}>₹199<Text style={{ fontSize: 14, color: colors.mutedForeground }}> /mo</Text></Text>
-           
-           <View style={styles.featuresList}>
-             <FeatureItem text="1 GB Maximum Configurable Size" active={true} />
-             <FeatureItem text="Permanent File Lifetime" active={true} />
-             <FeatureItem text="Zero Data Archiving" active={true} />
-             <FeatureItem text="Memory-Weight Analytics" active={true} />
-           </View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
+            <View style={{ paddingHorizontal: 10, paddingVertical: 4, backgroundColor: "rgba(14, 165, 233, 0.1)", borderRadius: 12, borderWidth: 1, borderColor: "rgba(14, 165, 233, 0.2)" }}>
+              <Text style={{ color: "#0ea5e9", fontSize: 10, fontFamily: "Inter_800ExtraBold", textTransform: "uppercase", letterSpacing: 1 }}>Storage Expansion</Text>
+            </View>
+          </View>
+          <Text style={[styles.planName, { color: colors.foreground }]}>PrepAssist Cloud Vault</Text>
+          <Text style={[styles.planDesc, { color: colors.mutedForeground }]}>Unlock the full power of native Document Tracking. Bypass the Free Tier restrictions and securely upload up to 1 GB Memory Size of encrypted PDFs directly into your Firebase Cloud Storage container.</Text>
+          <Text style={[styles.planPrice, { color: colors.foreground }]}>₹199<Text style={{ fontSize: 14, color: colors.mutedForeground }}> /mo</Text></Text>
 
-           <TouchableOpacity style={[styles.btn, { backgroundColor: "#0ea5e9" }]} onPress={() => handleUpgrade("Cloud Vault")}>
-             <Text style={styles.btnText}>Unlock Cloud Vault</Text>
-           </TouchableOpacity>
+          <View style={styles.featuresList}>
+            <FeatureItem text="1 GB Maximum Configurable Size" active={true} />
+            <FeatureItem text="Permanent File Lifetime" active={true} />
+            <FeatureItem text="Zero Data Archiving" active={true} />
+            <FeatureItem text="Memory-Weight Analytics" active={true} />
+          </View>
+
+          <TouchableOpacity style={[styles.btn, { backgroundColor: "#0ea5e9" }]} onPress={() => handleUpgrade("Cloud Vault")}>
+            <Text style={styles.btnText}>Unlock Cloud Vault</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Instant Top Ups */}
         <View style={[styles.topupSection, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.topupTitle, { color: colors.foreground }]}>Instant Credit Top-ups</Text>
           <Text style={[styles.topupDesc, { color: colors.mutedForeground }]}>Buy instant non-expiring AI Credit bundles for one-off extraction workloads.</Text>
-          
+
           <View style={styles.topupTabs}>
             {[1, 40, 100, 260].map(amt => (
-              <TouchableOpacity 
-                key={amt} 
+              <TouchableOpacity
+                key={amt}
                 onPress={() => setSelectedPack(amt)}
-                style={[styles.topupTab, { 
+                style={[styles.topupTab, {
                   backgroundColor: selectedPack === amt ? "#6366F1" : colors.background,
-                  borderColor: selectedPack === amt ? "#6366F1" : colors.border 
+                  borderColor: selectedPack === amt ? "#6366F1" : colors.border
                 }]}
               >
                 <Text style={[styles.topupTabText, { color: selectedPack === amt ? "#fff" : colors.mutedForeground }]}>{amt}</Text>
               </TouchableOpacity>
             ))}
           </View>
-          
+
           <View style={styles.topupFooter}>
             <View>
               <Text style={styles.topupLabel}>TOTAL COST</Text>
@@ -282,7 +426,23 @@ export default function UpgradeScreen() {
           </View>
         </View>
 
+        {Platform.OS === "ios" && (
+          <TouchableOpacity 
+            style={[styles.restoreBtn, { borderColor: colors.border }]}
+            onPress={handleRestorePurchases}
+          >
+            <Feather name="refresh-cw" size={16} color={colors.mutedForeground} />
+            <Text style={[styles.restoreBtnText, { color: colors.mutedForeground }]}>Restore Purchases</Text>
+          </TouchableOpacity>
+        )}
+
       </ScrollView>
+      {loading && (
+        <View style={styles.loadingOverlay}>
+          <ActivityIndicator size="large" color={colors.primary} />
+          <Text style={[styles.loadingText, { color: "#fff" }]}>Processing Purchase...</Text>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -296,7 +456,7 @@ const styles = StyleSheet.create({
   heroWrap: { alignItems: "center", paddingVertical: 24 },
   heroTitle: { fontSize: 32, fontFamily: "Inter_800ExtraBold", marginBottom: 12, textAlign: "center", letterSpacing: -1 },
   heroDesc: { fontSize: 15, fontFamily: "Inter_500Medium", textAlign: "center", lineHeight: 22, paddingHorizontal: 10 },
-  
+
   planCard: { padding: 24, borderRadius: 24, borderWidth: 1, marginTop: 16, position: "relative" },
   popularBadge: { position: "absolute", top: -12, left: "50%", transform: [{ translateX: -40 }], backgroundColor: "#6366F1", paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12 },
   popularText: { color: "#fff", fontSize: 10, fontFamily: "Inter_800ExtraBold", letterSpacing: 1 },
@@ -319,5 +479,32 @@ const styles = StyleSheet.create({
   topupLabel: { fontSize: 10, fontFamily: "Inter_800ExtraBold", color: "#94a3b8", letterSpacing: 1, marginBottom: 4 },
   topupPrice: { fontSize: 28, fontFamily: "Inter_800ExtraBold" },
   topupBtn: { backgroundColor: "#10B981", paddingHorizontal: 24, paddingVertical: 14, borderRadius: 16 },
-  topupBtnText: { color: "#fff", fontSize: 14, fontFamily: "Inter_700Bold" }
+  topupBtnText: { color: "#fff", fontSize: 14, fontFamily: "Inter_700Bold" },
+  loadingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0, 0, 0, 0.65)",
+    justifyContent: "center",
+    alignItems: "center",
+    zIndex: 9999,
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    fontFamily: "Inter_700Bold",
+  },
+  restoreBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    marginTop: 32,
+    paddingVertical: 16,
+    borderWidth: 1,
+    borderRadius: 16,
+    borderStyle: "dashed",
+  },
+  restoreBtnText: {
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
+  }
 });

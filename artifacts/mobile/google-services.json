@@ -15,6 +15,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "848376794933-63or11ol4ofdigbgi8nbvihke7e2fplh.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.prepassist.mobile",
+            "certificate_hash": "07d924abcdc4f368961befc377a1974c36e9e7a5"
+          }
+        },
+        {
           "client_id": "848376794933-hkdp1emokfj79dq541abu558u1tmnolb.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {

@@ -27,3 +27,24 @@ try {
 } catch (e) {
   console.error('Failed to patch react-native geometry files:', e);
 }
+
+try {
+  const iapPodspecPath = path.resolve(__dirname, 'node_modules', 'react-native-iap', 'RNIap.podspec');
+  if (fs.existsSync(iapPodspecPath)) {
+    let content = fs.readFileSync(iapPodspecPath, 'utf8');
+    const originalContent = content;
+    
+    // Comment out RCT-Folly and other dependencies that fail in newer React Native New Arch configurations
+    content = content.replace(/s\.dependency\s+"RCT-Folly"/g, '# s.dependency "RCT-Folly"');
+    content = content.replace(/s\.dependency\s+"RCTRequired"/g, '# s.dependency "RCTRequired"');
+    content = content.replace(/s\.dependency\s+"RCTTypeSafety"/g, '# s.dependency "RCTTypeSafety"');
+    content = content.replace(/s\.dependency\s+"ReactCommon\/turbomodule\/core"/g, '# s.dependency "ReactCommon/turbomodule/core"');
+    
+    if (content !== originalContent) {
+      fs.writeFileSync(iapPodspecPath, content, 'utf8');
+      console.log('Patched: react-native-iap podspec RCT-Folly dependencies');
+    }
+  }
+} catch (e) {
+  console.error('Failed to patch react-native-iap podspec:', e);
+}

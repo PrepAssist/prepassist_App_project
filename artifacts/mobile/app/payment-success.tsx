@@ -22,7 +22,7 @@ export default function PaymentSuccessScreen() {
   const getBenefits = (planName: string) => {
     if (planName === "Starter") {
       return [
-        "20 AI Credits natively injected",
+        "1 AI Credit natively injected",
         "Trial Pipeline Execution",
         "Entry-level Analytics",
       ];

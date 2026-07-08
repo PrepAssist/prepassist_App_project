@@ -1,5 +1,5 @@
-import React from "react";
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from "react-native";
+import React, { useState, useEffect } from "react";
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Platform, ActivityIndicator } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -19,6 +19,12 @@ if (Constants.executionEnvironment !== ExecutionEnvironment.StoreClient) {
 }
 import { auth, db } from "@/lib/firebase";
 import { doc, updateDoc, setDoc, increment } from "firebase/firestore";
+import {
+  initializeStoreKit,
+  purchaseSubscription,
+  setupIAPListeners,
+  IOS_PRODUCTS
+} from "@/lib/iap";
 
 const LEDGER_ITEMS = [
   { id: "pdf", title: "PDF to Quiz Parsing", cost: "5 AI Credits", desc: "Per Standard Document Extracted", icon: "file-text" },
@@ -31,10 +37,64 @@ export default function PricingScreen() {
   const { user } = useAuth();
   const colors = useColors();
   const router = useRouter();
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS !== "ios") return;
+
+    let cleanupListeners: (() => void) | undefined;
+
+    const setupIAP = async () => {
+      try {
+        setLoading(true);
+        await initializeStoreKit();
+        cleanupListeners = setupIAPListeners(
+          ({ purchase, result }) => {
+            setLoading(false);
+            Alert.alert("Success", "Welcome to UPSC Pro! Your purchase has been verified and applied successfully!");
+            router.back();
+          },
+          (error) => {
+            setLoading(false);
+            if (error?.code !== 'E_USER_CANCELLED' && error?.message?.indexOf('cancelled') === -1) {
+              console.error("[IAP] Listener error:", error);
+              Alert.alert("Purchase Failed", error?.message || "An error occurred during the transaction.");
+            } else {
+              console.warn("[IAP] Purchase cancelled by user:", error);
+            }
+          }
+        );
+      } catch (err) {
+        console.warn("[IAP] Failed to initialize StoreKit:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    setupIAP();
+
+    return () => {
+      if (cleanupListeners) cleanupListeners();
+    };
+  }, []);
 
   const handleSubscribe = async (tier: string) => {
     if (!user) {
       Alert.alert("Error", "Please login to subscribe.");
+      return;
+    }
+
+    if (Platform.OS === "ios") {
+      setLoading(true);
+      try {
+        const productId = IOS_PRODUCTS.PRO;
+        await purchaseSubscription(productId);
+      } catch (error: any) {
+        setLoading(false);
+        if (error?.code !== 'E_USER_CANCELLED' && error?.message?.indexOf('cancelled') === -1) {
+          Alert.alert("Purchase Error", error.message || "Failed to launch purchase sheet.");
+        }
+      }
       return;
     }
 
@@ -142,7 +202,7 @@ export default function PricingScreen() {
 
         {/* Pro Tier */}
         <View style={s.pricingSection}>
-          <Card style={[s.proCard, { borderColor: colors.primary }]}>
+          <Card style={StyleSheet.flatten([s.proCard, { borderColor: colors.primary }])}>
             <View style={s.popularBadge}>
               <Text style={s.popularText}>Most Popular</Text>
             </View>
@@ -214,6 +274,12 @@ export default function PricingScreen() {
         </View>
 
       </ScrollView>
+      {loading && (
+        <View style={s.loadingOverlay}>
+          <ActivityIndicator size="large" color={colors.primary} />
+          <Text style={[s.loadingText, { color: "#fff" }]}>Processing Subscription...</Text>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -375,5 +441,17 @@ const s = StyleSheet.create({
     fontSize: 10,
     fontFamily: "Inter_800ExtraBold",
     textTransform: "uppercase",
+  },
+  loadingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0, 0, 0, 0.65)",
+    justifyContent: "center",
+    alignItems: "center",
+    zIndex: 9999,
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    fontFamily: "Inter_700Bold",
   },
 });
