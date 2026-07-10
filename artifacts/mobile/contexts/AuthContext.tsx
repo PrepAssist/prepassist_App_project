@@ -11,7 +11,7 @@ import {
   sendPasswordResetEmail
 } from "firebase/auth";
 import {
-  doc, onSnapshot, setDoc } from "firebase/firestore";
+  doc, onSnapshot, setDoc, getDoc } from "firebase/firestore";
 import React, {
   createContext,
   useCallback,
@@ -32,12 +32,33 @@ import { auth, db } from "@/lib/firebase";
 
 WebBrowser.maybeCompleteAuthSession();
 
+const ensureUserProfile = async (user: User, name?: string, phone?: string) => {
+  try {
+    const userRef = doc(db, "users", user.uid);
+    const snap = await getDoc(userRef);
+    if (!snap.exists()) {
+      await setDoc(userRef, {
+        userId: user.uid,
+        email: user.email || "",
+        fullName: name || user.displayName || "",
+        phoneNumber: phone || "",
+        credits: 10,
+        tier: "free",
+        role: "student",
+        createdAt: new Date().toISOString()
+      });
+    }
+  } catch (error) {
+    console.error("Failed to ensure user profile:", error);
+  }
+};
+
 type AuthState = {
   user: User | null;
   profile: { credits: number; tier: string } | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<string | null>;
-  signUp: (email: string, password: string, name: string) => Promise<string | null>;
+  signUp: (email: string, password: string, name: string, phone: string) => Promise<string | null>;
   signInWithGoogleIdToken: (idToken: string) => Promise<string | null>;
   signInWithApple: (idToken: string, rawNonce: string, name?: string) => Promise<string | null>;
   signOut: () => Promise<void>;
@@ -108,24 +129,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const signUp = useCallback(async (email: string, password: string, name: string): Promise<string | null> => {
+  const signUp = useCallback(async (email: string, password: string, name: string, phone: string): Promise<string | null> => {
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       if (userCredential.user) {
         await updateProfile(userCredential.user, { displayName: name });
-
-        // CRITICAL FIX: Initialize the Firestore Profile immediately upon mobile signup
-        // Matches the Web App's initialization payload
-        const userRef = doc(db, "users", userCredential.user.uid);
-        await setDoc(userRef, {
-          userId: userCredential.user.uid,
-          email: userCredential.user.email,
-          fullName: name,
-          credits: 10,
-          tier: "free",
-          role: "student",
-          createdAt: new Date().toISOString()
-        });
+        await ensureUserProfile(userCredential.user, name, phone);
       }
       return null;
     } catch (err: any) {
@@ -136,7 +145,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signInWithGoogleIdToken = useCallback(async (idToken: string): Promise<string | null> => {
     try {
       const credential = GoogleAuthProvider.credential(idToken);
-      await signInWithCredential(auth, credential);
+      const userCredential = await signInWithCredential(auth, credential);
+      if (userCredential.user) {
+        await ensureUserProfile(userCredential.user);
+      }
       return null;
     } catch (err: any) {
       return getFriendlyErrorMessage(err);
@@ -155,17 +167,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Update profile with name if provided (Apple only provides it on the first login)
       if (name && userCredential.user) {
          await updateProfile(userCredential.user, { displayName: name });
-         // Create profile in firestore
-         const userRef = doc(db, "users", userCredential.user.uid);
-         await setDoc(userRef, {
-           userId: userCredential.user.uid,
-           email: userCredential.user.email || "",
-           fullName: name,
-           credits: 10,
-           tier: "free",
-           role: "student",
-           createdAt: new Date().toISOString()
-         }, { merge: true });
+      }
+      if (userCredential.user) {
+         await ensureUserProfile(userCredential.user, name);
       }
       return null;
     } catch (err: any) {

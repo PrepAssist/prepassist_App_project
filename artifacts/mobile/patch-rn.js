@@ -48,3 +48,21 @@ try {
 } catch (e) {
   console.error('Failed to patch react-native-iap podspec:', e);
 }
+
+try {
+  const iapModulePath = path.resolve(__dirname, 'node_modules', 'react-native-iap', 'android', 'src', 'play', 'java', 'com', 'dooboolab', 'rniap', 'RNIapModule.kt');
+  if (fs.existsSync(iapModulePath)) {
+    let content = fs.readFileSync(iapModulePath, 'utf8');
+    const originalContent = content;
+    
+    // Kotlin 2.0 + RN 0.76 synthetic properties fix
+    content = content.replace(/val activity = currentActivity/g, 'val activity = getCurrentActivity()');
+    
+    if (content !== originalContent) {
+      fs.writeFileSync(iapModulePath, content, 'utf8');
+      console.log('Patched: RNIapModule.kt currentActivity -> getCurrentActivity()');
+    }
+  }
+} catch (e) {
+  console.error('Failed to patch RNIapModule.kt:', e);
+}

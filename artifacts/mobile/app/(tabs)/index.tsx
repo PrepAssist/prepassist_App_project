@@ -108,7 +108,7 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const isWeb = Platform.OS === "web";
-  const { userName, targetExam, streakDays, documents, evaluations, quizzes, weeklyStudyData } =
+  const { userName, setUserName, targetExam, streakDays, documents, evaluations, quizzes, weeklyStudyData } =
     useApp();
   const [credits, setCredits] = React.useState<number>(0);
 
@@ -117,11 +117,15 @@ export default function HomeScreen() {
     if (!user) return;
     const unsub = onSnapshot(doc(db, "users", user.uid), (docSnap) => {
       if (docSnap.exists()) {
-        setCredits(docSnap.data().credits || 0);
+        const data = docSnap.data();
+        setCredits(data.credits || 0);
+        if (data.fullName) {
+          setUserName(data.fullName);
+        }
       }
     });
     return () => unsub();
-  }, []);
+  }, [setUserName]);
 
   const stats = useMemo(() => {
     const completedQuizzes = (quizzes || []).filter((q) => q.completed);
@@ -259,7 +263,8 @@ export default function HomeScreen() {
               gap: 12,
             }}
           >
-            <View
+            <Pressable
+              onPress={() => router.push("/credit-ledger")}
               style={{
                 flexDirection: "row",
                 alignItems: "center",
@@ -280,7 +285,7 @@ export default function HomeScreen() {
               >
                 {credits}
               </Text>
-            </View>
+            </Pressable>
 
             <Pressable onPress={() => router.push("/profile")}>
               <View style={{

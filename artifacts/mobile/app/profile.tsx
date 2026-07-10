@@ -80,6 +80,14 @@ export default function ProfileScreen() {
                <Text style={styles.tierText}>{String(profile?.tier).toUpperCase()} TIER</Text>
              </View>
            </View>
+
+           <TouchableOpacity 
+             style={{ marginTop: 24, paddingVertical: 12, paddingHorizontal: 20, backgroundColor: "rgba(99, 102, 241, 0.1)", borderRadius: 12, borderWidth: 1, borderColor: "rgba(99, 102, 241, 0.2)", flexDirection: "row", alignItems: "center", gap: 8 }}
+             onPress={() => router.push("/credit-ledger")}
+           >
+             <Feather name="list" size={16} color="#818CF8" />
+             <Text style={{ fontSize: 12, fontFamily: "Inter_700Bold", color: "#818CF8", letterSpacing: 0.5 }}>VIEW EXECUTION LEDGER</Text>
+           </TouchableOpacity>
         </View>
 
         <View style={styles.actionsContainer}>

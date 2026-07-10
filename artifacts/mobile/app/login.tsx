@@ -38,11 +38,14 @@ try {
 export default function LoginScreen() {
   const colors = useColors();
   const systemScheme = useColorScheme();
-  const { signIn, signUp, signInWithGoogleIdToken, signInWithApple } = useAuth();
+  const { signIn, signUp, signInWithGoogleIdToken, signInWithApple, resetPassword } = useAuth();
   const router = useRouter();
 
-  const [mode, setMode] = useState<Mode>("signin");
+  const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -142,8 +145,8 @@ export default function LoginScreen() {
     const emailStr = email.trim();
     const passStr = password.trim();
 
-    if (!emailStr || !passStr) {
-      setError("Please enter your email and password.");
+    if (!emailStr || (mode !== "forgot" && !passStr)) {
+      setError(mode === "forgot" ? "Please enter your email." : "Please enter your email and password.");
       return;
     }
     
@@ -154,7 +157,7 @@ export default function LoginScreen() {
       return;
     }
 
-    if (passStr.length < 6) {
+    if (mode !== "forgot" && passStr.length < 6) {
       setError("Password must be at least 6 characters long.");
       return;
     }
@@ -165,11 +168,28 @@ export default function LoginScreen() {
         setError("Please enter your full name (at least 2 characters).");
         return;
       }
+      const phoneClean = phone.trim().replace(/\D/g, "");
+      if (phoneClean.length !== 10) {
+        setError("Please enter a valid 10-digit phone number.");
+        return;
+      }
+      if (passStr !== confirmPassword.trim()) {
+        setError("Passwords do not match.");
+        return;
+      }
     }
     setLoading(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
-    if (mode === "signin") {
+    if (mode === "forgot") {
+      const err = await resetPassword(email.trim());
+      if (err) {
+        setError(err);
+      } else {
+        Alert.alert("Check your email", "A password reset link has been sent to your email address.");
+        setMode("signin");
+      }
+    } else if (mode === "signin") {
       const err = await signIn(email.trim(), password);
       if (err) {
         setError(err);
@@ -177,7 +197,7 @@ export default function LoginScreen() {
         router.replace("/(tabs)/" as any);
       }
     } else {
-      const err = await signUp(email.trim(), password, name.trim());
+      const err = await signUp(email.trim(), password, name.trim(), phone.trim());
       if (err) {
         setError(err);
       } else {
@@ -189,22 +209,22 @@ export default function LoginScreen() {
 
   if (signedUpOk) {
     return (
-      <SafeAreaView style={[s.root, { backgroundColor: colors.background }]}>
-        <View style={s.center}>
-          <View style={[s.successIcon, { backgroundColor: "#10B981" + "20" }]}>
-            <Feather name="check-circle" size={48} color="#10B981" />
+      <SafeAreaView style={[s.root, { backgroundColor: colors.background }]} edges={["top", "bottom"]}>
+        <View style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: 32, backgroundColor: colors.background }}>
+          <View style={[s.successIcon, { backgroundColor: "#10B981" + "12", marginBottom: 32, width: 120, height: 120, borderRadius: 60 }]}>
+            <Feather name="check" size={56} color="#10B981" />
           </View>
-          <Text style={[s.successTitle, { color: colors.foreground }]}>
-            Account created!
+          <Text style={[s.successTitle, { color: colors.foreground, fontSize: 28, marginBottom: 16, textAlign: "center" }]}>
+            Account Created
           </Text>
-          <Text style={[s.successSub, { color: colors.mutedForeground }]}>
-            Check your email and click the confirmation link, then sign in.
+          <Text style={[s.successSub, { color: colors.mutedForeground, fontSize: 16, marginBottom: 40, lineHeight: 26, paddingHorizontal: 16 }]}>
+            We've sent a confirmation link to your email. Please verify your address to continue.
           </Text>
           <TouchableOpacity
-            style={[s.btn, { backgroundColor: colors.primary, marginTop: 24 }]}
+            style={[s.btn, { backgroundColor: colors.primary, width: "100%", height: 60, borderRadius: 16 }]}
             onPress={() => { setSignedUpOk(false); setMode("signin"); }}
           >
-            <Text style={s.btnText}>Sign In</Text>
+            <Text style={[s.btnText, { fontSize: 17 }]}>Sign In to Continue</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -234,50 +254,68 @@ export default function LoginScreen() {
             contentContainerStyle={{ padding: 24, gap: 12, paddingBottom: 40 }}
           >
             {/* Mode toggle */}
-          <View style={[s.modeRow, { backgroundColor: colors.muted }]}>
-            {(["signin", "signup"] as Mode[]).map((m) => (
-              <TouchableOpacity
-                key={m}
-                style={[
-                  s.modeBtn,
-                  m === mode && { backgroundColor: colors.background },
-                ]}
-                onPress={() => { setMode(m); setError(""); }}
-              >
-                <Text
+          {mode !== "forgot" && (
+            <View style={[s.modeRow, { backgroundColor: colors.muted }]}>
+              {(["signin", "signup"] as const).map((m) => (
+                <TouchableOpacity
+                  key={m}
                   style={[
-                    s.modeBtnText,
-                    { color: m === mode ? colors.foreground : colors.mutedForeground },
+                    s.modeBtn,
+                    m === mode && { backgroundColor: colors.background },
                   ]}
+                  onPress={() => { setMode(m); setError(""); }}
                 >
-                  {m === "signin" ? "Sign In" : "Create Account"}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+                  <Text
+                    style={[
+                      s.modeBtnText,
+                      { color: m === mode ? colors.foreground : colors.mutedForeground },
+                    ]}
+                  >
+                    {m === "signin" ? "Sign In" : "Create Account"}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
 
           <Text style={[s.title, { color: colors.foreground }]}>
-            {mode === "signin" ? "Welcome back" : "Join PrepAssist"}
+            {mode === "signin" ? "Welcome back" : mode === "signup" ? "Join PrepAssist" : "Reset Password"}
           </Text>
           <Text style={[s.sub, { color: colors.mutedForeground }]}>
             {mode === "signin"
               ? "Your notes sync across all your devices."
-              : "Create an account to sync notes on web & app."}
+              : mode === "signup"
+              ? "Create an account to sync notes on web & app."
+              : "Enter your email to receive a reset link."}
           </Text>
 
-          {/* Name — signup only */}
+          {/* Signup Details */}
           {mode === "signup" && (
-            <View style={[s.inputWrap, { borderColor: colors.border, backgroundColor: colors.background }]}>
-              <Feather name="user" size={16} color={colors.mutedForeground} style={s.inputIcon} />
-              <TextInput
-                style={[s.input, { color: colors.foreground }]}
-                placeholder="Full name"
-                placeholderTextColor={colors.mutedForeground}
-                value={name}
-                onChangeText={setName}
-                autoCapitalize="words"
-              />
-            </View>
+            <>
+              <View style={[s.inputWrap, { borderColor: colors.border, backgroundColor: colors.background }]}>
+                <Feather name="user" size={16} color={colors.mutedForeground} style={s.inputIcon} />
+                <TextInput
+                  style={[s.input, { color: colors.foreground }]}
+                  placeholder="Full name"
+                  placeholderTextColor={colors.mutedForeground}
+                  value={name}
+                  onChangeText={setName}
+                  autoCapitalize="words"
+                />
+              </View>
+              <View style={[s.inputWrap, { borderColor: colors.border, backgroundColor: colors.background }]}>
+                <Feather name="phone" size={16} color={colors.mutedForeground} style={s.inputIcon} />
+                <TextInput
+                  style={[s.input, { color: colors.foreground }]}
+                  placeholder="Phone number"
+                  placeholderTextColor={colors.mutedForeground}
+                  value={phone}
+                  onChangeText={(val) => setPhone(val.replace(/\D/g, ""))}
+                  keyboardType="number-pad"
+                  maxLength={10}
+                />
+              </View>
+            </>
           )}
 
           {/* Email */}
@@ -296,21 +334,54 @@ export default function LoginScreen() {
           </View>
 
           {/* Password */}
-          <View style={[s.inputWrap, { borderColor: colors.border, backgroundColor: colors.background }]}>
-            <Feather name="lock" size={16} color={colors.mutedForeground} style={s.inputIcon} />
-            <TextInput
-              style={[s.input, { color: colors.foreground, flex: 1 }]}
-              placeholder="Password"
-              placeholderTextColor={colors.mutedForeground}
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry={!showPassword}
-              autoComplete={mode === "signin" ? "current-password" : "new-password"}
-            />
-            <TouchableOpacity onPress={() => setShowPassword((v) => !v)} style={s.eyeBtn}>
-              <Feather name={showPassword ? "eye-off" : "eye"} size={16} color={colors.mutedForeground} />
+          {mode !== "forgot" && (
+            <View style={[s.inputWrap, { borderColor: colors.border, backgroundColor: colors.background }]}>
+              <Feather name="lock" size={16} color={colors.mutedForeground} style={s.inputIcon} />
+              <TextInput
+                style={[s.input, { color: colors.foreground, flex: 1 }]}
+                placeholder="Password"
+                placeholderTextColor={colors.mutedForeground}
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry={!showPassword}
+                autoComplete={mode === "signin" ? "current-password" : "new-password"}
+              />
+              <TouchableOpacity onPress={() => setShowPassword((v) => !v)} style={s.eyeBtn}>
+                <Feather name={showPassword ? "eye-off" : "eye"} size={16} color={colors.mutedForeground} />
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {mode === "signin" && (
+            <TouchableOpacity onPress={() => { setMode("forgot"); setError(""); }} style={{ alignSelf: "flex-end", marginTop: 4 }}>
+              <Text style={{ color: colors.primary, fontSize: 13, fontFamily: "Inter_600SemiBold" }}>Forgot Password?</Text>
             </TouchableOpacity>
-          </View>
+          )}
+
+          {mode === "forgot" && (
+            <TouchableOpacity onPress={() => { setMode("signin"); setError(""); }} style={{ alignSelf: "flex-end", marginTop: 4 }}>
+              <Text style={{ color: colors.mutedForeground, fontSize: 13, fontFamily: "Inter_600SemiBold" }}>Back to Sign In</Text>
+            </TouchableOpacity>
+          )}
+
+          {/* Confirm Password */}
+          {mode === "signup" && (
+            <View style={[s.inputWrap, { borderColor: colors.border, backgroundColor: colors.background }]}>
+              <Feather name="lock" size={16} color={colors.mutedForeground} style={s.inputIcon} />
+              <TextInput
+                style={[s.input, { color: colors.foreground, flex: 1 }]}
+                placeholder="Confirm Password"
+                placeholderTextColor={colors.mutedForeground}
+                value={confirmPassword}
+                onChangeText={setConfirmPassword}
+                secureTextEntry={!showConfirmPassword}
+                autoComplete="new-password"
+              />
+              <TouchableOpacity onPress={() => setShowConfirmPassword((v) => !v)} style={s.eyeBtn}>
+                <Feather name={showConfirmPassword ? "eye-off" : "eye"} size={16} color={colors.mutedForeground} />
+              </TouchableOpacity>
+            </View>
+          )}
 
           {/* Error */}
           {error ? (
@@ -330,7 +401,7 @@ export default function LoginScreen() {
               <ActivityIndicator color="#fff" size="small" />
             ) : (
               <Text style={s.btnText}>
-                {mode === "signin" ? "Sign In" : "Create Account"}
+                {mode === "signin" ? "Sign In" : mode === "signup" ? "Create Account" : "Reset Password"}
               </Text>
             )}
           </TouchableOpacity>

@@ -74,8 +74,8 @@ function RootLayoutNav() {
       fullScreenGestureEnabled: false,
       headerShown: false
     }}>
-      <Stack.Screen name="login" options={{ headerShown: false }} />
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="login" options={{ headerShown: false, gestureEnabled: false }} />
+      <Stack.Screen name="(tabs)" options={{ headerShown: false, gestureEnabled: false }} />
       <Stack.Screen
         name="vault-chat/[id]"
         options={{
@@ -111,6 +111,13 @@ function RootLayoutNav() {
       />
       <Stack.Screen
         name="pricing"
+        options={{
+          headerShown: false,
+          presentation: "modal",
+        }}
+      />
+      <Stack.Screen
+        name="credit-ledger"
         options={{
           headerShown: false,
           presentation: "modal",

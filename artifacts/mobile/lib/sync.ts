@@ -10,6 +10,14 @@ import {
   MainsEvaluation
 } from "../contexts/AppContext";
 
+export interface CreditUsageRecord {
+  id?: string;
+  userId: string;
+  cost: number;
+  featureName: string;
+  createdAt?: unknown;
+}
+
 export interface MainsQuestion {
   id?: string;
   topic: string;
@@ -478,6 +486,18 @@ export async function fetchWeeklyStudyData(userId: string): Promise<{ dateStr: s
     });
   } catch (error) {
     console.error("Error fetching weekly study data:", error);
+    return [];
+  }
+}
+
+export async function fetchCreditUsageHistory(userId: string): Promise<CreditUsageRecord[]> {
+  if (!userId) return [];
+  try {
+    const q = query(collection(db, "users", userId, "credit_usage"), orderBy("createdAt", "desc"));
+    const snap = await getDocs(q);
+    return snap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as CreditUsageRecord[];
+  } catch (e) {
+    console.error("Error fetching credit usage history:", e);
     return [];
   }
 }
