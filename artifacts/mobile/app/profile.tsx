@@ -36,6 +36,9 @@ export default function ProfileScreen() {
   const handleLogout = async () => {
     try {
       await signOut();
+      if (router.canDismiss()) {
+        router.dismissAll();
+      }
       router.replace("/login");
     } catch (error) {
       console.error("Logout failed:", error);

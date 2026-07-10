@@ -18,6 +18,9 @@ export default function AccountScreen() {
   const handleLogout = async () => {
     try {
       await signOut();
+      if (router.canDismiss()) {
+        router.dismissAll();
+      }
       router.replace("/login");
     } catch (error) {
       console.error("Logout failed:", error);
@@ -42,6 +45,9 @@ export default function AccountScreen() {
                 await auth.currentUser.delete();
                 // Logout to clear state
                 await signOut();
+                if (router.canDismiss()) {
+                  router.dismissAll();
+                }
                 router.replace("/login");
               }
             } catch (error: any) {

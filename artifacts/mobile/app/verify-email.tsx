@@ -108,6 +108,9 @@ export default function VerifyEmailScreen() {
           style={styles.logoutButton}
           onPress={async () => {
             await signOut();
+            if (router.canDismiss()) {
+              router.dismissAll();
+            }
             router.replace("/login");
           }}
         >
