@@ -8,7 +8,6 @@ import React from "react";
 import { Platform, StyleSheet, View, useColorScheme } from "react-native";
 
 import { useColors } from "@/hooks/useColors";
-import { EdgeSwipeBack } from "@/components/EdgeSwipeBack";
 
 function NativeTabLayout() {
   return (
@@ -47,7 +46,7 @@ function ClassicTabLayout() {
   const isWeb = Platform.OS === "web";
 
   return (
-    <EdgeSwipeBack>
+    <>
       <Tabs
         screenOptions={{
           tabBarActiveTintColor: colors.primary,
@@ -130,7 +129,7 @@ function ClassicTabLayout() {
           }}
         />
       </Tabs>
-    </EdgeSwipeBack>
+    </>
   );
 }
 
