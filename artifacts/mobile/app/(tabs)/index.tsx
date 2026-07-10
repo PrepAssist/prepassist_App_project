@@ -18,6 +18,7 @@ import { useApp } from "@/contexts/AppContext";
 import { useColors } from "@/hooks/useColors";
 import { auth, db } from "@/lib/firebase";
 import { doc, onSnapshot } from "firebase/firestore";
+import { subscribeCloudNotes, formatBytes } from "@/lib/cloud_notes";
 
 
 const QUICK_ACTIONS = [
@@ -111,10 +112,17 @@ export default function HomeScreen() {
   const { userName, setUserName, targetExam, streakDays, documents, evaluations, quizzes, weeklyStudyData } =
     useApp();
   const [credits, setCredits] = React.useState<number>(0);
+  const [dataVolumeBytes, setDataVolumeBytes] = React.useState<number>(0);
 
   React.useEffect(() => {
     const user = auth.currentUser;
     if (!user) return;
+    
+    // Subscribe to Firebase Cloud Notes to calculate exact footprint
+    const unsubStorage = subscribeCloudNotes(user.uid, (notes) => {
+       const total = notes.reduce((acc, note) => acc + (note.fileSizeBytes || 0), 0);
+       setDataVolumeBytes(total);
+    });
     const unsub = onSnapshot(doc(db, "users", user.uid), (docSnap) => {
       if (docSnap.exists()) {
         const data = docSnap.data();
@@ -124,7 +132,10 @@ export default function HomeScreen() {
         }
       }
     });
-    return () => unsub();
+    return () => {
+      unsub();
+      unsubStorage();
+    };
   }, [setUserName]);
 
   const stats = useMemo(() => {
@@ -263,6 +274,30 @@ export default function HomeScreen() {
               gap: 12,
             }}
           >
+            <Pressable
+              onPress={() => router.push("/cloud-vault" as any)}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 6,
+                backgroundColor: colors.secondary,
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                borderRadius: 999,
+              }}
+            >
+              <Feather name="hard-drive" size={14} color="#10B981" />
+              <Text
+                style={{
+                  color: colors.foreground,
+                  fontFamily: "Inter_700Bold",
+                  fontSize: 13,
+                }}
+              >
+                {formatBytes(dataVolumeBytes)}
+              </Text>
+            </Pressable>
+
             <Pressable
               onPress={() => router.push("/credit-ledger")}
               style={{
