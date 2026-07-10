@@ -135,11 +135,7 @@ function ClassicTabLayout() {
 
 export default function TabLayout() {
   if (isLiquidGlassAvailable()) {
-    return (
-      <EdgeSwipeBack>
-        <NativeTabLayout />
-      </EdgeSwipeBack>
-    );
+    return <NativeTabLayout />;
   }
   return <ClassicTabLayout />;
 }
