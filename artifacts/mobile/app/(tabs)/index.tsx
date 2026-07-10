@@ -9,8 +9,10 @@ import {
   StyleSheet,
   Text,
   View,
+  BackHandler,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useFocusEffect } from "expo-router";
 
 import FlashcardCarousel from "@/components/FlashcardCarousel";
 import { Card, Pill, ProgressBar, SectionHeader } from "@/components/ui";
@@ -137,6 +139,23 @@ export default function HomeScreen() {
       unsubStorage();
     };
   }, [setUserName]);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      const onBackPress = () => {
+        if (Platform.OS === 'android') {
+           BackHandler.exitApp();
+           return true;
+        }
+        return false;
+      };
+
+      BackHandler.addEventListener("hardwareBackPress", onBackPress);
+
+      return () =>
+        BackHandler.removeEventListener("hardwareBackPress", onBackPress);
+    }, [])
+  );
 
   const stats = useMemo(() => {
     const completedQuizzes = (quizzes || []).filter((q) => q.completed);
