@@ -142,15 +142,17 @@ export default function HomeScreen() {
 
   useFocusEffect(
     React.useCallback(() => {
+      if (Platform.OS !== "android") return;
+
       const onBackPress = () => {
-        if (Platform.OS === 'android') {
-           BackHandler.exitApp();
-           return true;
-        }
-        return false;
+        BackHandler.exitApp();
+        return true;
       };
 
-      const subscription = BackHandler.addEventListener("hardwareBackPress", onBackPress);
+      const subscription = BackHandler.addEventListener(
+        "hardwareBackPress",
+        onBackPress
+      );
 
       return () => subscription.remove();
     }, [])

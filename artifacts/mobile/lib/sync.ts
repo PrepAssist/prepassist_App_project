@@ -1,4 +1,4 @@
-import { collection, getDocs, query, orderBy, where, doc, setDoc, deleteDoc, onSnapshot } from "firebase/firestore";
+import { collection, getDocs, query, orderBy, where, doc, setDoc, deleteDoc, onSnapshot, increment } from "firebase/firestore";
 import { db } from "./firebase";
 import {
   VaultDocument,
@@ -457,7 +457,6 @@ export async function deleteMindmapDb(mindmapId: string): Promise<void> {
 
 export async function incrementStudyMinute(userId: string): Promise<void> {
   try {
-    const { increment } = await import("firebase/firestore");
     const today = new Date();
     // Use local YYYY-MM-DD
     const dateStr = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, '0') + "-" + String(today.getDate()).padStart(2, '0');
