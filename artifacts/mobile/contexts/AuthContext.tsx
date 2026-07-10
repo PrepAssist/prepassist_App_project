@@ -198,7 +198,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const resetPassword = useCallback(async (email: string): Promise<string | null> => {
     try {
-      await sendPasswordResetEmail(auth, email);
+      await sendPasswordResetEmail(auth, email, {
+        url: "https://prepassist.in/login"
+      });
       return null;
     } catch (err: any) {
       return err?.message ?? "An error occurred while sending the reset email.";

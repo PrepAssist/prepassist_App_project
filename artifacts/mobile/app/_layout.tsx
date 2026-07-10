@@ -110,6 +110,14 @@ function RootLayoutNav() {
         }}
       />
       <Stack.Screen
+        name="verify-email"
+        options={{
+          headerShown: false,
+          presentation: "modal",
+          gestureEnabled: false,
+        }}
+      />
+      <Stack.Screen
         name="pricing"
         options={{
           headerShown: false,

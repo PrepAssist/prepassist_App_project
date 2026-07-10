@@ -44,5 +44,10 @@ export default function IndexRoute() {
     return <Redirect href="/login" />;
   }
 
+  // Verification Wall: Block unverified users who signed up with Email/Password
+  if (!user.emailVerified && user.providerData.some(p => p.providerId === 'password')) {
+     return <Redirect href="/verify-email" />;
+  }
+
   return <Redirect href="/(tabs)" />;
 }

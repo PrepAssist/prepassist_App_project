@@ -20,6 +20,7 @@ import { Alert } from "react-native";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
+import { auth } from "@/lib/firebase";
 import * as Google from "expo-auth-session/providers/google";
 import * as AppleAuthentication from "expo-apple-authentication";
 import * as Crypto from "expo-crypto";
@@ -194,7 +195,12 @@ export default function LoginScreen() {
       if (err) {
         setError(err);
       } else {
-        router.replace("/(tabs)/" as any);
+        const currentUser = auth.currentUser;
+        if (currentUser && !currentUser.emailVerified && currentUser.providerData.some(p => p.providerId === 'password')) {
+           router.replace("/verify-email");
+        } else {
+           router.replace("/(tabs)/" as any);
+        }
       }
     } else {
       const err = await signUp(email.trim(), password, name.trim(), phone.trim());
