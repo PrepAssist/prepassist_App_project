@@ -115,20 +115,24 @@ export default function HomeScreen() {
     useApp();
   const [credits, setCredits] = React.useState<number>(0);
   const [dataVolumeBytes, setDataVolumeBytes] = React.useState<number>(0);
+  const [userTier, setUserTier] = React.useState<string>("free");
+  const [hasCloudNotes, setHasCloudNotes] = React.useState<boolean>(false);
 
   React.useEffect(() => {
     const user = auth.currentUser;
     if (!user) return;
-    
+
     // Subscribe to Firebase Cloud Notes to calculate exact footprint
     const unsubStorage = subscribeCloudNotes(user.uid, (notes) => {
-       const total = notes.reduce((acc, note) => acc + (note.fileSizeBytes || 0), 0);
-       setDataVolumeBytes(total);
+      const total = notes.reduce((acc, note) => acc + (note.fileSizeBytes || 0), 0);
+      setDataVolumeBytes(total);
     });
     const unsub = onSnapshot(doc(db, "users", user.uid), (docSnap) => {
       if (docSnap.exists()) {
         const data = docSnap.data();
         setCredits(data.credits || 0);
+        setUserTier(data.tier || "free");
+        setHasCloudNotes(!!data.hasCloudNotes || data.tier === "ultimate");
         if (data.fullName) {
           setUserName(data.fullName);
         }
@@ -169,23 +173,23 @@ export default function HomeScreen() {
       : 0;
     const avgEval = (evaluations || []).length
       ? Math.round(
-          ((evaluations || []).reduce(
-            (s, e) => s + (e.totalScore / (e.maxScore || 1)) * 100,
-            0,
-          ) /
-            (evaluations || []).length) *
-            10,
-        ) / 10
+        ((evaluations || []).reduce(
+          (s, e) => s + (e.totalScore / (e.maxScore || 1)) * 100,
+          0,
+        ) /
+          (evaluations || []).length) *
+        10,
+      ) / 10
       : 0;
-      
+
     // Create an interesting "Neural Sync" score based on accuracy, eval, and streak
     const baseSync = 45;
     const dynamicSync = Math.min(100, Math.round(baseSync + (accuracy * 0.3) + (avgEval * 0.3) + (streakDays || 0)));
-    
+
     // Extract focus year or objective
     const yearMatch = (targetExam || "").match(/\d{4}/);
     const focusArea = yearMatch ? yearMatch[0] : "Prelims";
-    
+
     // Total AI missions completed
     const totalMissions = (evaluations || []).length + completedQuizzes.length;
 
@@ -236,12 +240,12 @@ export default function HomeScreen() {
     const days = ["S", "M", "T", "W", "T", "F", "S"];
     const result = [];
     const today = new Date();
-    
+
     for (let i = 6; i >= 0; i--) {
       const d = new Date(today);
       d.setDate(d.getDate() - i);
       const dateStr = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, '0') + "-" + String(d.getDate()).padStart(2, '0');
-      
+
       const found = (weeklyStudyData || []).find(w => w.dateStr === dateStr);
       result.push({
         label: days[d.getDay()],
@@ -266,21 +270,29 @@ export default function HomeScreen() {
         <View style={styles.header}>
           <View style={{ flex: 1 }}>
             <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit={true}
+              minimumFontScale={0.8}
+              ellipsizeMode="tail"
               style={{
                 color: colors.mutedForeground,
                 fontFamily: "Inter_500Medium",
-                fontSize: 13,
+                fontSize: 12,
                 letterSpacing: 0.2,
               }}
             >
               {greeting()}, {userName}
             </Text>
             <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit={true}
+              minimumFontScale={0.7}
+              ellipsizeMode="tail"
               style={{
                 color: colors.foreground,
                 fontFamily: "Inter_800ExtraBold",
-                fontSize: 28,
-                letterSpacing: -0.8,
+                fontSize: 22,
+                letterSpacing: -0.5,
                 marginTop: 2,
               }}
             >
@@ -291,35 +303,54 @@ export default function HomeScreen() {
             style={{
               flexDirection: "row",
               alignItems: "center",
-              gap: 12,
+              gap: 8,
             }}
           >
-            <Pressable
-              onPress={() => router.push("/cloud-vault" as any)}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 6,
-                backgroundColor: colors.secondary,
-                paddingHorizontal: 12,
-                paddingVertical: 8,
-                borderRadius: 999,
-              }}
-            >
-              <Feather name="hard-drive" size={14} color="#10B981" />
-              <Text
-                style={{
-                  color: colors.foreground,
-                  fontFamily: "Inter_700Bold",
-                  fontSize: 13,
-                }}
-              >
-                {formatBytes(dataVolumeBytes)}
-              </Text>
-            </Pressable>
+            {hasCloudNotes && (() => {
+              const limitBytes = userTier === "ultimate" ? 2147483648 : 1073741824;
+              const usageRatio = dataVolumeBytes / limitBytes;
+
+              let themeColor = { bg: "#10B98110", border: "#10B98130", iconText: "#10B981", text: "#047857" }; // Green
+              if (usageRatio >= 1.0) {
+                themeColor = { bg: "#EF444410", border: "#EF444430", iconText: "#EF4444", text: "#B91C1C" }; // Red
+              } else if (usageRatio >= 0.75) {
+                themeColor = { bg: "#F59E0B10", border: "#F59E0B30", iconText: "#F59E0B", text: "#B45309" }; // Yellow/Orange
+              }
+
+              return (
+                <Pressable
+                  onPress={() => router.push("/cloud-vault" as any)}
+                  style={({ pressed }) => [
+                    {
+                      flexDirection: "row",
+                      alignItems: "center",
+                      backgroundColor: themeColor.bg,
+                      paddingHorizontal: 8,
+                      paddingVertical: 4,
+                      borderRadius: 16,
+                      gap: 4,
+                      borderWidth: 1,
+                      borderColor: themeColor.border,
+                      transform: [{ scale: pressed ? 0.95 : 1 }],
+                    },
+                  ]}
+                >
+                  <Feather name="hard-drive" size={12} color={themeColor.iconText} />
+                  <Text
+                    style={{
+                      color: themeColor.text,
+                      fontFamily: "Inter_700Bold",
+                      fontSize: 11,
+                    }}
+                  >
+                    {dataVolumeBytes === 0 ? "0 KB" : formatBytes(dataVolumeBytes).replace(" Bytes", " KB")} / {userTier === "ultimate" ? "2 GB" : "1 GB"}
+                  </Text>
+                </Pressable>
+              );
+            })()}
 
             <Pressable
-              onPress={() => router.push("/credit-ledger")}
+              onPress={() => router.push("/credit-ledger" as any)}
               style={{
                 flexDirection: "row",
                 alignItems: "center",
