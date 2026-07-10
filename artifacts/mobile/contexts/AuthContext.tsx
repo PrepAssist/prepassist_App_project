@@ -8,7 +8,8 @@ import {
   GoogleAuthProvider,
   OAuthProvider,
   signInWithCredential,
-  sendPasswordResetEmail
+  sendPasswordResetEmail,
+  sendEmailVerification
 } from "firebase/auth";
 import {
   doc, onSnapshot, setDoc, getDoc } from "firebase/firestore";
@@ -135,6 +136,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (userCredential.user) {
         await updateProfile(userCredential.user, { displayName: name });
         await ensureUserProfile(userCredential.user, name, phone);
+        await sendEmailVerification(userCredential.user);
       }
       return null;
     } catch (err: any) {
