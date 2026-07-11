@@ -56,7 +56,7 @@ const ensureUserProfile = async (user: User, name?: string, phone?: string) => {
 
 type AuthState = {
   user: User | null;
-  profile: { credits: number; tier: string } | null;
+  profile: { credits: number; tier: string; storageLimitBytes?: number; hasCloudNotes?: boolean; isUnlimitedStorage?: boolean; storageUsedBytes?: number } | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<string | null>;
   signUp: (email: string, password: string, name: string, phone: string) => Promise<string | null>;
@@ -70,7 +70,7 @@ const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<{ credits: number; tier: string } | null>(null);
+  const [profile, setProfile] = useState<{ credits: number; tier: string; storageLimitBytes?: number; hasCloudNotes?: boolean; isUnlimitedStorage?: boolean; storageUsedBytes?: number } | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -83,6 +83,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setProfile({
             credits: docSnap.exists() ? docSnap.data().credits ?? 0 : 0,
             tier: docSnap.exists() ? docSnap.data().tier ?? "free" : "free",
+            storageLimitBytes: docSnap.exists() ? docSnap.data().storageLimitBytes : undefined,
+            hasCloudNotes: docSnap.exists() ? docSnap.data().hasCloudNotes : false,
+            isUnlimitedStorage: docSnap.exists() ? docSnap.data().isUnlimitedStorage : false,
+            storageUsedBytes: docSnap.exists() ? docSnap.data().storageUsedBytes : 0,
           });
           setLoading(false);
         }, (error: any) => {

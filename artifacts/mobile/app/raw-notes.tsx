@@ -21,6 +21,7 @@ import * as FileSystem from "expo-file-system";
 import { useAuth } from "@/contexts/AuthContext";
 import ExtractionLoader from "@/components/ExtractionLoader";
 import { uploadNoteStorage, saveCloudNote } from "@/lib/cloud_notes";
+import { calculateStorageLimit } from "@/lib/credits";
 import { notesExtractDocument, notesExtractOcr } from "@/lib/ai";
 import { CORE_SUBJECTS, OPTIONAL_SUBJECTS } from "@/contexts/AppContext";
 import { doc, onSnapshot, setDoc, query, where, getDocs, collection, Timestamp, deleteDoc } from "firebase/firestore";
@@ -40,7 +41,7 @@ interface StagedFile {
 export default function RawNotesStaging() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
 
   const [stagedFiles, setStagedFiles] = useState<StagedFile[]>([]);
 
@@ -149,6 +150,16 @@ export default function RawNotesStaging() {
     if (!pageTitle.trim()) {
       Alert.alert("Required", "Title map required securely.");
       return;
+    }
+
+    if (!activeFile.isManualText) {
+      const storageLimitBytes = calculateStorageLimit(profile, user.email);
+      const usedStorageBytes = profile?.storageUsedBytes || 0;
+
+      if (user.email !== "business8281@gmail.com" && (usedStorageBytes + (activeFile.size || 0)) > storageLimitBytes) {
+        Alert.alert("Storage Limit Exceeded", "You have exceeded your Cloud Vault storage capacity. Please upgrade your subscription.");
+        return;
+      }
     }
 
     setIsFeeding(true);

@@ -43,6 +43,7 @@ import {
 } from "@/lib/ai";
 import { saveCloudNote as saveCloudVaultNote } from "@/lib/cloud_notes";
 import { db, storage } from "@/lib/firebase";
+import { calculateStorageLimit } from "@/lib/credits";
 import { doc, onSnapshot } from "firebase/firestore";
 import { ref, uploadBytesResumable } from "firebase/storage";
 import { aiMergeNotesAPI } from "@/lib/api";
@@ -288,7 +289,7 @@ export default function NotesScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user, signOut } = useAuth();
+  const { user, profile, signOut } = useAuth();
   const {
     fetchCloudNotes,
     createCloudNote,
@@ -755,6 +756,13 @@ INSTRUCTIONS:
       return;
     }
     try {
+      const storageLimitBytes = calculateStorageLimit(profile, user.email);
+      const usedStorageBytes = profile?.storageUsedBytes || 0;
+
+      if (user.email !== "business8281@gmail.com" && (usedStorageBytes + (asset.size || 0)) > storageLimitBytes) {
+        Alert.alert("Storage Limit Exceeded", "You have exceeded your Cloud Vault storage capacity. Please upgrade your subscription to upload more documents.");
+        return;
+      }
       const jobId = `job_${Date.now()}_${Math.random().toString(36).substring(7)}`;
       const noteId = `temp_${Date.now()}`;
       const title = addUrl.trim().split('/').pop() || addUrl.trim();
@@ -799,6 +807,14 @@ INSTRUCTIONS:
     
     try {
       if (!user) throw new Error("User not authenticated.");
+      
+      const storageLimitBytes = calculateStorageLimit(profile, user.email);
+      const usedStorageBytes = profile?.storageUsedBytes || 0;
+      
+      if (user.email !== "business8281@gmail.com" && (usedStorageBytes + (asset.size || 0)) > storageLimitBytes) {
+        Alert.alert("Storage Limit Exceeded", "You have exceeded your Cloud Vault storage capacity. Please upgrade your subscription to upload more documents.");
+        return;
+      }
       
       const jobId = `job_${Date.now()}_${Math.random().toString(36).substring(7)}`;
       
