@@ -36,7 +36,7 @@ import { useColors } from "@/hooks/useColors";
 import { useNotesSync, type NoteUpdate } from "@/hooks/useNotesSync";
 import {
   notesExtractOcr,
-  notesExtractPdf,
+  notesExtractDocument,
   notesExtractUrl,
   notesGenerate,
   bm25Retrieve,
@@ -821,7 +821,7 @@ INSTRUCTIONS:
       
       let extractedText = "";
       try {
-        const result = await notesExtractPdf({ ...asset, jobId });
+        const result = await notesExtractDocument({ ...asset, jobId });
         extractedText = result.text;
       } finally {
         unsubProgress();

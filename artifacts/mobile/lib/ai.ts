@@ -385,18 +385,21 @@ export async function notesExtractOcr(base64Image: string): Promise<string> {
   }
 }
 
-export async function notesExtractPdf(fileInfo: { uri: string; name?: string; base64?: string; jobId?: string; noteId?: string }): Promise<{ text: string; pages?: number }> {
+export async function notesExtractDocument(fileInfo: { uri: string; name?: string; base64?: string; jobId?: string; noteId?: string; mimeType?: string }): Promise<{ text: string; pages?: number }> {
   if (fileInfo.uri && !fileInfo.uri.startsWith("data:")) {
     const user = auth.currentUser;
-    if (!user) throw new Error("Authentication required to process large PDF files.");
+    if (!user) throw new Error("Authentication required to process large files.");
 
     try {
-      // Send directly to the Extractor API (FastAPI) via FormData!
+      const isDocx = fileInfo.name?.toLowerCase().endsWith(".docx") || fileInfo.name?.toLowerCase().endsWith(".doc") || fileInfo.mimeType?.includes("wordprocessingml");
+      const fileKey = isDocx ? "document" : "pdf";
+      const endpoint = isDocx ? "/api/extract/advanced/docx" : "/api/extract/advanced/pdf";
+      
       const formData = new FormData();
-      formData.append("pdf", {
+      formData.append(fileKey, {
         uri: fileInfo.uri,
-        name: fileInfo.name || "document.pdf",
-        type: "application/pdf"
+        name: fileInfo.name || (isDocx ? "document.docx" : "document.pdf"),
+        type: fileInfo.mimeType || (isDocx ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : "application/pdf")
       } as any);
       
       if (fileInfo.jobId) {
@@ -406,7 +409,7 @@ export async function notesExtractPdf(fileInfo: { uri: string; name?: string; ba
         formData.append("note_id", fileInfo.noteId);
       }
 
-      let apiUrl = `${API_BASE_URL}/api/extract/advanced/pdf`;
+      let apiUrl = `${API_BASE_URL}${endpoint}`;
 
       const res = await fetch(apiUrl, {
         method: "POST",
@@ -432,7 +435,7 @@ export async function notesExtractPdf(fileInfo: { uri: string; name?: string; ba
     }
   } else {
     // Fallback if no valid URI is found, use base64 JSON
-    if (!fileInfo.base64) throw new Error("No PDF data could be extracted.");
+    if (!fileInfo.base64) throw new Error("No data could be extracted.");
     try {
       const res = await callApi<{ text: string; pages: number }>("/notes/extract-pdf", {
         pdfBase64: fileInfo.base64,

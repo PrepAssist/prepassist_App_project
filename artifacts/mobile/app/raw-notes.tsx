@@ -21,7 +21,7 @@ import * as FileSystem from "expo-file-system";
 import { useAuth } from "@/contexts/AuthContext";
 import ExtractionLoader from "@/components/ExtractionLoader";
 import { uploadNoteStorage, saveCloudNote } from "@/lib/cloud_notes";
-import { notesExtractPdf, notesExtractOcr } from "@/lib/ai";
+import { notesExtractDocument, notesExtractOcr } from "@/lib/ai";
 import { CORE_SUBJECTS, OPTIONAL_SUBJECTS } from "@/contexts/AppContext";
 import { doc, onSnapshot, setDoc, query, where, getDocs, collection, Timestamp, deleteDoc } from "firebase/firestore";
 import { getDownloadURL, ref, uploadBytesResumable, deleteObject } from "firebase/storage";
@@ -171,7 +171,12 @@ export default function RawNotesStaging() {
             const b64 = await FileSystem.readAsStringAsync(activeFile.uri, { encoding: "base64" });
             const ocrRes = await notesExtractOcr(`data:${activeFile.mimeType};base64,${b64}`);
             if (ocrRes) extractedText = ocrRes;
-          } else if (activeFile.mimeType === "application/pdf" || activeFile.name.endsWith(".pdf")) {
+          } else if (
+            activeFile.mimeType === "application/pdf" || activeFile.name.endsWith(".pdf") ||
+            activeFile.mimeType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" || 
+            activeFile.mimeType === "application/msword" ||
+            activeFile.name.endsWith(".docx") || activeFile.name.endsWith(".doc")
+          ) {
             setFeedingStatus("Pushing Bytes to Extraction Engine...");
             setFeedingStatus("Extracting Document AI (This might take a minute)...");
             try {
@@ -185,12 +190,12 @@ export default function RawNotesStaging() {
                 }
               });
 
-              const res = await notesExtractPdf({ ...activeFile, jobId });
+              const res = await notesExtractDocument({ ...activeFile, jobId });
               unsubscribe();
               
               extractedText = res.text || "AI Extraction complete but no text generated.";
             } catch (err: any) {
-              throw new Error(err.message || "Failed to parse PDF");
+              throw new Error(err.message || "Failed to parse document");
             }
           }
         } catch (extractErr) {
