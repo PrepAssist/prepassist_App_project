@@ -57,7 +57,7 @@ function buildMarkdownStyles(colors: {
 }) {
   return {
     body: {
-      color: colors.foreground,
+      color: "#1e293b",
       fontSize: 15,
       lineHeight: 24,
       fontFamily: "Inter_400Regular",
@@ -65,27 +65,27 @@ function buildMarkdownStyles(colors: {
     heading1: {
       fontSize: 20,
       fontFamily: "Inter_700Bold",
-      color: colors.foreground,
+      color: "#1e293b",
       marginTop: 16,
       marginBottom: 6,
     },
     heading2: {
       fontSize: 17,
       fontFamily: "Inter_700Bold",
-      color: colors.foreground,
+      color: "#1e293b",
       marginTop: 14,
       marginBottom: 4,
     },
     heading3: {
       fontSize: 15,
       fontFamily: "Inter_600SemiBold",
-      color: colors.foreground,
+      color: "#1e293b",
       marginTop: 12,
       marginBottom: 3,
     },
     strong: {
       fontFamily: "Inter_700Bold",
-      color: colors.foreground,
+      color: "#1e293b",
     },
     em: {
       fontFamily: "Inter_400Regular",
@@ -100,14 +100,14 @@ function buildMarkdownStyles(colors: {
       alignItems: "flex-start" as const,
     },
     bullet_list_icon: {
-      color: colors.primary,
+      color: "#4f46e5",
       fontSize: 15,
       marginRight: 6,
       marginTop: 2,
     },
     code_inline: {
       backgroundColor: colors.muted,
-      color: colors.primary,
+      color: "#4f46e5",
       borderRadius: 4,
       paddingHorizontal: 5,
       fontFamily: "Inter_500Medium",
@@ -125,29 +125,29 @@ function buildMarkdownStyles(colors: {
       padding: 12,
       fontFamily: "Inter_400Regular",
       fontSize: 13,
-      color: colors.foreground,
+      color: "#1e293b",
     },
     blockquote: {
       borderLeftWidth: 3,
-      borderLeftColor: colors.primary,
+      borderLeftColor: "#4f46e5",
       paddingLeft: 12,
       marginLeft: 0,
       color: colors.mutedForeground,
     },
     hr: {
-      backgroundColor: colors.border,
+      backgroundColor: "#e2e8f0",
       height: 1,
       marginVertical: 12,
     },
     paragraph: { marginBottom: 8 },
-    link: { color: colors.primary },
-    table: { borderWidth: 1, borderColor: colors.border, borderRadius: 6 },
+    link: { color: "#4f46e5" },
+    table: { borderWidth: 1, borderColor: "#e2e8f0", borderRadius: 6 },
     th: {
       backgroundColor: colors.muted,
       fontFamily: "Inter_700Bold",
       padding: 8,
     },
-    td: { padding: 8, borderTopWidth: 1, borderTopColor: colors.border },
+    td: { padding: 8, borderTopWidth: 1, borderTopColor: "#e2e8f0" },
   };
 }
 
@@ -756,13 +756,6 @@ INSTRUCTIONS:
       return;
     }
     try {
-      const storageLimitBytes = calculateStorageLimit(profile, user.email);
-      const usedStorageBytes = profile?.storageUsedBytes || 0;
-
-      if (user.email !== "business8281@gmail.com" && (usedStorageBytes + (asset.size || 0)) > storageLimitBytes) {
-        Alert.alert("Storage Limit Exceeded", "You have exceeded your Cloud Vault storage capacity. Please upgrade your subscription to upload more documents.");
-        return;
-      }
       const jobId = `job_${Date.now()}_${Math.random().toString(36).substring(7)}`;
       const noteId = `temp_${Date.now()}`;
       const title = addUrl.trim().split('/').pop() || addUrl.trim();
@@ -1040,6 +1033,31 @@ INSTRUCTIONS:
   };
 
   const s = styles(colors);
+  const storageLimitBytes = calculateStorageLimit(profile, user?.email);
+  const hasAccess = storageLimitBytes > 0;
+
+  if (!hasAccess) {
+    return (
+      <View style={[s.safeArea, { paddingTop: insets.top, backgroundColor: "#f8fafc", justifyContent: 'center', alignItems: 'center', padding: 20 }]}>
+        <Stack.Screen options={{ headerShown: false }} />
+        <View style={{ backgroundColor: "#ffffff", padding: 30, borderRadius: 24, alignItems: 'center', width: '100%', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 8, elevation: 3, borderWidth: 1, borderColor: "#e2e8f0" }}>
+          <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: "#f8fafc", alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
+             <Feather name="lock" size={28} color={"#64748b"} />
+          </View>
+          <Text style={{ fontSize: 24, fontWeight: '800', color: "#1e293b", marginBottom: 12, textAlign: 'center' }}>Cloud Vault Locked</Text>
+          <Text style={{ fontSize: 16, color: "#64748b", textAlign: 'center', marginBottom: 24, lineHeight: 22 }}>
+            Free tier accounts do not receive Cloud Vault access. Unlock the Vault to extract PDFs and store your notes natively in the cloud.
+          </Text>
+          <TouchableOpacity 
+             onPress={() => router.push('/upgrade')}
+             style={{ backgroundColor: "#4f46e5", paddingVertical: 14, paddingHorizontal: 24, borderRadius: 12, width: '100%', alignItems: 'center' }}
+          >
+             <Text style={{ color: "#ffffff", fontWeight: '700', fontSize: 16 }}>Unlock for ₹199</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={[s.safeArea, { paddingTop: insets.top }]}>
@@ -1052,7 +1070,7 @@ INSTRUCTIONS:
             style={s.backBtn}
             hitSlop={8}
           >
-            <Feather name="arrow-left" size={20} color={colors.foreground} />
+            <Feather name="arrow-left" size={20} color={"#1e293b"} />
           </TouchableOpacity>
         ) : null}
         <Text style={s.headerTitle} numberOfLines={1}>
@@ -1108,7 +1126,7 @@ INSTRUCTIONS:
 
       {isExtractingMulti && (
         <View style={s.multiExtractProgress}>
-           <ExtractionLoader statusText={extractingProgress} progress={extractingProgressValue} color={colors.primary} size={24} />
+           <ExtractionLoader statusText={extractingProgress} progress={extractingProgressValue} color={"#4f46e5"} size={24} />
         </View>
       )}
 
@@ -1277,15 +1295,15 @@ INSTRUCTIONS:
           style={{ flex: 1 }}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
-          <SafeAreaView style={[s.modal, { backgroundColor: colors.background }]}>
+          <SafeAreaView style={[s.modal, { backgroundColor: "#f8fafc" }]}>
             {/* Header */}
             <View style={s.modalHeader}>
-              <Text style={[s.modalTitle, { color: colors.foreground }]}>New Note</Text>
+              <Text style={[s.modalTitle, { color: "#1e293b" }]}>New Note</Text>
               <TouchableOpacity
                 onPress={() => { setShowAddModal(false); resetAddModal(); }}
                 hitSlop={8}
               >
-                <Feather name="x" size={22} color={colors.foreground} />
+                <Feather name="x" size={22} color={"#1e293b"} />
               </TouchableOpacity>
             </View>
 
@@ -1307,7 +1325,7 @@ INSTRUCTIONS:
                   key={tab.key}
                   style={[
                     s.modeTab,
-                    { borderColor: colors.border },
+                    { borderColor: "#e2e8f0" },
                     addMode === tab.key && s.modeTabActive,
                   ]}
                   onPress={() => setAddMode(tab.key)}
@@ -1348,23 +1366,23 @@ INSTRUCTIONS:
                   )}
                   {isExtracting ? (
                     <View style={s.extractingRow}>
-                      <ExtractionLoader statusText="Reading handwriting…" color={colors.primary} size={24} />
+                      <ExtractionLoader statusText="Reading handwriting…" color={"#4f46e5"} size={24} />
                     </View>
                   ) : (
                     <View style={s.imageRow}>
                       <TouchableOpacity
-                        style={[s.imageBtn, { borderColor: colors.border }]}
+                        style={[s.imageBtn, { borderColor: "#e2e8f0" }]}
                         onPress={captureForOcr}
                       >
-                        <Feather name="camera" size={18} color={colors.primary} />
-                        <Text style={[s.imageBtnText, { color: colors.primary }]}>Camera</Text>
+                        <Feather name="camera" size={18} color={"#4f46e5"} />
+                        <Text style={[s.imageBtnText, { color: "#4f46e5" }]}>Camera</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
-                        style={[s.imageBtn, { borderColor: colors.border }]}
+                        style={[s.imageBtn, { borderColor: "#e2e8f0" }]}
                         onPress={galleryForOcr}
                       >
-                        <Feather name="image" size={18} color={colors.primary} />
-                        <Text style={[s.imageBtnText, { color: colors.primary }]}>Gallery</Text>
+                        <Feather name="image" size={18} color={"#4f46e5"} />
+                        <Text style={[s.imageBtnText, { color: "#4f46e5" }]}>Gallery</Text>
                       </TouchableOpacity>
                     </View>
                   )}
@@ -1378,7 +1396,7 @@ INSTRUCTIONS:
                   </Text>
                   <View style={s.urlRow}>
                     <TextInput
-                      style={[s.urlInput, { color: colors.foreground, borderColor: colors.border }]}
+                      style={[s.urlInput, { color: "#1e293b", borderColor: "#e2e8f0" }]}
                       placeholder="https://..."
                       placeholderTextColor={colors.mutedForeground}
                       value={addUrl}
@@ -1389,7 +1407,7 @@ INSTRUCTIONS:
                       onSubmitEditing={extractFromUrl}
                     />
                     <TouchableOpacity
-                      style={[s.urlBtn, { backgroundColor: colors.primary }, isExtracting && { opacity: 0.5 }]}
+                      style={[s.urlBtn, { backgroundColor: "#4f46e5" }, isExtracting && { opacity: 0.5 }]}
                       onPress={extractFromUrl}
                       disabled={isExtracting}
                     >
@@ -1415,15 +1433,15 @@ INSTRUCTIONS:
                   </Text>
                   {isExtracting ? (
                     <View style={s.extractingRow}>
-                      <ExtractionLoader statusText={extractingProgress || "Extracting document content…"} progress={extractingProgressValue} color={colors.primary} size={24} />
+                      <ExtractionLoader statusText={extractingProgress || "Extracting document content…"} progress={extractingProgressValue} color={"#4f46e5"} size={24} />
                     </View>
                   ) : (
                     <TouchableOpacity
-                      style={[s.uploadBtn, { borderColor: colors.primary }]}
+                      style={[s.uploadBtn, { borderColor: "#4f46e5" }]}
                       onPress={pickPdfForExtraction}
                     >
-                      <Feather name="upload-cloud" size={22} color={colors.primary} />
-                      <Text style={[s.uploadBtnText, { color: colors.primary }]}>
+                      <Feather name="upload-cloud" size={22} color={"#4f46e5"} />
+                      <Text style={[s.uploadBtnText, { color: "#4f46e5" }]}>
                         Choose PDF or Word File
                       </Text>
                     </TouchableOpacity>
@@ -1438,7 +1456,7 @@ INSTRUCTIONS:
                   </Text>
                   <View style={s.urlRow}>
                     <TextInput
-                      style={[s.urlInput, { color: colors.foreground, borderColor: colors.border }]}
+                      style={[s.urlInput, { color: "#1e293b", borderColor: "#e2e8f0" }]}
                       placeholder="e.g. Fundamental Rights, Federalism…"
                       placeholderTextColor={colors.mutedForeground}
                       value={addTopic}
@@ -1447,7 +1465,7 @@ INSTRUCTIONS:
                       onSubmitEditing={generateNotes}
                     />
                     <TouchableOpacity
-                      style={[s.urlBtn, { backgroundColor: colors.primary }, isExtracting && { opacity: 0.5 }]}
+                      style={[s.urlBtn, { backgroundColor: "#4f46e5" }, isExtracting && { opacity: 0.5 }]}
                       onPress={generateNotes}
                       disabled={isExtracting}
                     >
@@ -1470,7 +1488,7 @@ INSTRUCTIONS:
 
               <Text style={s.fieldLabel}>Title *</Text>
               <TextInput
-                style={[s.fieldInput, { color: colors.foreground, borderColor: colors.border }]}
+                style={[s.fieldInput, { color: "#1e293b", borderColor: "#e2e8f0" }]}
                 placeholder="Note title..."
                 placeholderTextColor={colors.mutedForeground}
                 value={addTitle}
@@ -1487,7 +1505,7 @@ INSTRUCTIONS:
                     <TouchableOpacity
                       style={[
                         s.previewToggleBtn,
-                        !showContentPreview && { backgroundColor: colors.primary },
+                        !showContentPreview && { backgroundColor: "#4f46e5" },
                       ]}
                       onPress={() => setShowContentPreview(false)}
                     >
@@ -1499,7 +1517,7 @@ INSTRUCTIONS:
                     <TouchableOpacity
                       style={[
                         s.previewToggleBtn,
-                        showContentPreview && { backgroundColor: colors.primary },
+                        showContentPreview && { backgroundColor: "#4f46e5" },
                       ]}
                       onPress={() => setShowContentPreview(true)}
                     >
@@ -1513,12 +1531,12 @@ INSTRUCTIONS:
               </View>
 
               {showContentPreview && addContent.length > 0 ? (
-                <View style={[s.previewBox, { borderColor: colors.border }]}>
+                <View style={[s.previewBox, { borderColor: "#e2e8f0" }]}>
                   <Markdown style={buildMarkdownStyles(colors)}>{getMarkdownContent(addContent)}</Markdown>
                 </View>
               ) : (
                 <TextInput
-                  style={[s.fieldInput, s.fieldTextarea, { color: colors.foreground, borderColor: colors.border }]}
+                  style={[s.fieldInput, s.fieldTextarea, { color: "#1e293b", borderColor: "#e2e8f0" }]}
                   placeholder={
                     addMode === "type"
                       ? "Write your notes here…"
@@ -1534,7 +1552,7 @@ INSTRUCTIONS:
 
               <Text style={s.fieldLabel}>Tags (comma separated)</Text>
               <TextInput
-                style={[s.fieldInput, { color: colors.foreground, borderColor: colors.border }]}
+                style={[s.fieldInput, { color: "#1e293b", borderColor: "#e2e8f0" }]}
                 placeholder="e.g. federalism, article 370"
                 placeholderTextColor={colors.mutedForeground}
                 value={addTags}
@@ -1556,18 +1574,18 @@ INSTRUCTIONS:
                   ) : (
                     <View style={s.imageRow}>
                       <TouchableOpacity
-                        style={[s.imageBtn, { borderColor: colors.border }]}
+                        style={[s.imageBtn, { borderColor: "#e2e8f0" }]}
                         onPress={pickImage}
                       >
-                        <Feather name="image" size={18} color={colors.primary} />
-                        <Text style={[s.imageBtnText, { color: colors.primary }]}>Gallery</Text>
+                        <Feather name="image" size={18} color={"#4f46e5"} />
+                        <Text style={[s.imageBtnText, { color: "#4f46e5" }]}>Gallery</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
-                        style={[s.imageBtn, { borderColor: colors.border }]}
+                        style={[s.imageBtn, { borderColor: "#e2e8f0" }]}
                         onPress={captureImage}
                       >
-                        <Feather name="camera" size={18} color={colors.primary} />
-                        <Text style={[s.imageBtnText, { color: colors.primary }]}>Camera</Text>
+                        <Feather name="camera" size={18} color={"#4f46e5"} />
+                        <Text style={[s.imageBtnText, { color: "#4f46e5" }]}>Camera</Text>
                       </TouchableOpacity>
                     </View>
                   )}
@@ -1575,7 +1593,7 @@ INSTRUCTIONS:
               )}
             </ScrollView>
 
-            <View style={[s.modalFooter, { borderTopColor: colors.border }]}>
+            <View style={[s.modalFooter, { borderTopColor: "#e2e8f0" }]}>
               <TouchableOpacity
                 style={[s.saveBtn, (!addTitle.trim() || !activeSubject) && s.saveBtnDisabled]}
                 onPress={saveNote}
@@ -1594,19 +1612,19 @@ INSTRUCTIONS:
           style={{ flex: 1 }}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
-          <SafeAreaView style={[s.modal, { backgroundColor: colors.background }]}>
+          <SafeAreaView style={[s.modal, { backgroundColor: "#f8fafc" }]}>
             {viewingNote && (
               <>
                 <View style={s.modalHeader}>
                   {isEditing ? (
                     <TextInput
-                      style={[s.modalTitleInput, { color: colors.foreground }]}
+                      style={[s.modalTitleInput, { color: "#1e293b" }]}
                       value={editTitle}
                       onChangeText={setEditTitle}
                       placeholder="Title"
                     />
                   ) : (
-                    <Text style={[s.modalTitle, { color: colors.foreground, flex: 1 }]} numberOfLines={2}>
+                    <Text style={[s.modalTitle, { color: "#1e293b", flex: 1 }]} numberOfLines={2}>
                       {viewingNote.title}
                     </Text>
                   )}
@@ -1620,7 +1638,7 @@ INSTRUCTIONS:
                     </TouchableOpacity>
                     {isEditing ? (
                       <TouchableOpacity onPress={saveEdit} hitSlop={8} style={{ marginRight: 12 }}>
-                        <Feather name="check" size={20} color={colors.primary} />
+                        <Feather name="check" size={20} color={"#4f46e5"} />
                       </TouchableOpacity>
                     ) : (
                       <TouchableOpacity onPress={() => setIsEditing(true)} hitSlop={8} style={{ marginRight: 12 }}>
@@ -1631,12 +1649,12 @@ INSTRUCTIONS:
                       <Feather name="trash-2" size={18} color="#EF4444" />
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => { setShowViewModal(false); setIsEditing(false); }} hitSlop={8}>
-                      <Feather name="x" size={22} color={colors.foreground} />
+                      <Feather name="x" size={22} color={"#1e293b"} />
                     </TouchableOpacity>
                   </View>
                 </View>
 
-                <View style={[s.noteMeta, { borderBottomColor: colors.border }]}>
+                <View style={[s.noteMeta, { borderBottomColor: "#e2e8f0" }]}>
                   <View style={[s.subjectPill, { backgroundColor: subjectColor(viewingNote.subject) + "22" }]}>
                     <Text style={[s.subjectPillText, { color: subjectColor(viewingNote.subject) }]}>
                       {viewingNote.subject}
@@ -1655,7 +1673,7 @@ INSTRUCTIONS:
                   {isEditing ? (
                     <>
                       <TextInput
-                        style={[s.fieldInput, s.fieldTextarea, { color: colors.foreground, borderColor: colors.border }]}
+                        style={[s.fieldInput, s.fieldTextarea, { color: "#1e293b", borderColor: "#e2e8f0" }]}
                         value={editContent}
                         onChangeText={setEditContent}
                         multiline
@@ -1665,7 +1683,7 @@ INSTRUCTIONS:
                       />
                       <Text style={s.fieldLabel}>Tags</Text>
                       <TextInput
-                        style={[s.fieldInput, { color: colors.foreground, borderColor: colors.border }]}
+                        style={[s.fieldInput, { color: "#1e293b", borderColor: "#e2e8f0" }]}
                         value={editTags}
                         onChangeText={setEditTags}
                         placeholder="tag1, tag2"
@@ -1802,11 +1820,11 @@ INSTRUCTIONS:
 
       {/* Optional Subject Modal */}
       <Modal visible={showOptionalModal} animationType="slide" presentationStyle="pageSheet">
-        <SafeAreaView style={[s.modal, { backgroundColor: colors.background }]}>
+        <SafeAreaView style={[s.modal, { backgroundColor: "#f8fafc" }]}>
           <View style={s.modalHeader}>
-            <Text style={[s.modalTitle, { color: colors.foreground }]}>Optional Subject</Text>
+            <Text style={[s.modalTitle, { color: "#1e293b" }]}>Optional Subject</Text>
             <TouchableOpacity onPress={() => { setShowOptionalModal(false); setCustomOptional(""); }} hitSlop={8}>
-              <Feather name="x" size={22} color={colors.foreground} />
+              <Feather name="x" size={22} color={"#1e293b"} />
             </TouchableOpacity>
           </View>
           <Text style={[s.modalSubtitle, { color: colors.mutedForeground }]}>
@@ -1819,8 +1837,8 @@ INSTRUCTIONS:
                   key={sub}
                   style={[
                     s.optionalItem,
-                    { borderColor: optionalSubject === sub ? colors.primary : colors.border },
-                    optionalSubject === sub && { backgroundColor: colors.primary + "15" },
+                    { borderColor: optionalSubject === sub ? "#4f46e5" : "#e2e8f0" },
+                    optionalSubject === sub && { backgroundColor: "#4f46e5" + "15" },
                   ]}
                   onPress={() => {
                     setOptionalSubject(sub);
@@ -1830,13 +1848,13 @@ INSTRUCTIONS:
                   <Text
                     style={[
                       s.optionalItemText,
-                      { color: optionalSubject === sub ? colors.primary : colors.foreground },
+                      { color: optionalSubject === sub ? "#4f46e5" : "#1e293b" },
                     ]}
                   >
                     {sub}
                   </Text>
                   {optionalSubject === sub && (
-                    <Feather name="check" size={14} color={colors.primary} />
+                    <Feather name="check" size={14} color={"#4f46e5"} />
                   )}
                 </TouchableOpacity>
               ))}
@@ -1845,14 +1863,14 @@ INSTRUCTIONS:
             <Text style={[s.fieldLabel, { marginTop: 20 }]}>Custom Subject</Text>
             <View style={s.customRow}>
               <TextInput
-                style={[s.fieldInput, { flex: 1, color: colors.foreground, borderColor: colors.border }]}
+                style={[s.fieldInput, { flex: 1, color: "#1e293b", borderColor: "#e2e8f0" }]}
                 placeholder="e.g. Philosophy"
                 placeholderTextColor={colors.mutedForeground}
                 value={customOptional}
                 onChangeText={setCustomOptional}
               />
               <TouchableOpacity
-                style={[s.customAddBtn, { backgroundColor: colors.primary }]}
+                style={[s.customAddBtn, { backgroundColor: "#4f46e5" }]}
                 disabled={!customOptional.trim()}
                 onPress={() => {
                   setOptionalSubject(customOptional.trim());
@@ -1874,10 +1892,10 @@ INSTRUCTIONS:
         presentationStyle="pageSheet"
         onRequestClose={() => setShowUpdatesModal(false)}
       >
-        <SafeAreaView style={[s.modal, { backgroundColor: colors.background }]}>
+        <SafeAreaView style={[s.modal, { backgroundColor: "#f8fafc" }]}>
           <View style={s.modalHeader}>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 18, fontFamily: "Inter_700Bold", color: colors.foreground }}>
+              <Text style={{ fontSize: 18, fontFamily: "Inter_700Bold", color: "#1e293b" }}>
                 Note Updates
               </Text>
               {updatesModalNote && (
@@ -1890,7 +1908,7 @@ INSTRUCTIONS:
               )}
             </View>
             <TouchableOpacity onPress={() => setShowUpdatesModal(false)} hitSlop={8}>
-              <Feather name="x" size={22} color={colors.foreground} />
+              <Feather name="x" size={22} color={"#1e293b"} />
             </TouchableOpacity>
           </View>
 
@@ -1910,11 +1928,11 @@ INSTRUCTIONS:
               pendingUpdatesForModal.map((update) => (
                 <View
                   key={update.id}
-                  style={[s.updateItem, { backgroundColor: colors.card, borderColor: colors.border }]}
+                  style={[s.updateItem, { backgroundColor: "#ffffff", borderColor: "#e2e8f0" }]}
                 >
                   <View style={s.updateItemHeader}>
                     <View style={s.updateDot} />
-                    <Text style={[s.updateTitle, { color: colors.foreground }]}>{update.title}</Text>
+                    <Text style={[s.updateTitle, { color: "#1e293b" }]}>{update.title}</Text>
                     <Text style={[s.updateDate, { color: colors.mutedForeground }]}>
                       {new Date(update.created_at).toLocaleDateString("en-IN", {
                         day: "numeric",
@@ -1942,7 +1960,7 @@ INSTRUCTIONS:
                     </Markdown>
                   </View>
 
-                  <View style={[s.updateActionRow, { borderTopColor: colors.border }]}>
+                  <View style={[s.updateActionRow, { borderTopColor: "#e2e8f0" }]}>
                     <TouchableOpacity
                       style={s.updateActionBtn}
                       onPress={() => updatesModalNote && handleIgnoreUpdate(update, updatesModalNote)}
@@ -1966,13 +1984,13 @@ INSTRUCTIONS:
 
           {/* AI Merge Footer - Mirrored from Web App */}
           {pendingUpdatesForModal.length > 0 && updatesModalNote && (
-            <View style={[s.modalFooter, { borderTopColor: colors.border, flexDirection: "row", gap: 12, paddingBottom: insets.bottom || 20 }]}>
+            <View style={[s.modalFooter, { borderTopColor: "#e2e8f0", flexDirection: "row", gap: 12, paddingBottom: insets.bottom || 20 }]}>
               <TouchableOpacity
-                style={[s.ignoreAllBtn, { backgroundColor: colors.muted, borderColor: colors.border }]}
+                style={[s.ignoreAllBtn, { backgroundColor: colors.muted, borderColor: "#e2e8f0" }]}
                 onPress={() => handleIgnoreAllUpdates(updatesModalNote)}
                 disabled={updatesLoading}
               >
-                <Text style={[s.ignoreAllBtnText, { color: colors.foreground }]}>Ignore All</Text>
+                <Text style={[s.ignoreAllBtnText, { color: "#1e293b" }]}>Ignore All</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -1996,17 +2014,17 @@ INSTRUCTIONS:
 
       {/* Custom Core Subject Modal */}
       <Modal visible={showCustomModal} animationType="slide" presentationStyle="formSheet">
-        <SafeAreaView style={[s.modal, { backgroundColor: colors.background }]}>
+        <SafeAreaView style={[s.modal, { backgroundColor: "#f8fafc" }]}>
           <View style={s.modalHeader}>
-            <Text style={[s.modalTitle, { color: colors.foreground }]}>New Folder</Text>
+            <Text style={[s.modalTitle, { color: "#1e293b" }]}>New Folder</Text>
             <TouchableOpacity onPress={() => { setShowCustomModal(false); setNewCustomSubject(""); }} hitSlop={8}>
-              <Feather name="x" size={22} color={colors.foreground} />
+              <Feather name="x" size={22} color={"#1e293b"} />
             </TouchableOpacity>
           </View>
           <View style={s.modalScroll}>
             <Text style={s.fieldLabel}>Subject / Topic Name</Text>
             <TextInput
-              style={[s.fieldInput, { color: colors.foreground, borderColor: colors.border }]}
+              style={[s.fieldInput, { color: "#1e293b", borderColor: "#e2e8f0" }]}
               placeholder="e.g. Internal Security"
               placeholderTextColor={colors.mutedForeground}
               value={newCustomSubject}
@@ -2187,7 +2205,7 @@ function SubjectCard({
       <View style={[s.subjectIcon, { backgroundColor: accent + "22" }]}>
         <Feather name="book-open" size={18} color={accent} />
       </View>
-      <Text style={[s.subjectName, { color: colors.foreground }]} numberOfLines={2}>
+      <Text style={[s.subjectName, { color: "#1e293b" }]} numberOfLines={2}>
         {subject}
       </Text>
       <Text style={[s.subjectCount, { color: accent }]}>
@@ -2217,7 +2235,7 @@ function ExtractionProgress({ jobId, colors }: { jobId: string, colors: ReturnTy
   }, [jobId]);
 
   return (
-    <View style={{ marginTop: 12, backgroundColor: colors.muted, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}>
+    <View style={{ marginTop: 12, backgroundColor: colors.muted, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: "#e2e8f0" }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <ActivityIndicator size="small" color="#F97316" />
@@ -2225,7 +2243,7 @@ function ExtractionProgress({ jobId, colors }: { jobId: string, colors: ReturnTy
         </View>
         <Text style={{ fontSize: 11, fontWeight: "700", color: "#8B5A2B" }}>{progress}%</Text>
       </View>
-      <View style={{ width: "100%", height: 6, backgroundColor: colors.border, borderRadius: 3, overflow: "hidden" }}>
+      <View style={{ width: "100%", height: 6, backgroundColor: "#e2e8f0", borderRadius: 3, overflow: "hidden" }}>
         <View style={{ width: `${progress}%`, height: "100%", backgroundColor: "#F97316", borderRadius: 3 }} />
       </View>
     </View>
@@ -2264,7 +2282,7 @@ function NoteCard({
       <View style={s.noteCardInner}>
         <View style={s.noteCardTop}>
           <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Text style={[s.noteTitle, { color: colors.foreground, flexShrink: 1 }]} numberOfLines={1}>
+            <Text style={[s.noteTitle, { color: "#1e293b", flexShrink: 1 }]} numberOfLines={1}>
               {note.title}
             </Text>
             {note.isStaged && (
@@ -2358,7 +2376,7 @@ function NoteCard({
 
 function styles(colors: ReturnType<typeof useColors>) {
   return StyleSheet.create({
-    safeArea: { flex: 1, backgroundColor: colors.background },
+    safeArea: { flex: 1, backgroundColor: "#f8fafc" },
     header: {
       flexDirection: "row",
       alignItems: "center",
@@ -2370,13 +2388,13 @@ function styles(colors: ReturnType<typeof useColors>) {
       flex: 1,
       fontSize: 22,
       fontFamily: "Inter_700Bold",
-      color: colors.foreground,
+      color: "#1e293b",
     },
     addFab: {
       width: 34,
       height: 34,
       borderRadius: 17,
-      backgroundColor: colors.primary,
+      backgroundColor: "#4f46e5",
       alignItems: "center",
       justifyContent: "center",
     },
@@ -2400,8 +2418,8 @@ function styles(colors: ReturnType<typeof useColors>) {
       padding: 14,
       borderRadius: 12,
       borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.card,
+      borderColor: "#e2e8f0",
+      backgroundColor: "#ffffff",
     },
     syncBanner: {
       flexDirection: "row",
@@ -2434,7 +2452,7 @@ function styles(colors: ReturnType<typeof useColors>) {
       flex: 1,
       fontSize: 14,
       fontFamily: "Inter_400Regular",
-      color: colors.foreground,
+      color: "#1e293b",
     },
     sortRow: {
       flexDirection: "row",
@@ -2448,7 +2466,7 @@ function styles(colors: ReturnType<typeof useColors>) {
       borderRadius: 20,
       backgroundColor: colors.muted,
     },
-    sortChipActive: { backgroundColor: colors.primary },
+    sortChipActive: { backgroundColor: "#4f46e5" },
     sortChipText: {
       fontSize: 12,
       fontFamily: "Inter_600SemiBold",
@@ -2472,11 +2490,11 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     subjectCard: {
       width: "47%",
-      backgroundColor: colors.card,
+      backgroundColor: "#ffffff",
       borderRadius: 16,
       padding: 16,
       borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
+      borderColor: "#e2e8f0",
       position: "relative",
       overflow: "hidden",
     },
@@ -2523,11 +2541,11 @@ function styles(colors: ReturnType<typeof useColors>) {
       color: colors.mutedForeground,
     },
     noteCard: {
-      backgroundColor: colors.card,
+      backgroundColor: "#ffffff",
       borderRadius: 14,
       marginBottom: 10,
       borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
+      borderColor: "#e2e8f0",
       flexDirection: "row",
       overflow: "hidden",
     },
@@ -2568,7 +2586,7 @@ function styles(colors: ReturnType<typeof useColors>) {
       marginTop: 8,
       paddingTop: 8,
       borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: colors.border,
+      borderTopColor: "#e2e8f0",
     },
     noteUpdatesBadge: {
       flexDirection: "row",
@@ -2945,7 +2963,7 @@ function styles(colors: ReturnType<typeof useColors>) {
       marginTop: 24,
       paddingTop: 16,
       borderTopWidth: 1,
-      borderTopColor: colors.border,
+      borderTopColor: "#e2e8f0",
     },
     mergedSourcesHeader: {
       flexDirection: "row",
@@ -2966,9 +2984,9 @@ function styles(colors: ReturnType<typeof useColors>) {
     mergedSourceCard: {
       marginBottom: 12,
       borderRadius: 16,
-      backgroundColor: colors.card,
+      backgroundColor: "#ffffff",
       borderWidth: 1,
-      borderColor: colors.border,
+      borderColor: "#e2e8f0",
       overflow: "hidden",
     },
     mergedSourceTrigger: {
@@ -2996,7 +3014,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     mergedSourceCardTitle: {
       fontSize: 14,
       fontFamily: "Inter_700Bold",
-      color: colors.foreground,
+      color: "#1e293b",
       marginBottom: 4,
     },
     mergedSourceCardMeta: {
@@ -3008,9 +3026,9 @@ function styles(colors: ReturnType<typeof useColors>) {
       paddingHorizontal: 16,
       paddingBottom: 16,
       borderTopWidth: 1,
-      borderTopColor: colors.border,
+      borderTopColor: "#e2e8f0",
       paddingTop: 16,
-      backgroundColor: colors.background,
+      backgroundColor: "#f8fafc",
     },
     mergedSourceTagsRow: {
       flexDirection: "row",
@@ -3048,7 +3066,7 @@ function styles(colors: ReturnType<typeof useColors>) {
       paddingVertical: 8,
       alignItems: "center",
       borderTopWidth: 1,
-      borderTopColor: colors.border,
+      borderTopColor: "#e2e8f0",
     },
     mergedSourceReadMoreText: {
       fontSize: 12,
@@ -3090,9 +3108,9 @@ function styles(colors: ReturnType<typeof useColors>) {
       alignItems: "center",
     },
     mergedSourceSourceBox: {
-      backgroundColor: colors.card,
+      backgroundColor: "#ffffff",
       borderWidth: 1,
-      borderColor: colors.border,
+      borderColor: "#e2e8f0",
       paddingHorizontal: 10,
       paddingVertical: 6,
       borderRadius: 6,
