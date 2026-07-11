@@ -120,8 +120,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return "Network error. Please check your internet connection.";
       case "auth/too-many-requests":
         return "Too many failed login attempts. Please try again later.";
-      default:
-        return error?.message ?? "An unexpected authentication error occurred.";
+      default: {
+        const msg = error?.message ?? "An unexpected authentication error occurred.";
+        if (msg.includes("auth/")) {
+            return "Authentication failed. Please check your credentials and try again.";
+        }
+        if (msg.includes("Firebase:")) {
+            return msg.replace(/Firebase:\s*Error\s*\(.*?\)\.?/i, "").trim() || "An unexpected error occurred.";
+        }
+        return msg;
+      }
     }
   };
 

@@ -32,7 +32,7 @@ async function callApi<T>(path: string, body: unknown): Promise<T> {
     try {
       detail = await res.text();
     } catch {}
-    throw new Error(`API ${path} failed (${res.status}) ${detail.slice(0, 200)}`);
+    throw new Error("We encountered a server error. Please try again later.");
   }
   return (await res.json()) as T;
 }
@@ -55,7 +55,7 @@ export async function ragAnswer(params: RagParams): Promise<string> {
     const result = await ragCall(params) as any;
     return result.data.answer || "I couldn't generate a response. Please try again.";
   } catch (e: any) {
-    throw new Error(`RAG failed: ${e.message}`);
+    throw new Error("We couldn't process your request at the moment. Please try again.");
   }
 }
 
@@ -142,7 +142,7 @@ export async function ragAnswerStream(
     const answer = await ragAnswer(params);
     onChunk(answer);
   } catch (err: any) {
-    throw new Error(`Stream fallback failed: ${err.message}`);
+    throw new Error("We couldn't reach the AI service. Please try again.");
   }
 }
 
@@ -299,7 +299,7 @@ export async function generateQuiz(params: {
 
     if (!response.ok) {
       const errText = await response.text();
-      throw new Error(`API failed: ${response.status} ${errText.slice(0, 150)}`);
+      throw new Error("We encountered an issue communicating with the server. Please check your connection and try again.");
     }
 
     const data = await response.json();
@@ -326,7 +326,7 @@ export async function generateQuiz(params: {
     });
   } catch (err: any) {
     console.error("generateQuiz Error:", err);
-    throw new Error(`Quiz generation failed: ${err.message}`);
+    throw new Error("We couldn't generate the quiz. Please try again.");
   }
 }
 
@@ -381,7 +381,7 @@ export async function notesExtractOcr(base64Image: string): Promise<string> {
     const result = await extractOcrCall({ base64Image }) as any;
     return result.data.text ?? "";
   } catch (err: any) {
-    throw new Error(`OCR extraction failed: ${err.message}`);
+    throw new Error("We couldn't read the text from this image. Please try a clearer image.");
   }
 }
 
@@ -419,7 +419,7 @@ export async function notesExtractDocument(fileInfo: { uri: string; name?: strin
 
       if (!res.ok) {
         const errText = await res.text();
-        throw new Error(errText || `Server error: ${res.status}`);
+        throw new Error("We encountered a server error while uploading. Please try again later.");
       }
 
       const result = await res.json();
@@ -431,7 +431,7 @@ export async function notesExtractDocument(fileInfo: { uri: string; name?: strin
       return { text: extractedText, pages: 1 };
 
     } catch (err: any) {
-      throw new Error(`Extraction failed: ${err.message}`);
+      throw new Error("We couldn't extract data from this file. Please ensure it is a valid document.");
     }
   } else {
     // Fallback if no valid URI is found, use base64 JSON
@@ -446,7 +446,7 @@ export async function notesExtractDocument(fileInfo: { uri: string; name?: strin
       }
       return { text: extractedText, pages: res.pages };
     } catch (err: any) {
-      throw new Error(`Extraction failed: ${err.message}`);
+      throw new Error("We couldn't extract data from this file. Please ensure it is a valid document.");
     }
   }
 }
@@ -456,7 +456,7 @@ export async function notesExtractUrl(url: string, jobId?: string, noteId?: stri
     const result = await notesExtractUrlAPI(url, jobId, noteId);
     return { text: result.text, title: result.pageTitle };
   } catch (err: any) {
-    throw new Error(`URL extraction failed: ${err.message}`);
+    throw new Error("We couldn't read the content from this URL. Please verify the link.");
   }
 }
 
@@ -467,7 +467,7 @@ export async function notesGenerate(topic: string): Promise<{ text: string; titl
     const result = await generateNotesCall({ topic }) as any;
     return { text: result.data.text, title: result.data.title };
   } catch (err: any) {
-    throw new Error(`Note generation failed: ${err.message}`);
+    throw new Error("We couldn't generate notes from this document. Please try again.");
   }
 }
 

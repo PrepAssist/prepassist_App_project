@@ -158,9 +158,23 @@ export default function LoginScreen() {
       return;
     }
 
-    if (mode !== "forgot" && passStr.length < 6) {
-      setError("Password must be at least 6 characters long.");
-      return;
+    if (mode !== "forgot") {
+      if (passStr.length < 8) {
+        setError("Password must be at least 8 characters long.");
+        return;
+      }
+      
+      if (mode === "signup") {
+        const hasUpperCase = /[A-Z]/.test(passStr);
+        const hasLowerCase = /[a-z]/.test(passStr);
+        const hasNumbers = /\d/.test(passStr);
+        const hasSpecialChar = /[!@#$%^&*(),.?":{}|<>]/.test(passStr);
+        
+        if (!hasUpperCase || !hasLowerCase || !hasNumbers || !hasSpecialChar) {
+          setError("Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character.");
+          return;
+        }
+      }
     }
 
     if (mode === "signup") {
