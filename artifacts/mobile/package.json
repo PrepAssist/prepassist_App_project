@@ -99,5 +99,14 @@
     "react-native-markdown-display": "^7.0.2",
     "react-native-razorpay": "^3.0.0",
     "turndown": "^7.2.4"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@firebase/util",
+      "@google/genai",
+      "msgpackr-extract",
+      "protobufjs",
+      "react-native"
+    ]
   }
 }

@@ -46,5 +46,16 @@
     "turndown": "^7.2.4",
     "uuid": "^14.0.1",
     "zod": "catalog:"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@firebase/util",
+      "@google/genai",
+      "msgpackr-extract",
+      "protobufjs",
+      "react-native",
+      "esbuild",
+      "sharp"
+    ]
   }
 }
