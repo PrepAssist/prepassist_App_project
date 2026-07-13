@@ -150,6 +150,8 @@ overrides:
   esbuild: "0.27.3"
 
 allowBuilds:
-  '@firebase/util': set this to true or false
+  '@firebase/util': true
+  '@google/genai': true
+  msgpackr-extract: true
+  protobufjs: true
   esbuild: true
-  protobufjs: set this to true or false
