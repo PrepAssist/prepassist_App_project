@@ -52,10 +52,7 @@
       "@firebase/util",
       "@google/genai",
       "msgpackr-extract",
-      "protobufjs",
-      "react-native",
-      "esbuild",
-      "sharp"
+      "protobufjs"
     ]
   }
 }
