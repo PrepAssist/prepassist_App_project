@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Dimensions, Platform, ActivityIndicator, Alert } from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Dimensions, Platform, ActivityIndicator, Alert, Linking } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import { Feather } from "@expo/vector-icons";
@@ -318,9 +318,9 @@ export default function UpgradeScreen() {
 
         {/* Starter Tier */}
         <View style={[styles.planCard, { backgroundColor: colors.card, borderColor: "#0ea5e9", shadowColor: "#0ea5e9", shadowOpacity: 0.1, shadowRadius: 10 }]}>
-          <Text style={[styles.planName, { color: colors.foreground }]}>Starter</Text>
+          <Text style={[styles.planName, { color: colors.foreground }]}>Starter Monthly</Text>
           <Text style={[styles.planDesc, { color: "#0ea5e9" }]}>A trial expansion array to test the primary capabilities live.</Text>
-          <Text style={[styles.planPrice, { color: colors.foreground }]}>₹10<Text style={{ fontSize: 14, color: colors.mutedForeground }}> /mo</Text></Text>
+          <Text style={[styles.planPrice, { color: colors.foreground }]}>₹10<Text style={{ fontSize: 14, color: colors.mutedForeground }}> / month</Text></Text>
 
           <View style={styles.featuresList}>
             <FeatureItem text="1 AI Credit natively" />
@@ -338,9 +338,9 @@ export default function UpgradeScreen() {
           <View style={styles.popularBadge}>
             <Text style={styles.popularText}>MOST POPULAR</Text>
           </View>
-          <Text style={[styles.planName, { color: colors.foreground }]}>UPSC Pro</Text>
+          <Text style={[styles.planName, { color: colors.foreground }]}>UPSC Pro Monthly</Text>
           <Text style={[styles.planDesc, { color: "#6366F1" }]}>Aggressive extraction logic unlocking the full potential of Semantic AI.</Text>
-          <Text style={[styles.planPrice, { color: colors.foreground }]}>₹399<Text style={{ fontSize: 14, color: colors.mutedForeground }}> /mo</Text></Text>
+          <Text style={[styles.planPrice, { color: colors.foreground }]}>₹399<Text style={{ fontSize: 14, color: colors.mutedForeground }}> / month</Text></Text>
 
           <View style={styles.featuresList}>
             <FeatureItem text="200 AI Credits natively" />
@@ -356,9 +356,9 @@ export default function UpgradeScreen() {
 
         {/* Ultimate Tier */}
         <View style={[styles.planCard, { backgroundColor: colors.card, borderColor: colors.border, marginTop: 24 }]}>
-          <Text style={[styles.planName, { color: colors.foreground }]}>Ultimate</Text>
+          <Text style={[styles.planName, { color: colors.foreground }]}>Ultimate Monthly</Text>
           <Text style={[styles.planDesc, { color: colors.mutedForeground }]}>Maximum compute limits strictly tailored for extreme intensive preparation.</Text>
-          <Text style={[styles.planPrice, { color: colors.foreground }]}>₹699<Text style={{ fontSize: 14, color: colors.mutedForeground }}> /mo</Text></Text>
+          <Text style={[styles.planPrice, { color: colors.foreground }]}>₹699<Text style={{ fontSize: 14, color: colors.mutedForeground }}> / month</Text></Text>
 
           <View style={styles.featuresList}>
             <FeatureItem text="400 AI Credits natively" />
@@ -379,9 +379,9 @@ export default function UpgradeScreen() {
               <Text style={{ color: "#0ea5e9", fontSize: 10, fontFamily: "Inter_800ExtraBold", textTransform: "uppercase", letterSpacing: 1 }}>Storage Expansion</Text>
             </View>
           </View>
-          <Text style={[styles.planName, { color: colors.foreground }]}>PrepAssist Cloud Vault</Text>
+          <Text style={[styles.planName, { color: colors.foreground }]}>Cloud Vault Monthly</Text>
           <Text style={[styles.planDesc, { color: colors.mutedForeground }]}>Unlock the full power of native Document Tracking. Bypass the Free Tier restrictions and securely upload up to 1 GB Memory Size of encrypted PDFs directly into your Firebase Cloud Storage container.</Text>
-          <Text style={[styles.planPrice, { color: colors.foreground }]}>₹199<Text style={{ fontSize: 14, color: colors.mutedForeground }}> /mo</Text></Text>
+          <Text style={[styles.planPrice, { color: colors.foreground }]}>₹199<Text style={{ fontSize: 14, color: colors.mutedForeground }}> / month</Text></Text>
 
           <View style={styles.featuresList}>
             <FeatureItem text="1 GB Maximum Configurable Size" active={true} />
@@ -425,6 +425,23 @@ export default function UpgradeScreen() {
             </TouchableOpacity>
           </View>
         </View>
+
+        {Platform.OS === "ios" && (
+          <View style={{ marginTop: 24, paddingHorizontal: 10, alignItems: "center" }}>
+            <Text style={{ fontSize: 11, fontFamily: "Inter_500Medium", color: colors.mutedForeground, textAlign: "center", lineHeight: 16, marginBottom: 8 }}>
+              Subscription renews automatically unless cancelled at least 24 hours before the end of the current billing period.
+            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", flexWrap: "wrap" }}>
+              <TouchableOpacity onPress={() => Linking.openURL('https://www.apple.com/legal/internet-services/itunes/dev/stdeula/')}>
+                <Text style={{ fontSize: 11, fontFamily: "Inter_600SemiBold", color: "#6366F1", textDecorationLine: "underline" }}>Terms of Use</Text>
+              </TouchableOpacity>
+              <Text style={{ fontSize: 11, color: colors.mutedForeground, marginHorizontal: 8 }}>•</Text>
+              <TouchableOpacity onPress={() => Linking.openURL('https://www.prepassist.in/privacy-policy')}>
+                <Text style={{ fontSize: 11, fontFamily: "Inter_600SemiBold", color: "#6366F1", textDecorationLine: "underline" }}>Privacy Policy</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
 
         {Platform.OS === "ios" && (
           <TouchableOpacity 

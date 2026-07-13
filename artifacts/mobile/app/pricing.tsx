@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Platform, ActivityIndicator } from "react-native";
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Platform, ActivityIndicator, Linking } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -208,13 +208,13 @@ export default function PricingScreen() {
             </View>
             <View style={s.tierHeader}>
               <Feather name="star" size={24} color={colors.primary} />
-              <Text style={[s.tierTitle, { color: colors.foreground }]}>UPSC Pro</Text>
+              <Text style={[s.tierTitle, { color: colors.foreground }]}>UPSC Pro Monthly</Text>
             </View>
             <Text style={[s.tierSub, { color: colors.primary }]}>Aggressive extraction logic unlocking the full potential of Semantic AI.</Text>
             
             <View style={s.priceBox}>
               <Text style={[s.priceAmount, { color: colors.foreground }]}>₹399</Text>
-              <Text style={[s.pricePeriod, { color: colors.mutedForeground }]}>/mo</Text>
+              <Text style={[s.pricePeriod, { color: colors.mutedForeground }]}>/ month</Text>
             </View>
 
             <View style={s.features}>
@@ -242,6 +242,23 @@ export default function PricingScreen() {
             >
               <Text style={s.buyBtnText}>Upgrade to Pro</Text>
             </TouchableOpacity>
+
+            {Platform.OS === "ios" && (
+              <View style={{ marginTop: 24, paddingHorizontal: 10, alignItems: "center" }}>
+                <Text style={{ fontSize: 11, fontFamily: "Inter_500Medium", color: colors.mutedForeground, textAlign: "center", lineHeight: 16, marginBottom: 8 }}>
+                  Subscription renews automatically unless cancelled at least 24 hours before the end of the current billing period.
+                </Text>
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", flexWrap: "wrap" }}>
+                  <TouchableOpacity onPress={() => Linking.openURL('https://www.apple.com/legal/internet-services/itunes/dev/stdeula/')}>
+                    <Text style={{ fontSize: 11, fontFamily: "Inter_600SemiBold", color: colors.primary, textDecorationLine: "underline" }}>Terms of Use</Text>
+                  </TouchableOpacity>
+                  <Text style={{ fontSize: 11, color: colors.mutedForeground, marginHorizontal: 8 }}>•</Text>
+                  <TouchableOpacity onPress={() => Linking.openURL('https://www.prepassist.in/privacy-policy')}>
+                    <Text style={{ fontSize: 11, fontFamily: "Inter_600SemiBold", color: colors.primary, textDecorationLine: "underline" }}>Privacy Policy</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
           </Card>
         </View>
 
