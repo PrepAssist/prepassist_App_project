@@ -328,6 +328,20 @@ export default function UpgradeScreen() {
             <FeatureItem text="Entry-level Analytics" />
           </View>
 
+          <View style={{ alignItems: "center", marginBottom: 12 }}>
+            <Text style={{ fontSize: 10, color: colors.mutedForeground, textAlign: "center" }}>
+              Subscription renews automatically unless cancelled at least 24 hours before the end of the current billing period.
+            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", marginTop: 6 }}>
+              <TouchableOpacity onPress={() => Linking.openURL('https://www.prepassist.in/privacy-policy')}>
+                <Text style={{ fontSize: 10, color: "#0ea5e9", textDecorationLine: "underline" }}>Privacy Policy</Text>
+              </TouchableOpacity>
+              <Text style={{ fontSize: 10, color: colors.mutedForeground, marginHorizontal: 6 }}>•</Text>
+              <TouchableOpacity onPress={() => Linking.openURL(Platform.OS === 'ios' ? 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/' : 'https://www.prepassist.in/terms')}>
+                <Text style={{ fontSize: 10, color: "#0ea5e9", textDecorationLine: "underline" }}>Terms of Use</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
           <TouchableOpacity style={[styles.btn, { backgroundColor: "#0ea5e9" }]} onPress={() => handleUpgrade("Starter")}>
             <Text style={styles.btnText}>Unlock Starter</Text>
           </TouchableOpacity>
@@ -349,6 +363,20 @@ export default function UpgradeScreen() {
             <FeatureItem text="Priority Pipeline Extraction" />
           </View>
 
+          <View style={{ alignItems: "center", marginBottom: 12 }}>
+            <Text style={{ fontSize: 10, color: colors.mutedForeground, textAlign: "center" }}>
+              Subscription renews automatically unless cancelled at least 24 hours before the end of the current billing period.
+            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", marginTop: 6 }}>
+              <TouchableOpacity onPress={() => Linking.openURL('https://www.prepassist.in/privacy-policy')}>
+                <Text style={{ fontSize: 10, color: "#6366F1", textDecorationLine: "underline" }}>Privacy Policy</Text>
+              </TouchableOpacity>
+              <Text style={{ fontSize: 10, color: colors.mutedForeground, marginHorizontal: 6 }}>•</Text>
+              <TouchableOpacity onPress={() => Linking.openURL(Platform.OS === 'ios' ? 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/' : 'https://www.prepassist.in/terms')}>
+                <Text style={{ fontSize: 10, color: "#6366F1", textDecorationLine: "underline" }}>Terms of Use</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
           <TouchableOpacity style={[styles.btn, { backgroundColor: "#6366F1" }]} onPress={() => handleUpgrade("UPSC Pro")}>
             <Text style={styles.btnText}>Upgrade to Pro</Text>
           </TouchableOpacity>
@@ -367,6 +395,20 @@ export default function UpgradeScreen() {
             <FeatureItem text="Early Access LLM Testing" />
           </View>
 
+          <View style={{ alignItems: "center", marginBottom: 12 }}>
+            <Text style={{ fontSize: 10, color: colors.mutedForeground, textAlign: "center" }}>
+              Subscription renews automatically unless cancelled at least 24 hours before the end of the current billing period.
+            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", marginTop: 6 }}>
+              <TouchableOpacity onPress={() => Linking.openURL('https://www.prepassist.in/privacy-policy')}>
+                <Text style={{ fontSize: 10, color: colors.foreground, textDecorationLine: "underline" }}>Privacy Policy</Text>
+              </TouchableOpacity>
+              <Text style={{ fontSize: 10, color: colors.mutedForeground, marginHorizontal: 6 }}>•</Text>
+              <TouchableOpacity onPress={() => Linking.openURL(Platform.OS === 'ios' ? 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/' : 'https://www.prepassist.in/terms')}>
+                <Text style={{ fontSize: 10, color: colors.foreground, textDecorationLine: "underline" }}>Terms of Use</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
           <TouchableOpacity style={[styles.btn, { backgroundColor: colors.foreground }]} onPress={() => handleUpgrade("Ultimate")}>
             <Text style={[styles.btnText, { color: colors.background }]}>Select Ultimate</Text>
           </TouchableOpacity>
@@ -390,6 +432,20 @@ export default function UpgradeScreen() {
             <FeatureItem text="Memory-Weight Analytics" active={true} />
           </View>
 
+          <View style={{ alignItems: "center", marginBottom: 12 }}>
+            <Text style={{ fontSize: 10, color: colors.mutedForeground, textAlign: "center" }}>
+              Subscription renews automatically unless cancelled at least 24 hours before the end of the current billing period.
+            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", marginTop: 6 }}>
+              <TouchableOpacity onPress={() => Linking.openURL('https://www.prepassist.in/privacy-policy')}>
+                <Text style={{ fontSize: 10, color: "#0ea5e9", textDecorationLine: "underline" }}>Privacy Policy</Text>
+              </TouchableOpacity>
+              <Text style={{ fontSize: 10, color: colors.mutedForeground, marginHorizontal: 6 }}>•</Text>
+              <TouchableOpacity onPress={() => Linking.openURL(Platform.OS === 'ios' ? 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/' : 'https://www.prepassist.in/terms')}>
+                <Text style={{ fontSize: 10, color: "#0ea5e9", textDecorationLine: "underline" }}>Terms of Use</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
           <TouchableOpacity style={[styles.btn, { backgroundColor: "#0ea5e9" }]} onPress={() => handleUpgrade("Cloud Vault")}>
             <Text style={styles.btnText}>Unlock Cloud Vault</Text>
           </TouchableOpacity>
@@ -432,7 +488,7 @@ export default function UpgradeScreen() {
               Subscription renews automatically unless cancelled at least 24 hours before the end of the current billing period.
             </Text>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", flexWrap: "wrap" }}>
-              <TouchableOpacity onPress={() => Linking.openURL('https://www.apple.com/legal/internet-services/itunes/dev/stdeula/')}>
+              <TouchableOpacity onPress={() => Linking.openURL(Platform.OS === 'ios' ? 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/' : 'https://www.prepassist.in/terms')}>
                 <Text style={{ fontSize: 11, fontFamily: "Inter_600SemiBold", color: "#6366F1", textDecorationLine: "underline" }}>Terms of Use</Text>
               </TouchableOpacity>
               <Text style={{ fontSize: 11, color: colors.mutedForeground, marginHorizontal: 8 }}>•</Text>
