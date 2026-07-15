@@ -1,14 +1,44 @@
-import React from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useColors } from "@/hooks/useColors";
 import * as Haptics from "expo-haptics";
+import { doc, onSnapshot, query, collection, where } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { useAuth } from "@/contexts/AuthContext";
+import { useApp } from "@/contexts/AppContext";
 
 export default function VaultMenuScreen() {
   const colors = useColors();
   const router = useRouter();
+  const { user, profile } = useAuth();
+  const { customSubjects, optionalSubject } = useApp();
+  const [unreadNotesMap, setUnreadNotesMap] = useState<any[]>([]);
+
+  useEffect(() => {
+     if (!user?.uid) return;
+     const q = query(collection(db, "cloud_notes"), where("userId", "==", user.uid), where("isStaged", "==", false), where("hasUpdates", "==", true));
+     const unsub = onSnapshot(q, (snap) => {
+         const arr: any[] = [];
+         snap.forEach(d => arr.push(d.data()));
+         setUnreadNotesMap(arr);
+     });
+     return () => unsub();
+  }, [user?.uid]);
+
+  const notesTrackerBadge = useMemo(() => {
+     let count = 0;
+     const coreSubjects = ["Polity", "History", "Geography", "Economy", "Environment", "Art & Culture", "Science & Tech"];
+     const validSubjects = [...coreSubjects, ...(customSubjects || []), optionalSubject].filter(Boolean);
+
+     unreadNotesMap.forEach(n => {
+        if (!validSubjects.includes(n.subject)) return;
+        count += 1;
+     });
+     return count;
+  }, [unreadNotesMap, customSubjects, optionalSubject]);
 
   const handleAction = (route: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -19,7 +49,7 @@ export default function VaultMenuScreen() {
     <Text style={[styles.sectionHeader, { color: colors.mutedForeground }]}>{title}</Text>
   );
 
-  const ListItem = ({ icon, title, subtitle, route }: any) => (
+  const ListItem = ({ icon, title, subtitle, route, badgeCount }: any) => (
     <TouchableOpacity 
       style={[
         styles.listItem, 
@@ -43,6 +73,11 @@ export default function VaultMenuScreen() {
         ]}>{title}</Text>
         {subtitle && <Text style={[styles.listSubtitle, { color: colors.mutedForeground }]}>{subtitle}</Text>}
       </View>
+      {badgeCount > 0 && (
+         <View style={{ backgroundColor: '#f43f5e', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 12, marginRight: 12 }}>
+            <Text style={{ color: '#fff', fontSize: 10, fontWeight: 'bold' }}>{badgeCount}</Text>
+         </View>
+      )}
       <Feather name="chevron-right" size={20} color={colors.mutedForeground} />
     </TouchableOpacity>
   );
@@ -64,7 +99,7 @@ export default function VaultMenuScreen() {
         <ListItem icon="folder" title="Raw Notes" subtitle="Document repository" route="/raw-notes" />
         <ListItem icon="cloud-lightning" title="RAG Notes AI" subtitle="Semantic search over notes" route="/rag-notes" />
         <ListItem icon="share-2" title="AI Mindmaps" subtitle="Visual knowledge graphs" route="/mindmaps" />
-        <ListItem icon="book-open" title="Notes Tracker" subtitle="Reading progress analytics" route="/notes" />
+        <ListItem icon="book-open" title="Notes Tracker" subtitle="Reading progress analytics" route="/notes" badgeCount={notesTrackerBadge} />
         <ListItem icon="database" title="Cloud Data Vault" subtitle="Secure encrypted storage" route="/cloud-vault" />
 
       </ScrollView>

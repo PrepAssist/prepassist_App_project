@@ -44,7 +44,7 @@ import {
 import { saveCloudNote as saveCloudVaultNote } from "@/lib/cloud_notes";
 import { db, storage } from "@/lib/firebase";
 import { calculateStorageLimit } from "@/lib/credits";
-import { doc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot, setDoc } from "firebase/firestore";
 import { ref, uploadBytesResumable } from "firebase/storage";
 import { aiMergeNotesAPI } from "@/lib/api";
 import ExtractionLoader from "@/components/ExtractionLoader";
@@ -421,6 +421,17 @@ export default function NotesScreen() {
   const notesForSubject = (subject: string) =>
     trackerNotes.filter((n) => n.subject === subject);
 
+  const getSubjectUpdatesCount = (subject: string) => {
+    return notesForSubject(subject).reduce((acc, n) => {
+       // @ts-ignore
+       const viewedAt = profile?.subjectViewedAt?.[subject] || 0;
+       if (n.hasUpdates && (n.lastRAGSyncDate || n.createdAt || 0) > viewedAt) {
+          return acc + 1;
+       }
+       return acc;
+    }, 0);
+  };
+
   const activeNotes = useMemo(
     () => sortNotes(activeSubject ? notesForSubject(activeSubject) : []),
     [activeSubject, trackerNotes, sortOption],
@@ -547,11 +558,12 @@ INSTRUCTIONS:
        const result = await aiMergeNotesAPI(note.content, updatesToMerge);
        let mergedText = result.mergedText || "";
        
-       // Robustly strip outer markdown code blocks (e.g. ```markdown ... ```)
+       // Strip accidental outer code block wrappers if any
        mergedText = mergedText.replace(/^```[a-z]*\n/i, "").replace(/\n```$/, "").trim();
 
-       // Convert markdown -> HTML natively without external libraries
-       const finalHtml = getHtmlFromMarkdown(mergedText);
+       // mergedText is already HTML (returned by the Python Extractor via markdown.markdown())
+       // Do NOT run getHtmlFromMarkdown() here — it would escape the HTML tags and destroy the content
+       const finalHtml = mergedText;
 
        const mergedItems = updatesToMerge.map(u => ({
            title: u.title,
@@ -1204,11 +1216,19 @@ INSTRUCTIONS:
                   key={subject}
                   subject={subject}
                   count={notesForSubject(subject).length}
+                  updatesCount={getSubjectUpdatesCount(subject)}
                   accent={subjectColor(subject)}
                   colors={colors}
-                  onPress={() => {
+                  onPress={async () => {
                     setActiveSubject(subject);
                     setSearchQuery("");
+                    if (user?.uid) {
+                        await setDoc(doc(db, "users", user.uid), {
+                            subjectViewedAt: {
+                                [subject]: Date.now()
+                            }
+                        }, { merge: true });
+                    }
                   }}
                   onLongPress={
                     customSubjects.includes(subject)
@@ -1247,11 +1267,19 @@ INSTRUCTIONS:
                     key={subject}
                     subject={subject}
                     count={notesForSubject(subject).length}
+                    updatesCount={getSubjectUpdatesCount(subject)}
                     accent={subjectColor(subject)}
                     colors={colors}
-                    onPress={() => {
+                    onPress={async () => {
                       setActiveSubject(subject);
                       setSearchQuery("");
+                      if (user?.uid) {
+                          await setDoc(doc(db, "users", user.uid), {
+                              subjectViewedAt: {
+                                  [subject]: Date.now()
+                              }
+                          }, { merge: true });
+                      }
                     }}
                     onLongPress={() => {
                       Alert.alert("Remove optional subject?", `Remove "${subject}"?`, [
@@ -1735,23 +1763,23 @@ INSTRUCTIONS:
                             const isFullOpen = expandedSourcesFull[key] !== false;
                             const hasFullContent = src.content && src.content !== src.excerpt;
                             
-                            const isVault = src.source?.toLowerCase().includes("vault") || src.title.includes("[Vault Data]");
+                            const isVault = (src.title || "").toLowerCase().includes("vault") || (src.source || "").toLowerCase().includes("vault") || (src.source || "").toLowerCase().includes("raw notes");
 
                             return (
-                              <View key={i} style={s.mergedSourceCard}>
+                              <View key={i} style={[s.mergedSourceCard, { borderColor: isVault ? "#EDE9FE" : "#e2e8f0" }]}>
                                 <TouchableOpacity
-                                  style={s.mergedSourceTrigger}
+                                  style={[s.mergedSourceTrigger, { backgroundColor: isVault ? "#F5F3FF" : "#ffffff" }]}
                                   onPress={() => setExpandedSources(prev => ({ ...prev, [key]: !isOpen }))}
                                   activeOpacity={0.7}
                                 >
-                                  <View style={s.mergedSourceNumberWrap}>
-                                    <Text style={s.mergedSourceNumberText}>{i + 1}</Text>
+                                  <View style={[s.mergedSourceNumberWrap, isVault && { backgroundColor: "#F3E8FF" }]}>
+                                    <Text style={[s.mergedSourceNumberText, isVault && { color: "#7E22CE" }]}>{i + 1}</Text>
                                   </View>
                                   <View style={s.mergedSourceInfo}>
                                     <Text style={s.mergedSourceCardTitle} numberOfLines={1}>{src.title}</Text>
                                     <Text style={s.mergedSourceCardMeta}>{src.source} • {src.date}</Text>
                                   </View>
-                                  <Feather name={isOpen ? "chevron-up" : "chevron-down"} size={18} color="#10B981" />
+                                  <Feather name={isOpen ? "chevron-up" : "chevron-down"} size={18} color={isVault ? "#8B5CF6" : "#10B981"} />
                                 </TouchableOpacity>
 
                                 {isOpen && (
@@ -1759,7 +1787,7 @@ INSTRUCTIONS:
                                     <View style={s.mergedSourceTagsRow}>
                                       <View style={[s.mergedSourceTag, { backgroundColor: isVault ? "#F3E8FF" : "#D1FAE5", borderColor: isVault ? "#E9D5FF" : "#A7F3D0" }]}>
                                         <Text style={[s.mergedSourceTagText, { color: isVault ? "#7E22CE" : "#047857" }]}>
-                                          {isVault ? "PERSONAL VAULT" : "GLOBAL NEWS"}
+                                          {isVault ? "RAW NOTES" : "GLOBAL NEWS"}
                                         </Text>
                                       </View>
                                       <View style={{ flex: 1 }} />
@@ -2183,6 +2211,7 @@ INSTRUCTIONS:
 function SubjectCard({
   subject,
   count,
+  updatesCount = 0,
   accent,
   colors,
   onPress,
@@ -2190,6 +2219,7 @@ function SubjectCard({
 }: {
   subject: string;
   count: number;
+  updatesCount?: number;
   accent: string;
   colors: ReturnType<typeof useColors>;
   onPress: () => void;
@@ -2213,6 +2243,11 @@ function SubjectCard({
       </Text>
       {count > 0 && (
         <View style={[s.subjectDot, { backgroundColor: accent }]} />
+      )}
+      {updatesCount > 0 && (
+        <View style={{ position: 'absolute', top: 12, right: 12, backgroundColor: '#fdf4ed', borderColor: '#f97316' + '30', borderWidth: 1, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 10 }}>
+           <Text style={{ fontSize: 10, fontWeight: 'bold', color: '#f97316' }}>{updatesCount}</Text>
+        </View>
       )}
     </Pressable>
   );
