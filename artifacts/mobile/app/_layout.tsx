@@ -23,6 +23,7 @@ import { LogBox } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { usePushNotifications } from "@/hooks/usePushNotifications";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppProvider, useApp } from "@/contexts/AppContext";
@@ -169,6 +170,11 @@ function RootLayoutNav() {
   );
 }
 
+function PushNotificationProviderWrapper({ children }: { children: React.ReactNode }) {
+  usePushNotifications();
+  return <>{children}</>;
+}
+
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
@@ -193,11 +199,13 @@ export default function RootLayout() {
           <GestureHandlerRootView style={{ flex: 1 }}>
             <KeyboardProvider>
               <AuthProvider>
-                <AppProvider>
-                  <ShareHandler />
-                  <StatusBar style="dark" />
-                  <RootLayoutNav />
-                </AppProvider>
+                <PushNotificationProviderWrapper>
+                  <AppProvider>
+                    <ShareHandler />
+                    <StatusBar style="dark" />
+                    <RootLayoutNav />
+                  </AppProvider>
+                </PushNotificationProviderWrapper>
               </AuthProvider>
             </KeyboardProvider>
           </GestureHandlerRootView>

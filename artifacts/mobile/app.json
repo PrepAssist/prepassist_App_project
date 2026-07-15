@@ -2,9 +2,9 @@
   "expo": {
     "name": "PrepAssist",
     "slug": "mobile",
-    "version": "1.0.9",
+    "version": "1.0.5",
     "orientation": "portrait",
-    "icon": "./assets/images/app-icon.png",
+    "icon": "./assets/images/app-icon-padded.png",
     "scheme": [
       "mobile",
       "com.googleusercontent.apps.848376794933-l22mr9bu1hpk2nj7f9gaom733j6mcs1n",
@@ -20,7 +20,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.prepassist.mobile",
-      "buildNumber": "8",
+      "buildNumber": "9",
       "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
         "NSCameraUsageDescription": "PrepAssist needs camera access to capture handwritten essays for AI evaluation.",
@@ -29,6 +29,10 @@
       }
     },
     "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/app-icon-padded.png",
+        "backgroundColor": "#FFFFFF"
+      },
       "package": "com.prepassist.mobile",
       "versionCode": 11,
       "googleServicesFile": "./google-services.json",
@@ -78,6 +82,13 @@
       ],
       "expo-font",
       "expo-web-browser",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/app-icon-padded.png",
+          "color": "#ffffff"
+        }
+      ],
       [
         "expo-image-picker",
         {
