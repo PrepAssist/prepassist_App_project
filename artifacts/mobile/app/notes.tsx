@@ -911,6 +911,9 @@ INSTRUCTIONS:
         type: asset.mimeType || 'application/pdf',
       } as any);
       formData.append("job_id", jobId);
+      
+      const combinedSubjects = [...allSubjects.core, ...allSubjects.optional];
+      formData.append("allowed_subjects", combinedSubjects.join(", "));
 
       const apiUrl = process.env.EXPO_PUBLIC_EXTRACTOR_API_URL;
       

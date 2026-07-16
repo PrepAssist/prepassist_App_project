@@ -20,6 +20,10 @@ function NativeTabLayout() {
         <Icon sf={{ default: "sparkles", selected: "sparkles" }} />
         <Label>Menu</Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="unlimited">
+        <Icon sf={{ default: "book", selected: "book.fill" }} />
+        <Label>Unlimited</Label>
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="quiz">
         <Icon
           sf={{
@@ -102,6 +106,18 @@ function ClassicTabLayout() {
                 <SymbolView name="sparkles" tintColor={color} size={24} />
               ) : (
                 <Feather name="layers" size={22} color={color} />
+              ),
+          }}
+        />
+        <Tabs.Screen
+          name="unlimited"
+          options={{
+            title: "Unlimited",
+            tabBarIcon: ({ color }) =>
+              isIOS ? (
+                <SymbolView name="book" tintColor={color} size={24} />
+              ) : (
+                <Feather name="book-open" size={22} color={color} />
               ),
           }}
         />

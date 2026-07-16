@@ -10,10 +10,15 @@ import {
   Text,
   TouchableOpacity,
   View,
+  Modal,
+  ScrollView,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { collection, query, where, limit, getDocs, Timestamp } from "firebase/firestore";
+import { collection, query, where, getDocs, Timestamp, doc, getDoc, setDoc, updateDoc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { useAuth } from "@/contexts/AuthContext";
+
+const memoryCache: Record<string, any[]> = {};
 
 import { useColors } from "@/hooks/useColors";
 import { Pill } from "@/components/ui";
@@ -35,6 +40,7 @@ export default function QuestionBankScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { user } = useAuth();
 
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loading, setLoading] = useState(true);
@@ -42,42 +48,81 @@ export default function QuestionBankScreen() {
 
   const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
   const [revealedAnswers, setRevealedAnswers] = useState<Record<string, boolean>>({});
+  const [solvedTimestamps, setSolvedTimestamps] = useState<Record<string, number>>({});
+  const [showAnalytics, setShowAnalytics] = useState(false);
 
   useEffect(() => {
     let mounted = true;
+    let unsubscribeSnapshot = () => {};
     setLoading(true);
 
     (async () => {
       try {
-        let q;
-        if (language === 'Hindi') {
-          q = query(
-            collection(db, "question_bank"),
-            where("language", "==", "Hindi"),
-            limit(200)
-          );
+        let data: Question[] = [];
+        if (memoryCache[language]) {
+          data = memoryCache[language];
         } else {
-          q = query(
+          const q = query(
             collection(db, "question_bank"),
-            limit(250)
+            where("language", "==", language)
           );
+          const querySnapshot = await getDocs(q);
+
+          data = querySnapshot.docs.map((doc) => ({
+            id: doc.id,
+            ...doc.data(),
+          })) as Question[];
+          memoryCache[language] = data;
         }
 
-        const snap = await getDocs(q);
-        let data = snap.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        })) as Question[];
+        let pastRevealed: Record<string, boolean> = {};
+        let pastSelected: Record<string, string> = {};
+        let pastTimestamps: Record<string, number> = {};
 
-        data = data.filter(q => {
-          const docLang = q.language || 'English';
-          return docLang === language;
-        });
+        if (user?.uid) {
+           const progressRef = doc(db, "users", user.uid, "progress", "questionBank");
+           const progressSnap = await getDoc(progressRef);
+           if (progressSnap.exists()) {
+             const progressData = progressSnap.data();
+             if (progressData.revealedAnswers) pastRevealed = progressData.revealedAnswers;
+             if (progressData.selectedOptions) pastSelected = progressData.selectedOptions;
+             if (progressData.solvedTimestamps) pastTimestamps = progressData.solvedTimestamps;
+             
+             // Fix legacy bug: missing timestamps for revealed answers
+             let patched = false;
+             for (const qid of Object.keys(pastRevealed)) {
+                 if (!pastTimestamps[qid]) {
+                     pastTimestamps[qid] = Date.now();
+                     patched = true;
+                 }
+             }
+             if (patched) {
+                 await setDoc(progressRef, { solvedTimestamps: pastTimestamps }, { merge: true }).catch(() => {});
+             }
+           }
 
-        data = data.sort(() => Math.random() - 0.5).slice(0, 100);
+           unsubscribeSnapshot = onSnapshot(progressRef, (snap) => {
+             if (snap.exists() && mounted) {
+               const p = snap.data();
+               setRevealedAnswers(p.revealedAnswers || {});
+               setSelectedOptions(p.selectedOptions || {});
+               setSolvedTimestamps(p.solvedTimestamps || {});
+             }
+           });
+        }
 
         if (mounted) {
-          setQuestions(data);
+           setRevealedAnswers(pastRevealed);
+           setSelectedOptions(pastSelected);
+           setSolvedTimestamps(pastTimestamps);
+        }
+
+        const solved = data.filter(q => pastRevealed[q.id!]);
+        let unsolved = data.filter(q => !pastRevealed[q.id!]);
+        unsolved = unsolved.sort(() => Math.random() - 0.5);
+
+        if (mounted) {
+          setQuestions([...solved, ...unsolved]);
         }
       } catch (err) {
         console.error("Failed to fetch global questions:", err);
@@ -88,8 +133,9 @@ export default function QuestionBankScreen() {
 
     return () => {
       mounted = false;
+      unsubscribeSnapshot();
     };
-  }, [language]);
+  }, [language, user?.uid]);
 
   const handleSelectOption = (questionId: string, option: string) => {
     if (revealedAnswers[questionId]) return;
@@ -97,10 +143,27 @@ export default function QuestionBankScreen() {
     setSelectedOptions(prev => ({ ...prev, [questionId]: option }));
   };
 
-  const handleReveal = (questionId: string) => {
+  const handleReveal = async (questionId: string) => {
     if (!selectedOptions[questionId]) return;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setRevealedAnswers(prev => ({ ...prev, [questionId]: true }));
+    
+    const now = Date.now();
+    const updatedRevealed = { ...revealedAnswers, [questionId]: true };
+    setRevealedAnswers(updatedRevealed);
+    setSolvedTimestamps(prev => ({ ...prev, [questionId]: now }));
+
+    if (user?.uid) {
+       try {
+         const progressRef = doc(db, "users", user.uid, "progress", "questionBank");
+         await setDoc(progressRef, {
+           revealedAnswers: { [questionId]: true },
+           selectedOptions: { [questionId]: selectedOptions[questionId] },
+           solvedTimestamps: { [questionId]: now }
+         }, { merge: true });
+       } catch (error) {
+         console.error("Failed to save progress", error);
+       }
+    }
   };
 
   const renderOption = (item: Question, optionKey: 'A' | 'B' | 'C' | 'D', optionText: string) => {
@@ -216,6 +279,61 @@ export default function QuestionBankScreen() {
     );
   };
 
+  const renderAnalyticsModal = () => {
+    const timestamps = Object.values(solvedTimestamps).sort((a, b) => b - a);
+    const blocks: Record<number, number> = {};
+    timestamps.forEach(ts => {
+      const date = new Date(ts);
+      date.setHours(0, 0, 0, 0);
+      const blockStart = date.getTime();
+      blocks[blockStart] = (blocks[blockStart] || 0) + 1;
+    });
+
+    return (
+      <Modal visible={showAnalytics} animationType="slide" transparent>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
+          <View style={{ backgroundColor: colors.background, borderTopLeftRadius: 32, borderTopRightRadius: 32, padding: 24, maxHeight: '80%' }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Feather name="bar-chart-2" size={24} color={colors.primary} />
+                <Text style={{ fontSize: 20, fontFamily: 'Inter-Black', color: colors.text }}>Daily Analytics</Text>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{ backgroundColor: colors.primary + '15', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 }}>
+                  <Text style={{ color: colors.primary, fontFamily: 'Inter-Bold', fontSize: 14 }}>Total {timestamps.length} Solved</Text>
+                </View>
+                <TouchableOpacity onPress={() => setShowAnalytics(false)} style={{ padding: 8, backgroundColor: colors.card, borderRadius: 16 }}>
+                   <Feather name="x" size={20} color={colors.text} />
+                </TouchableOpacity>
+              </View>
+            </View>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {Object.keys(blocks).length === 0 ? (
+                <Text style={{ color: colors.textMuted, fontFamily: 'Inter-Medium', textAlign: 'center', marginTop: 20 }}>No questions solved yet.</Text>
+              ) : (
+                Object.keys(blocks).sort((a, b) => Number(b) - Number(a)).map(blockTs => {
+                  const date = new Date(Number(blockTs));
+                  const dateStr = date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+                  return (
+                    <View key={blockTs} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+                      <View>
+                        <Text style={{ fontFamily: 'Inter-Bold', fontSize: 16, color: colors.text, marginBottom: 4 }}>{blocks[Number(blockTs)]} Questions Solved</Text>
+                        <Text style={{ fontFamily: 'Inter-Medium', fontSize: 12, color: colors.textMuted }}>{dateStr}</Text>
+                      </View>
+                      <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primary + '20', alignItems: 'center', justifyContent: 'center' }}>
+                         <Feather name="check-circle" size={16} color={colors.primary} />
+                      </View>
+                    </View>
+                  );
+                })
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+    );
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View
@@ -236,38 +354,38 @@ export default function QuestionBankScreen() {
             <Feather name="chevron-left" size={24} color={colors.text} />
           </TouchableOpacity>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.headerTitle, { color: colors.text }]}>
-              Global Question Bank
+            <Text style={[styles.headerTitle, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>
+              Prelims Unlimited Question Bank
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
               <Text style={[styles.headerSubtitle, { color: colors.textMuted }]}>
                 Adaptive Quiz Engine
               </Text>
-              {questions.length > 0 && (
-                <View style={[styles.badgeWrap, { backgroundColor: colors.primary + '15' }]}>
-                  <Text style={[styles.badgeText, { color: colors.primary }]}>
-                    {Object.keys(revealedAnswers).length}/{questions.length} Solved
-                  </Text>
-                </View>
-              )}
             </View>
           </View>
         </View>
 
-        <View style={styles.filterScroll}>
-          <TouchableOpacity onPress={() => setLanguage("English")}>
-            <Pill
-              label="ENG Mode"
-              isActive={language === "English"}
-              activeColor={colors.primary}
-            />
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => setLanguage("Hindi")}>
-            <Pill
-              label="HIN Mode"
-              isActive={language === "Hindi"}
-              activeColor={colors.primary}
-            />
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <View style={styles.filterScroll}>
+            <TouchableOpacity onPress={() => setLanguage("English")}>
+              <Pill
+                label="ENG Mode"
+                isActive={language === "English"}
+                activeColor={colors.primary}
+              />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setLanguage("Hindi")}>
+              <Pill
+                label="HIN Mode"
+                isActive={language === "Hindi"}
+                activeColor={colors.primary}
+              />
+            </TouchableOpacity>
+          </View>
+          
+          <TouchableOpacity onPress={() => setShowAnalytics(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.primary + '15', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20 }}>
+            <Feather name="clock" size={16} color={colors.primary} />
+            <Text style={{ fontFamily: 'Inter-Bold', fontSize: 13, color: colors.primary }}>History</Text>
           </TouchableOpacity>
         </View>
 
@@ -302,8 +420,46 @@ export default function QuestionBankScreen() {
           renderItem={({ item, index }) => renderCard({ item, index })}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
+          ListFooterComponent={() => {
+            if (questions.length > 0 && Object.keys(revealedAnswers).length === questions.length) {
+              return (
+                <TouchableOpacity
+                  style={{
+                    backgroundColor: colors.text,
+                    padding: 16,
+                    borderRadius: 16,
+                    alignItems: 'center',
+                    flexDirection: 'row',
+                    justifyContent: 'center',
+                    gap: 8,
+                    marginTop: 10,
+                  }}
+                  onPress={async () => {
+                    if (user?.uid) {
+                       try {
+                         const progressRef = doc(db, "users", user.uid, "progress", "questionBank");
+                         await updateDoc(progressRef, {
+                           revealedAnswers: {},
+                           selectedOptions: {}
+                         });
+                       } catch(e) {}
+                    }
+                    const shuffled = [...questions].sort(() => Math.random() - 0.5);
+                    setQuestions(shuffled);
+                    setRevealedAnswers({});
+                    setSelectedOptions({});
+                  }}
+                >
+                  <Text style={{ fontFamily: 'Inter-Bold', color: colors.background, fontSize: 16 }}>Restart Question Bank</Text>
+                  <Feather name="refresh-cw" size={20} color={colors.background} />
+                </TouchableOpacity>
+              );
+            }
+            return null;
+          }}
         />
       )}
+      {renderAnalyticsModal()}
     </View>
   );
 }
@@ -341,7 +497,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   headerTitle: {
-    fontSize: 24,
+    fontSize: 20,
     fontFamily: "Inter-Black",
     letterSpacing: -0.5,
   },

@@ -94,7 +94,7 @@ export default function VaultMenuScreen() {
         <ListItem icon="pen-tool" title="Mains Answer Bank" subtitle="Descriptive question repository" route="/mains-bank" />
         <ListItem icon="edit-3" title="Mains Evaluation" subtitle="AI graded answer analysis" route="/evaluate-mains" />
         <ListItem icon="globe" title="Current Affairs" subtitle="Daily news extraction" route="/current-affairs" />
-        <ListItem icon="list" title="Question Bank" subtitle="Comprehensive MCQ arrays" route="/question-bank" />
+        <ListItem icon="list" title="Prelims Unlimited Question Bank" subtitle="Comprehensive MCQ arrays" route="/question-bank" />
         <ListItem icon="bookmark" title="Saved Articles" subtitle="Your bookmarked reads" route="/articles" />
         <ListItem icon="folder" title="Raw Notes" subtitle="Document repository" route="/raw-notes" />
         <ListItem icon="cloud-lightning" title="RAG Notes AI" subtitle="Semantic search over notes" route="/rag-notes" />
