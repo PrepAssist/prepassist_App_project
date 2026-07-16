@@ -2,7 +2,7 @@
   "expo": {
     "name": "PrepAssist",
     "slug": "mobile",
-    "version": "1.0.5",
+    "version": "1.0.6",
     "orientation": "portrait",
     "icon": "./assets/images/app-icon-padded.png",
     "scheme": [
@@ -13,19 +13,26 @@
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "splash": {
-      "image": "./assets/images/brand-logo-new.png",
+      "image": "./assets/images/splash-1024.png",
       "resizeMode": "contain",
-      "backgroundColor": "#F8FAFC"
+      "backgroundColor": "#ffffff"
     },
     "ios": {
+      "icon": "./assets/images/apple-icon.png",
       "supportsTablet": false,
       "bundleIdentifier": "com.prepassist.mobile",
-      "buildNumber": "9",
+      "buildNumber": "1",
       "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
         "NSCameraUsageDescription": "PrepAssist needs camera access to capture handwritten essays for AI evaluation.",
         "NSPhotoLibraryUsageDescription": "PrepAssist needs photo library access to upload essays and study materials.",
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIBackgroundModes": [
+          "remote-notification"
+        ]
+      },
+      "entitlements": {
+        "aps-environment": "production"
       }
     },
     "android": {
@@ -34,7 +41,7 @@
         "backgroundColor": "#FFFFFF"
       },
       "package": "com.prepassist.mobile",
-      "versionCode": 11,
+      "versionCode": 12,
       "googleServicesFile": "./google-services.json",
       "permissions": [
         "android.permission.INTERNET",
@@ -85,7 +92,7 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/images/app-icon-padded.png",
+          "icon": "./assets/images/notification-icon.png",
           "color": "#ffffff"
         }
       ],
@@ -104,14 +111,16 @@
         "expo-build-properties",
         {
           "ios": {
-            "useFrameworks": "static",
             "deploymentTarget": "15.1"
           },
           "android": {
             "kotlinVersion": "2.0.21"
           }
         }
-      ]
+      ],
+      "./withNotificationToolsReplace",
+      "@react-native-firebase/app",
+      "@react-native-firebase/messaging"
     ],
     "experiments": {
       "typedRoutes": true,

@@ -26,15 +26,7 @@ export default function IndexRoute() {
   }, []);
 
   if (authLoading || !isOnboardingChecked) {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.background, justifyContent: 'center', alignItems: 'center', gap: 16 }}>
-        <Image 
-           source={require('@/assets/images/brand-logo-new.png')} 
-           style={{ width: 120, height: 120, resizeMode: 'contain' }} 
-        />
-        <ActivityIndicator size="large" color={colors.primary} />
-      </View>
-    );
+    return <View style={{ flex: 1, backgroundColor: '#ffffff' }} />;
   }
 
   if (!user) {

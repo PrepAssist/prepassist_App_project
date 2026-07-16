@@ -175,6 +175,18 @@ function PushNotificationProviderWrapper({ children }: { children: React.ReactNo
   return <>{children}</>;
 }
 
+function SplashHider({ fontsLoaded, fontError }: { fontsLoaded: boolean, fontError: Error | null }) {
+  const { loading: authLoading } = useAuth();
+
+  useEffect(() => {
+    if ((fontsLoaded || fontError) && !authLoading) {
+      SplashScreen.hideAsync().catch(() => { });
+    }
+  }, [fontsLoaded, fontError, authLoading]);
+
+  return null;
+}
+
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
@@ -183,12 +195,6 @@ export default function RootLayout() {
     Inter_700Bold,
     Inter_800ExtraBold,
   });
-
-  useEffect(() => {
-    if (fontsLoaded || fontError) {
-      SplashScreen.hideAsync().catch(() => { });
-    }
-  }, [fontsLoaded, fontError]);
 
   if (!fontsLoaded && !fontError) return null;
 
@@ -201,6 +207,7 @@ export default function RootLayout() {
               <AuthProvider>
                 <PushNotificationProviderWrapper>
                   <AppProvider>
+                    <SplashHider fontsLoaded={fontsLoaded} fontError={fontError} />
                     <ShareHandler />
                     <StatusBar style="dark" />
                     <RootLayoutNav />

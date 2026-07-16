@@ -6,6 +6,8 @@ import Constants from 'expo-constants';
 import { doc, setDoc, arrayUnion } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/contexts/AuthContext';
+import { useRouter } from 'expo-router';
+import messaging from '@react-native-firebase/messaging';
 
 // Default behavior for notifications received while app is foregrounded
 Notifications.setNotificationHandler({
@@ -14,6 +16,11 @@ Notifications.setNotificationHandler({
     shouldPlaySound: true,
     shouldSetBadge: true,
   }),
+});
+
+// Firebase background message handler (Must be outside of React lifecycle)
+messaging().setBackgroundMessageHandler(async remoteMessage => {
+  console.log('Firebase background message received:', remoteMessage);
 });
 
 async function registerForPushNotificationsAsync() {
@@ -29,40 +36,46 @@ async function registerForPushNotificationsAsync() {
     });
   }
 
-  // Allow physical devices OR Android emulators (which support push notifications)
-  if (Device.isDevice || Platform.OS === 'android') {
-    const { status: existingStatus } = await Notifications.getPermissionsAsync();
-    let finalStatus = existingStatus;
-    if (existingStatus !== 'granted') {
-      const { status } = await Notifications.requestPermissionsAsync();
-      finalStatus = status;
-    }
-    if (finalStatus !== 'granted') {
-      console.log('Failed to get push token for push notification! (Status: ' + finalStatus + ')');
-      // DO NOT RETURN NULL! Even if UI notifications are blocked by the user, we STILL want the FCM token 
-      // so we can send silent data payloads or background syncs!
-      // return null;
-    }
+  // Attempt to get permissions and tokens on all platforms and devices
+  // Note: iOS Simulators may fail to get an APNs token without proper entitlements/signing
+  const { status: existingStatus } = await Notifications.getPermissionsAsync();
+  let finalStatus = existingStatus;
+  if (existingStatus !== 'granted') {
+    const { status } = await Notifications.requestPermissionsAsync();
+    finalStatus = status;
+  }
+  
+  let authStatus = -1;
+  try {
+    // Request permission for React Native Firebase as well (especially required for iOS)
+    authStatus = await messaging().requestPermission();
+  } catch (err) {
+    console.log('Firebase requestPermission error (expected on some iOS simulators):', err);
+  }
+  
+  const enabled =
+    authStatus === messaging.AuthorizationStatus.AUTHORIZED ||
+    authStatus === messaging.AuthorizationStatus.PROVISIONAL;
 
-    try {
-      // Gets the FCM (Android) or APNs (iOS) push token. 
-      // You must use getDevicePushTokenAsync() if you intend to send via Firebase Cloud Messaging console directly.
-      const pushTokenObject = await Notifications.getDevicePushTokenAsync();
-      deviceToken = pushTokenObject.data;
-      console.log('Native Push Token:', deviceToken);
+  if (!enabled && finalStatus !== 'granted') {
+    console.log('Failed to get push token for push notification! (Status: ' + finalStatus + ')');
+  }
 
-      const projectId = Constants.expoConfig?.extra?.eas?.projectId || Constants.easConfig?.projectId;
-      if (projectId) {
-         const expoTokenObject = await Notifications.getExpoPushTokenAsync({ projectId });
-         expoToken = expoTokenObject.data;
-         console.log('Expo Push Token:', expoToken);
-      }
-    } catch (e) {
-      console.log('Error getting push token:', e);
-      Alert.alert('Push Token Error', String(e));
+  try {
+    // Gets the true FCM token using React Native Firebase (works perfectly on iOS and Android)
+    deviceToken = await messaging().getToken();
+    console.log('True FCM Token:', deviceToken);
+
+    const projectId = Constants.expoConfig?.extra?.eas?.projectId || Constants.easConfig?.projectId;
+    if (projectId) {
+       const expoTokenObject = await Notifications.getExpoPushTokenAsync({ projectId });
+       expoToken = expoTokenObject.data;
+       console.log('Expo Push Token:', expoToken);
     }
-  } else {
-    console.log('Must use physical device for Push Notifications');
+  } catch (e) {
+    console.log('Error getting push token:', e);
+    // Log the full error to help debug APNs simulator issues
+    console.log(e);
   }
 
   return { deviceToken, expoToken };
@@ -70,6 +83,7 @@ async function registerForPushNotificationsAsync() {
 
 export function usePushNotifications() {
   const { user } = useAuth();
+  const router = useRouter();
   const notificationListener = useRef<Notifications.EventSubscription>();
   const responseListener = useRef<Notifications.EventSubscription>();
 
@@ -105,9 +119,52 @@ export function usePushNotifications() {
       console.log('Foreground notification received:', notification);
     });
 
-    // Listener for user tapping on the notification
+    // Expo Listener for user tapping on the notification
     responseListener.current = Notifications.addNotificationResponseReceivedListener(response => {
-      console.log('User interacted with notification:', response);
+      console.log('User interacted with Expo notification:', response);
+      const route = response.notification.request.content.data?.route;
+      if (typeof route === 'string') {
+        router.push(route as any);
+      }
+    });
+
+    // Firebase Listener for when app is running in background and user clicks notification
+    const unsubscribeOnNotificationOpenedApp = messaging().onNotificationOpenedApp(remoteMessage => {
+      console.log('User interacted with Firebase background notification:', remoteMessage);
+      const route = remoteMessage.data?.route;
+      if (typeof route === 'string') {
+        router.push(route as any);
+      }
+    });
+
+    // Firebase Listener for when app is completely terminated and user clicks notification
+    messaging().getInitialNotification().then(remoteMessage => {
+      if (remoteMessage) {
+        console.log('User interacted with Firebase terminated notification:', remoteMessage);
+        const route = remoteMessage.data?.route;
+        if (typeof route === 'string') {
+          // Add a small delay to ensure navigation tree is ready on cold boot
+          setTimeout(() => {
+            router.push(route as any);
+          }, 500);
+        }
+      }
+    });
+
+    // Firebase Listener for FOREGROUND messages (app is actively open)
+    // By default, FCM does not show a banner in the foreground. We manually trigger a local one.
+    const unsubscribeOnMessage = messaging().onMessage(async remoteMessage => {
+      console.log('Firebase foreground message received:', remoteMessage);
+      if (remoteMessage.notification) {
+        await Notifications.scheduleNotificationAsync({
+          content: {
+            title: remoteMessage.notification.title,
+            body: remoteMessage.notification.body,
+            data: remoteMessage.data,
+          },
+          trigger: null, // trigger immediately
+        });
+      }
     });
 
     return () => {
@@ -117,6 +174,8 @@ export function usePushNotifications() {
       if (responseListener.current) {
         responseListener.current.remove();
       }
+      unsubscribeOnNotificationOpenedApp();
+      unsubscribeOnMessage();
     };
   }, [user]);
 }
