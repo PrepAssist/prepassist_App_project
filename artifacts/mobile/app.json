@@ -17,11 +17,15 @@
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
+    "notification": {
+      "icon": "./assets/images/app-icon-padded.png",
+      "color": "#ffffff"
+    },
     "ios": {
       "icon": "./assets/images/apple-icon.png",
       "supportsTablet": false,
       "bundleIdentifier": "com.prepassist.mobile",
-      "buildNumber": "4",
+      "buildNumber": "5",
       "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
         "NSCameraUsageDescription": "PrepAssist needs camera access to capture handwritten essays for AI evaluation.",
@@ -116,7 +120,13 @@
       "./withFirebasePodFix",
       "./withNotifeeAndroidFix",
       "@react-native-firebase/app",
-      "@react-native-firebase/messaging"
+      [
+        "@react-native-firebase/messaging",
+        {
+          "androidNotificationIcon": "./assets/images/app-icon-padded.png",
+          "androidNotificationColor": "#FFFFFF"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
