@@ -1,32 +1,37 @@
 const { withProjectBuildGradle } = require('@expo/config-plugins');
 
+const functionDef = `
+def findNodeModulePath(File baseDir, String packageName) {
+  def basePath = baseDir.toPath().normalize()
+  while (basePath) {
+    def candidatePath = java.nio.file.Paths.get(basePath.toString(), "node_modules", packageName)
+    if (candidatePath.toFile().exists()) {
+      return candidatePath.toString()
+    }
+    basePath = basePath.getParent()
+  }
+  return null
+}
+`;
+
 module.exports = function withNotifeeAndroidFix(config) {
   return withProjectBuildGradle(config, (config) => {
     let buildGradle = config.modResults.contents;
 
+    if (buildGradle.includes('findNodeModulePath')) {
+      return config;
+    }
+
+    // Prepend helper function to the top of build.gradle
+    buildGradle = functionDef + "\n" + buildGradle;
+
     // Define the custom maven repository inject code
     const injectCode = `
     maven {
-      // Android SDK is installed locally inside node_modules/@notifee/react-native/android/libs
-      def findNodeModulePath(File baseDir, String packageName) {
-        def basePath = baseDir.toPath().normalize()
-        while (basePath) {
-          def candidatePath = java.nio.file.Paths.get(basePath.toString(), "node_modules", packageName)
-          if (candidatePath.toFile().exists()) {
-            return candidatePath.toString()
-          }
-          basePath = basePath.getParent()
-        }
-        return null
-      }
       def notifeeDir = findNodeModulePath(rootDir, "@notifee/react-native") ?: "$rootDir/../node_modules/@notifee/react-native"
       url "$notifeeDir/android/libs"
     }
 `;
-
-    if (buildGradle.includes('@notifee/react-native')) {
-      return config;
-    }
 
     // Insert the maven repository inside allprojects.repositories block
     const allprojectsRegex = /allprojects\s*\{\s*repositories\s*\{/;
