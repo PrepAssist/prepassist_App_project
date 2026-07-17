@@ -31,7 +31,7 @@ const { width } = Dimensions.get("window");
 export default function UpgradeScreen() {
   const colors = useColors();
   const router = useRouter();
-  const [selectedPack, setSelectedPack] = useState(1);
+  const [selectedPack, setSelectedPack] = useState(__DEV__ ? 1 : 40);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -316,36 +316,38 @@ export default function UpgradeScreen() {
           </Text>
         </View>
 
-        {/* Starter Tier */}
-        <View style={[styles.planCard, { backgroundColor: colors.card, borderColor: "#0ea5e9", shadowColor: "#0ea5e9", shadowOpacity: 0.1, shadowRadius: 10 }]}>
-          <Text style={[styles.planName, { color: colors.foreground }]}>Starter Monthly</Text>
-          <Text style={[styles.planDesc, { color: "#0ea5e9" }]}>A trial expansion array to test the primary capabilities live.</Text>
-          <Text style={[styles.planPrice, { color: colors.foreground }]}>₹10<Text style={{ fontSize: 14, color: colors.mutedForeground }}> / month</Text></Text>
+        {/* Starter Tier (Simulations Only) */}
+        {__DEV__ && (
+          <View style={[styles.planCard, { backgroundColor: colors.card, borderColor: "#0ea5e9", shadowColor: "#0ea5e9", shadowOpacity: 0.1, shadowRadius: 10 }]}>
+            <Text style={[styles.planName, { color: colors.foreground }]}>Starter Monthly</Text>
+            <Text style={[styles.planDesc, { color: "#0ea5e9" }]}>A trial expansion array to test the primary capabilities live.</Text>
+            <Text style={[styles.planPrice, { color: colors.foreground }]}>₹10<Text style={{ fontSize: 14, color: colors.mutedForeground }}> / month</Text></Text>
 
-          <View style={styles.featuresList}>
-            <FeatureItem text="1 AI Credit natively" />
-            <FeatureItem text="Trial Pipeline Execution" />
-            <FeatureItem text="Entry-level Analytics" />
-          </View>
-
-          <View style={{ alignItems: "center", marginBottom: 12 }}>
-            <Text style={{ fontSize: 10, color: colors.mutedForeground, textAlign: "center" }}>
-              Subscription renews automatically unless cancelled at least 24 hours before the end of the current billing period.
-            </Text>
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", marginTop: 6 }}>
-              <TouchableOpacity onPress={() => Linking.openURL('https://www.prepassist.in/privacy-policy')}>
-                <Text style={{ fontSize: 10, color: "#0ea5e9", textDecorationLine: "underline" }}>Privacy Policy</Text>
-              </TouchableOpacity>
-              <Text style={{ fontSize: 10, color: colors.mutedForeground, marginHorizontal: 6 }}>•</Text>
-              <TouchableOpacity onPress={() => Linking.openURL(Platform.OS === 'ios' ? 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/' : 'https://www.prepassist.in/terms')}>
-                <Text style={{ fontSize: 10, color: "#0ea5e9", textDecorationLine: "underline" }}>Terms of Use</Text>
-              </TouchableOpacity>
+            <View style={styles.featuresList}>
+              <FeatureItem text="1 AI Credit natively" />
+              <FeatureItem text="Trial Pipeline Execution" />
+              <FeatureItem text="Entry-level Analytics" />
             </View>
+
+            <View style={{ alignItems: "center", marginBottom: 12 }}>
+              <Text style={{ fontSize: 10, color: colors.mutedForeground, textAlign: "center" }}>
+                Subscription renews automatically unless cancelled at least 24 hours before the end of the current billing period.
+              </Text>
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", marginTop: 6 }}>
+                <TouchableOpacity onPress={() => Linking.openURL('https://www.prepassist.in/privacy-policy')}>
+                  <Text style={{ fontSize: 10, color: "#0ea5e9", textDecorationLine: "underline" }}>Privacy Policy</Text>
+                </TouchableOpacity>
+                <Text style={{ fontSize: 10, color: colors.mutedForeground, marginHorizontal: 6 }}>•</Text>
+                <TouchableOpacity onPress={() => Linking.openURL(Platform.OS === 'ios' ? 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/' : 'https://www.prepassist.in/terms')}>
+                  <Text style={{ fontSize: 10, color: "#0ea5e9", textDecorationLine: "underline" }}>Terms of Use</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+            <TouchableOpacity style={[styles.btn, { backgroundColor: "#0ea5e9" }]} onPress={() => handleUpgrade("Starter")}>
+              <Text style={styles.btnText}>Unlock Starter</Text>
+            </TouchableOpacity>
           </View>
-          <TouchableOpacity style={[styles.btn, { backgroundColor: "#0ea5e9" }]} onPress={() => handleUpgrade("Starter")}>
-            <Text style={styles.btnText}>Unlock Starter</Text>
-          </TouchableOpacity>
-        </View>
+        )}
 
         {/* Pro Tier */}
         <View style={[styles.planCard, { backgroundColor: colors.card, borderColor: "#6366F1", shadowColor: "#6366F1", shadowOpacity: 0.2, shadowRadius: 20, marginTop: 24 }]}>
@@ -457,18 +459,20 @@ export default function UpgradeScreen() {
           <Text style={[styles.topupDesc, { color: colors.mutedForeground }]}>Buy instant non-expiring AI Credit bundles for one-off extraction workloads.</Text>
 
           <View style={styles.topupTabs}>
-            {[1, 40, 100, 260].map(amt => (
-              <TouchableOpacity
-                key={amt}
-                onPress={() => setSelectedPack(amt)}
-                style={[styles.topupTab, {
-                  backgroundColor: selectedPack === amt ? "#6366F1" : colors.background,
-                  borderColor: selectedPack === amt ? "#6366F1" : colors.border
-                }]}
-              >
-                <Text style={[styles.topupTabText, { color: selectedPack === amt ? "#fff" : colors.mutedForeground }]}>{amt}</Text>
-              </TouchableOpacity>
-            ))}
+            {[1, 40, 100, 260]
+              .filter(amt => amt !== 1 || __DEV__)
+              .map(amt => (
+                <TouchableOpacity
+                  key={amt}
+                  onPress={() => setSelectedPack(amt)}
+                  style={[styles.topupTab, {
+                    backgroundColor: selectedPack === amt ? "#6366F1" : colors.background,
+                    borderColor: selectedPack === amt ? "#6366F1" : colors.border
+                  }]}
+                >
+                  <Text style={[styles.topupTabText, { color: selectedPack === amt ? "#fff" : colors.mutedForeground }]}>{amt}</Text>
+                </TouchableOpacity>
+              ))}
           </View>
 
           <View style={styles.topupFooter}>

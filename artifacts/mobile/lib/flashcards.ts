@@ -1,4 +1,4 @@
-import { collection, getDocs, query, where } from "firebase/firestore";
+import { collection, getDocs, query, where, limit } from "firebase/firestore";
 import { db } from "./firebase";
 
 export interface Flashcard {
@@ -14,7 +14,8 @@ export async function fetchFlashcards(language: "English" | "Hindi", limitCount:
   try {
     const q = query(
       collection(db, "flashcards"),
-      where("language", "==", language)
+      where("language", "==", language),
+      limit(50)
     );
     const snap = await getDocs(q);
     

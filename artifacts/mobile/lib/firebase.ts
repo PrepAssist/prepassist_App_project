@@ -1,5 +1,5 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
-import { initializeFirestore, getFirestore } from "firebase/firestore";
+import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 import { getAuth, initializeAuth, getReactNativePersistence } from "firebase/auth";
 import ReactNativeAsyncStorage from "@react-native-async-storage/async-storage";
@@ -40,10 +40,15 @@ if (!getApps().length) {
   app = getApp();
 }
 
-// Initialize Firebase services
+// Initialize Firebase services with high-speed persistent offline local caching
 let dbInstance;
 if (isNewApp) {
-  dbInstance = initializeFirestore(app, { experimentalForceLongPolling: true });
+  dbInstance = initializeFirestore(app, { 
+    experimentalForceLongPolling: true,
+    localCache: persistentLocalCache({
+      tabManager: persistentMultipleTabManager()
+    })
+  });
 } else {
   dbInstance = getFirestore(app);
 }

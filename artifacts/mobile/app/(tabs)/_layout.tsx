@@ -22,7 +22,7 @@ function NativeTabLayout() {
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="unlimited">
         <Icon sf={{ default: "book", selected: "book.fill" }} />
-        <Label>Unlimited</Label>
+        <Label>Prelims</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="quiz">
         <Icon
@@ -112,7 +112,7 @@ function ClassicTabLayout() {
         <Tabs.Screen
           name="unlimited"
           options={{
-            title: "Unlimited",
+            title: "Prelims",
             tabBarIcon: ({ color }) =>
               isIOS ? (
                 <SymbolView name="book" tintColor={color} size={24} />

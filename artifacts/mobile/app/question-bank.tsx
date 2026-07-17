@@ -12,9 +12,10 @@ import {
   View,
   Modal,
   ScrollView,
+  Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { collection, query, where, getDocs, Timestamp, doc, getDoc, setDoc, updateDoc, onSnapshot } from "firebase/firestore";
+import { collection, query, where, getDocs, Timestamp, doc, getDoc, setDoc, updateDoc, onSnapshot, limit, startAfter, getCountFromServer } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -51,91 +52,219 @@ export default function QuestionBankScreen() {
   const [solvedTimestamps, setSolvedTimestamps] = useState<Record<string, number>>({});
   const [showAnalytics, setShowAnalytics] = useState(false);
 
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [lastDocSnapshot, setLastDocSnapshot] = useState<any>(null);
+  const [hasMore, setHasMore] = useState(true);
+  const [loadingNext, setLoadingNext] = useState(false);
+  const [totalQuestionsCount, setTotalQuestionsCount] = useState<number | null>(null);
+
+  const [selectedDateQuestions, setSelectedDateQuestions] = useState<Question[] | null>(null);
+  const [loadingHistoryQuestions, setLoadingHistoryQuestions] = useState(false);
+  const [selectedDateStr, setSelectedDateStr] = useState<string | null>(null);
+
+  const handleViewDateQuestions = async (blockTs: number, dateStr: string) => {
+    setLoadingHistoryQuestions(true);
+    setSelectedDateStr(dateStr);
+    try {
+      const ids = Object.keys(solvedTimestamps).filter(qid => {
+        const ts = solvedTimestamps[qid];
+        const date = new Date(ts);
+        date.setHours(0, 0, 0, 0);
+        return date.getTime() === blockTs;
+      });
+
+      const qList = await Promise.all(
+        ids.map(async (id) => {
+          const docRef = doc(db, "question_bank", id);
+          const docSnap = await getDoc(docRef);
+          if (docSnap.exists()) {
+            return { id: docSnap.id, ...docSnap.data() } as Question;
+          }
+          return null;
+        })
+      );
+      
+      setSelectedDateQuestions(qList.filter(q => q !== null) as Question[]);
+    } catch (err) {
+      console.error("Failed to fetch history questions:", err);
+    } finally {
+      setLoadingHistoryQuestions(false);
+    }
+  };
+
+  const fetchInitialQuestions = async (currentRevealed: Record<string, boolean>) => {
+    setLoading(true);
+    setCurrentIndex(0);
+    try {
+      const countQuery = query(
+        collection(db, "question_bank"),
+        where("language", "==", language)
+      );
+      getCountFromServer(countQuery).then(snap => {
+        setTotalQuestionsCount(snap.data().count);
+      }).catch(err => console.error("Failed to fetch count:", err));
+
+      let loadedQuestions: Question[] = [];
+      let tempLastDocSnapshot: any = null;
+      let tempHasMore = true;
+      
+      let currentQuery = query(
+        collection(db, "question_bank"),
+        where("language", "==", language),
+        limit(50)
+      );
+
+      while (loadedQuestions.length < 15 && tempHasMore) {
+        const querySnapshot = await getDocs(currentQuery);
+        const fetched = querySnapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        })) as Question[];
+
+        if (querySnapshot.docs.length > 0) {
+          tempLastDocSnapshot = querySnapshot.docs[querySnapshot.docs.length - 1];
+        } else {
+          tempLastDocSnapshot = null;
+        }
+        tempHasMore = querySnapshot.docs.length === 50;
+
+        // Filter out solved questions
+        const unsolved = fetched.filter(q => !currentRevealed[q.id!]);
+        loadedQuestions = [...loadedQuestions, ...unsolved];
+
+        if (tempHasMore && tempLastDocSnapshot) {
+          currentQuery = query(
+            collection(db, "question_bank"),
+            where("language", "==", language),
+            startAfter(tempLastDocSnapshot),
+            limit(50)
+          );
+        } else {
+          break;
+        }
+      }
+
+      setQuestions(loadedQuestions);
+      setLastDocSnapshot(tempLastDocSnapshot);
+      setHasMore(tempHasMore);
+    } catch (err) {
+      console.error("Failed to fetch initial questions:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchNextPage = async () => {
+    if (!lastDocSnapshot || loadingNext || !hasMore) return;
+    setLoadingNext(true);
+    try {
+      let loadedQuestions: Question[] = [];
+      let tempLastDocSnapshot = lastDocSnapshot;
+      let tempHasMore = hasMore;
+
+      let currentQuery = query(
+        collection(db, "question_bank"),
+        where("language", "==", language),
+        startAfter(tempLastDocSnapshot),
+        limit(50)
+      );
+
+      while (loadedQuestions.length < 15 && tempHasMore) {
+        const querySnapshot = await getDocs(currentQuery);
+        const fetched = querySnapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        })) as Question[];
+
+        if (querySnapshot.docs.length > 0) {
+          tempLastDocSnapshot = querySnapshot.docs[querySnapshot.docs.length - 1];
+        }
+        tempHasMore = querySnapshot.docs.length === 50;
+
+        // Filter out solved questions
+        const unsolved = fetched.filter(q => !revealedAnswers[q.id!]);
+        loadedQuestions = [...loadedQuestions, ...unsolved];
+
+        if (tempHasMore) {
+          currentQuery = query(
+            collection(db, "question_bank"),
+            where("language", "==", language),
+            startAfter(tempLastDocSnapshot),
+            limit(50)
+          );
+        } else {
+          break;
+        }
+      }
+
+      if (loadedQuestions.length > 0) {
+        setQuestions(prev => [...prev, ...loadedQuestions]);
+        setLastDocSnapshot(tempLastDocSnapshot);
+        setCurrentIndex(prev => prev + 1);
+      } else {
+        Alert.alert("End of Questions", "You have reached the end of the question bank.");
+      }
+      setHasMore(tempHasMore);
+    } catch (err) {
+      console.error("Failed to fetch next page:", err);
+    } finally {
+      setLoadingNext(false);
+    }
+  };
+
+  const handleNextQuestion = async () => {
+    if (currentIndex < questions.length - 1) {
+      setCurrentIndex(currentIndex + 1);
+    } else {
+      if (hasMore) {
+        await fetchNextPage();
+      } else {
+        Alert.alert("End of Questions", "You have reached the end of the question bank.");
+      }
+    }
+  };
+
   useEffect(() => {
     let mounted = true;
     let unsubscribeSnapshot = () => {};
-    setLoading(true);
 
-    (async () => {
-      try {
-        let data: Question[] = [];
-        if (memoryCache[language]) {
-          data = memoryCache[language];
-        } else {
-          const q = query(
-            collection(db, "question_bank"),
-            where("language", "==", language)
-          );
-          const querySnapshot = await getDocs(q);
-
-          data = querySnapshot.docs.map((doc) => ({
-            id: doc.id,
-            ...doc.data(),
-          })) as Question[];
-          memoryCache[language] = data;
-        }
-
-        let pastRevealed: Record<string, boolean> = {};
-        let pastSelected: Record<string, string> = {};
-        let pastTimestamps: Record<string, number> = {};
-
-        if (user?.uid) {
-           const progressRef = doc(db, "users", user.uid, "progress", "questionBank");
-           const progressSnap = await getDoc(progressRef);
-           if (progressSnap.exists()) {
-             const progressData = progressSnap.data();
-             if (progressData.revealedAnswers) pastRevealed = progressData.revealedAnswers;
-             if (progressData.selectedOptions) pastSelected = progressData.selectedOptions;
-             if (progressData.solvedTimestamps) pastTimestamps = progressData.solvedTimestamps;
-             
-             // Fix legacy bug: missing timestamps for revealed answers
-             let patched = false;
-             for (const qid of Object.keys(pastRevealed)) {
-                 if (!pastTimestamps[qid]) {
-                     pastTimestamps[qid] = Date.now();
-                     patched = true;
-                 }
-             }
-             if (patched) {
-                 await setDoc(progressRef, { solvedTimestamps: pastTimestamps }, { merge: true }).catch(() => {});
-             }
-           }
-
-           unsubscribeSnapshot = onSnapshot(progressRef, (snap) => {
-             if (snap.exists() && mounted) {
-               const p = snap.data();
-               setRevealedAnswers(p.revealedAnswers || {});
-               setSelectedOptions(p.selectedOptions || {});
-               setSolvedTimestamps(p.solvedTimestamps || {});
-             }
-           });
-        }
-
-        if (mounted) {
-           setRevealedAnswers(pastRevealed);
-           setSelectedOptions(pastSelected);
-           setSolvedTimestamps(pastTimestamps);
-        }
-
-        const solved = data.filter(q => pastRevealed[q.id!]);
-        let unsolved = data.filter(q => !pastRevealed[q.id!]);
-        unsolved = unsolved.sort(() => Math.random() - 0.5);
-
-        if (mounted) {
-          setQuestions([...solved, ...unsolved]);
-        }
-      } catch (err) {
-        console.error("Failed to fetch global questions:", err);
-      } finally {
-        if (mounted) setLoading(false);
+    const loadData = async () => {
+      let rev = {};
+      if (user?.uid) {
+         const progressRef = doc(db, "users", user.uid, "progress", "questionBank");
+         const progressSnap = await getDoc(progressRef);
+         if (progressSnap.exists() && mounted) {
+           const p = progressSnap.data();
+           rev = p.revealedAnswers || {};
+           setRevealedAnswers(rev);
+           setSelectedOptions(p.selectedOptions || {});
+           setSolvedTimestamps(p.solvedTimestamps || {});
+         }
       }
-    })();
+      if (mounted) {
+        await fetchInitialQuestions(rev);
+      }
+    };
+
+    loadData();
+
+    if (user?.uid) {
+       const progressRef = doc(db, "users", user.uid, "progress", "questionBank");
+       unsubscribeSnapshot = onSnapshot(progressRef, (snap) => {
+         if (snap.exists() && mounted) {
+           const p = snap.data();
+           setRevealedAnswers(p.revealedAnswers || {});
+           setSelectedOptions(p.selectedOptions || {});
+           setSolvedTimestamps(p.solvedTimestamps || {});
+         }
+       });
+    }
 
     return () => {
       mounted = false;
       unsubscribeSnapshot();
     };
-  }, [language, user?.uid]);
+  }, [user?.uid, language]);
 
   const handleSelectOption = (questionId: string, option: string) => {
     if (revealedAnswers[questionId]) return;
@@ -228,7 +357,7 @@ export default function QuestionBankScreen() {
       >
         <View style={styles.cardHeaderRow}>
           <Text style={[styles.cardIndexText, { color: colors.textMuted }]}>
-            Question {index + 1} of {questions.length}
+            Question {index + 1}
           </Text>
           {isRevealed && (
             <View style={[styles.completedBadge, { backgroundColor: 'rgba(16, 185, 129, 0.1)' }]}>
@@ -295,37 +424,118 @@ export default function QuestionBankScreen() {
           <View style={{ backgroundColor: colors.background, borderTopLeftRadius: 32, borderTopRightRadius: 32, padding: 24, maxHeight: '80%' }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Feather name="bar-chart-2" size={24} color={colors.primary} />
-                <Text style={{ fontSize: 20, fontFamily: 'Inter-Black', color: colors.text }}>Daily Analytics</Text>
+                {selectedDateQuestions ? (
+                  <TouchableOpacity onPress={() => setSelectedDateQuestions(null)} style={{ padding: 8, marginRight: 4 }}>
+                    <Feather name="arrow-left" size={20} color={colors.text} />
+                  </TouchableOpacity>
+                ) : (
+                  <Feather name="bar-chart-2" size={24} color={colors.primary} />
+                )}
+                <Text style={{ fontSize: 20, fontFamily: 'Inter-Black', color: colors.text }}>
+                  {selectedDateQuestions ? "Solved Items" : "Daily Analytics"}
+                </Text>
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <View style={{ backgroundColor: colors.primary + '15', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 }}>
-                  <Text style={{ color: colors.primary, fontFamily: 'Inter-Bold', fontSize: 14 }}>Total {timestamps.length} Solved</Text>
-                </View>
-                <TouchableOpacity onPress={() => setShowAnalytics(false)} style={{ padding: 8, backgroundColor: colors.card, borderRadius: 16 }}>
+                {!selectedDateQuestions && (
+                  <View style={{ backgroundColor: colors.primary + '15', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 }}>
+                    <Text style={{ color: colors.primary, fontFamily: 'Inter-Bold', fontSize: 14 }}>Total {timestamps.length} Solved</Text>
+                  </View>
+                )}
+                <TouchableOpacity onPress={() => { setShowAnalytics(false); setSelectedDateQuestions(null); }} style={{ padding: 8, backgroundColor: colors.card, borderRadius: 16 }}>
                    <Feather name="x" size={20} color={colors.text} />
                 </TouchableOpacity>
               </View>
             </View>
             <ScrollView showsVerticalScrollIndicator={false}>
-              {Object.keys(blocks).length === 0 ? (
-                <Text style={{ color: colors.textMuted, fontFamily: 'Inter-Medium', textAlign: 'center', marginTop: 20 }}>No questions solved yet.</Text>
+              {loadingHistoryQuestions ? (
+                <View style={{ padding: 40, alignItems: 'center' }}>
+                  <ActivityIndicator size="large" color={colors.primary} />
+                </View>
+              ) : selectedDateQuestions ? (
+                selectedDateQuestions.length === 0 ? (
+                  <Text style={{ color: colors.textMuted, fontFamily: 'Inter-Medium', textAlign: 'center', marginTop: 20 }}>No details available.</Text>
+                ) : (
+                  selectedDateQuestions.map((item, idx) => {
+                    const isCorrect = selectedOptions[item.id!] === item.correctAnswer;
+                    return (
+                      <View key={item.id} style={{ marginBottom: 20, padding: 16, backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.border }}>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                          <Text style={{ fontSize: 11, fontFamily: 'Inter-Bold', color: colors.textMuted }}>
+                            QUESTION {idx + 1}
+                          </Text>
+                          <View style={{ backgroundColor: isCorrect ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 }}>
+                            <Text style={{ fontSize: 9, fontFamily: 'Inter-Black', color: isCorrect ? '#10B981' : '#EF4444' }}>
+                              {isCorrect ? "CORRECT" : "INCORRECT"}
+                            </Text>
+                          </View>
+                        </View>
+                        <Text style={{ fontSize: 14, fontFamily: 'Inter-Bold', color: colors.text, marginBottom: 16, lineHeight: 20 }}>
+                          {item.question}
+                        </Text>
+                        
+                        <View style={{ gap: 8, marginBottom: 12 }}>
+                          {['A', 'B', 'C', 'D'].map(key => {
+                            const optText = item[`option${key}` as keyof Question];
+                            const isSel = selectedOptions[item.id!] === key;
+                            const isAns = item.correctAnswer === key;
+                            
+                            let bg = colors.background;
+                            let border = colors.border;
+                            let txt = colors.text;
+
+                            if (isAns) {
+                              bg = 'rgba(16, 185, 129, 0.1)';
+                              border = '#10B981';
+                              txt = '#10B981';
+                            } else if (isSel) {
+                              bg = 'rgba(239, 68, 68, 0.1)';
+                              border = '#EF4444';
+                              txt = '#EF4444';
+                            }
+
+                            return (
+                              <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 10, borderWidth: 1, borderColor: border, backgroundColor: bg }}>
+                                <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 1, borderColor: border, alignItems: 'center', justifyContent: 'center' }}>
+                                  <Text style={{ fontSize: 10, fontFamily: 'Inter-Bold', color: txt }}>{key}</Text>
+                                </View>
+                                <Text style={{ flex: 1, fontSize: 12, fontFamily: 'Inter-Medium', color: colors.text }}>{optText}</Text>
+                              </View>
+                            );
+                          })}
+                        </View>
+
+                        <View style={{ padding: 10, backgroundColor: colors.background, borderRadius: 10, borderLeftWidth: 3, borderLeftColor: colors.primary, marginTop: 8 }}>
+                          <Text style={{ fontSize: 10, fontFamily: 'Inter-Black', color: colors.primary, textTransform: 'uppercase', marginBottom: 2 }}>Explanation</Text>
+                          <Text style={{ fontSize: 12, fontFamily: 'Inter-Medium', color: colors.text, lineHeight: 18 }}>{item.explanation}</Text>
+                        </View>
+                      </View>
+                    );
+                  })
+                )
               ) : (
-                Object.keys(blocks).sort((a, b) => Number(b) - Number(a)).map(blockTs => {
-                  const date = new Date(Number(blockTs));
-                  const dateStr = date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
-                  return (
-                    <View key={blockTs} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-                      <View>
-                        <Text style={{ fontFamily: 'Inter-Bold', fontSize: 16, color: colors.text, marginBottom: 4 }}>{blocks[Number(blockTs)]} Questions Solved</Text>
-                        <Text style={{ fontFamily: 'Inter-Medium', fontSize: 12, color: colors.textMuted }}>{dateStr}</Text>
-                      </View>
-                      <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primary + '20', alignItems: 'center', justifyContent: 'center' }}>
-                         <Feather name="check-circle" size={16} color={colors.primary} />
-                      </View>
-                    </View>
-                  );
-                })
+                Object.keys(blocks).length === 0 ? (
+                  <Text style={{ color: colors.textMuted, fontFamily: 'Inter-Medium', textAlign: 'center', marginTop: 20 }}>No questions solved yet.</Text>
+                ) : (
+                  Object.keys(blocks).sort((a, b) => Number(b) - Number(a)).map(blockTs => {
+                    const date = new Date(Number(blockTs));
+                    const dateStr = date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+                    return (
+                      <TouchableOpacity
+                        key={blockTs}
+                        onPress={() => handleViewDateQuestions(Number(blockTs), dateStr)}
+                        style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.border }}
+                      >
+                        <View>
+                          <Text style={{ fontFamily: 'Inter-Bold', fontSize: 16, color: colors.text, marginBottom: 4 }}>{blocks[Number(blockTs)]} Questions Solved</Text>
+                          <Text style={{ fontFamily: 'Inter-Medium', fontSize: 12, color: colors.textMuted }}>{dateStr}</Text>
+                        </View>
+                        <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primary + '20', alignItems: 'center', justifyContent: 'center' }}>
+                           <Feather name="chevron-right" size={16} color={colors.primary} />
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })
+                )
               )}
             </ScrollView>
           </View>
@@ -383,10 +593,49 @@ export default function QuestionBankScreen() {
             </TouchableOpacity>
           </View>
           
-          <TouchableOpacity onPress={() => setShowAnalytics(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.primary + '15', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20 }}>
-            <Feather name="clock" size={16} color={colors.primary} />
-            <Text style={{ fontFamily: 'Inter-Bold', fontSize: 13, color: colors.primary }}>History</Text>
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <TouchableOpacity 
+              onPress={async () => {
+                Alert.alert(
+                  "Reset Progress",
+                  "Are you sure you want to reset all question progress? This will clear your options and scores.",
+                  [
+                    { text: "Cancel", style: "cancel" },
+                    { 
+                      text: "Reset", 
+                      style: "destructive",
+                      onPress: async () => {
+                        if (user?.uid) {
+                           try {
+                             const progressRef = doc(db, "users", user.uid, "progress", "questionBank");
+                             await updateDoc(progressRef, {
+                               revealedAnswers: {},
+                               selectedOptions: {},
+                               solvedTimestamps: {}
+                             });
+                           } catch(e) {}
+                        }
+                        setRevealedAnswers({});
+                        setSelectedOptions({});
+                        setSolvedTimestamps({});
+                        setCurrentIndex(0);
+                        Alert.alert("Progress Reset", "Your question bank progress has been reset.");
+                      }
+                    }
+                  ]
+                );
+              }} 
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(239, 68, 68, 0.1)', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20 }}
+            >
+              <Feather name="refresh-cw" size={14} color="#EF4444" />
+              <Text style={{ fontFamily: 'Inter-Bold', fontSize: 13, color: '#EF4444' }}>Reset</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity onPress={() => setShowAnalytics(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.primary + '15', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20 }}>
+              <Feather name="clock" size={16} color={colors.primary} />
+              <Text style={{ fontFamily: 'Inter-Bold', fontSize: 13, color: colors.primary }}>History</Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         {questions.length > 0 && (
@@ -414,50 +663,43 @@ export default function QuestionBankScreen() {
           </Text>
         </View>
       ) : (
-        <FlatList
-          data={questions}
-          keyExtractor={(item) => item.id!}
-          renderItem={({ item, index }) => renderCard({ item, index })}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-          ListFooterComponent={() => {
-            if (questions.length > 0 && Object.keys(revealedAnswers).length === questions.length) {
-              return (
-                <TouchableOpacity
-                  style={{
-                    backgroundColor: colors.text,
-                    padding: 16,
-                    borderRadius: 16,
-                    alignItems: 'center',
-                    flexDirection: 'row',
-                    justifyContent: 'center',
-                    gap: 8,
-                    marginTop: 10,
-                  }}
-                  onPress={async () => {
-                    if (user?.uid) {
-                       try {
-                         const progressRef = doc(db, "users", user.uid, "progress", "questionBank");
-                         await updateDoc(progressRef, {
-                           revealedAnswers: {},
-                           selectedOptions: {}
-                         });
-                       } catch(e) {}
-                    }
-                    const shuffled = [...questions].sort(() => Math.random() - 0.5);
-                    setQuestions(shuffled);
-                    setRevealedAnswers({});
-                    setSelectedOptions({});
-                  }}
-                >
-                  <Text style={{ fontFamily: 'Inter-Bold', color: colors.background, fontSize: 16 }}>Restart Question Bank</Text>
-                  <Feather name="refresh-cw" size={20} color={colors.background} />
-                </TouchableOpacity>
-              );
-            }
-            return null;
-          }}
-        />
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
+          {questions[currentIndex] && renderCard({ item: questions[currentIndex], index: currentIndex })}
+          
+          {/* Navigation Controls */}
+          <View style={[styles.navigationContainer, { borderColor: colors.border }]}>
+            <TouchableOpacity
+              onPress={() => {
+                if (currentIndex > 0) setCurrentIndex(currentIndex - 1);
+              }}
+              disabled={currentIndex === 0}
+              style={[
+                styles.navButtonTextOnly,
+                currentIndex === 0 && { opacity: 0.4 }
+              ]}
+            >
+              <Feather name="arrow-left" size={18} color={colors.text} style={{ marginRight: 6 }} />
+              <Text style={[styles.navText, { color: colors.text }]}>Back</Text>
+            </TouchableOpacity>
+
+            <Text style={[styles.indicatorText, { color: colors.textMuted }]}>
+              {currentIndex + 1} of {totalQuestionsCount !== null ? Math.max(questions.length, totalQuestionsCount - Object.keys(revealedAnswers).length) : questions.length}
+            </Text>
+
+            <TouchableOpacity
+              onPress={handleNextQuestion}
+              disabled={loadingNext}
+              style={styles.navButtonTextOnly}
+            >
+              <Text style={[styles.navText, { color: colors.text }]}>Next</Text>
+              {loadingNext ? (
+                <ActivityIndicator size="small" color={colors.primary} style={{ marginLeft: 6 }} />
+              ) : (
+                <Feather name="arrow-right" size={18} color={colors.text} style={{ marginLeft: 6 }} />
+              )}
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
       )}
       {renderAnalyticsModal()}
     </View>
@@ -630,5 +872,27 @@ const styles = StyleSheet.create({
   badgeText: {
     fontSize: 11,
     fontFamily: "Inter-Bold",
+  },
+  navigationContainer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    borderTopWidth: 1,
+    paddingTop: 16,
+    marginTop: 20,
+  },
+  navButtonTextOnly: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+  },
+  navText: {
+    fontFamily: "Inter-Bold",
+    fontSize: 15,
+  },
+  indicatorText: {
+    fontFamily: "Inter-Bold",
+    fontSize: 14,
   },
 });
