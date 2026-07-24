@@ -121,9 +121,7 @@ export function usePushNotifications() {
           if (type === EventType.PRESS) {
             console.log('User interacted with Notifee notification:', detail.notification);
             const route = detail.notification?.data?.route;
-            if (typeof route === 'string') {
-              router.push(route as any);
-            }
+            safeNavigate(route, router);
           }
         });
       } catch (err) {
@@ -136,9 +134,7 @@ export function usePushNotifications() {
       unsubscribeOnNotificationOpenedApp = messaging().onNotificationOpenedApp((remoteMessage: any) => {
         console.log('User interacted with Firebase background notification:', remoteMessage);
         const route = remoteMessage.data?.route;
-        if (typeof route === 'string') {
-          router.push(route as any);
-        }
+        safeNavigate(route, router);
       });
     } catch (err) {
       console.log('onNotificationOpenedApp error:', err);
@@ -150,11 +146,9 @@ export function usePushNotifications() {
         if (remoteMessage) {
           console.log('User interacted with Firebase terminated notification:', remoteMessage);
           const route = remoteMessage.data?.route;
-          if (typeof route === 'string') {
-            setTimeout(() => {
-              router.push(route as any);
-            }, 500);
-          }
+          setTimeout(() => {
+            safeNavigate(route, router);
+          }, 500);
         }
       }).catch((err: any) => console.log('getInitialNotification catch:', err));
     } catch (err) {
