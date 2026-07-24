@@ -34,6 +34,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import { useNotesSync, type NoteUpdate } from "@/hooks/useNotesSync";
+import cacheManager from "@/lib/cacheManager";
 import {
   notesExtractOcr,
   notesExtractDocument,
@@ -904,56 +905,69 @@ INSTRUCTIONS:
         }
       });
 
-      const formData = new FormData();
-      formData.append("pdf", {
-        uri: asset.uri,
-        name: asset.name,
-        type: asset.mimeType || 'application/pdf',
-      } as any);
-      formData.append("job_id", jobId);
-      
-      const combinedSubjects = [...allSubjects.core, ...allSubjects.optional];
-      formData.append("allowed_subjects", combinedSubjects.join(", "));
+      // Check File-Level PDF Split Cache
+      const splitCacheKey = `pdf_split_cache_${user.uid}_${asset.name}_${asset.size}`;
+      let data = await cacheManager.get<any>(splitCacheKey);
 
-      const apiUrl = process.env.EXPO_PUBLIC_EXTRACTOR_API_URL;
-      
-      // 4-minute hard timeout
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 4 * 60 * 1000);
+      if (!data) {
+        const formData = new FormData();
+        formData.append("pdf", {
+          uri: asset.uri,
+          name: asset.name,
+          type: asset.mimeType || 'application/pdf',
+        } as any);
+        formData.append("job_id", jobId);
+        
+        const combinedSubjects = [...allSubjects.core, ...allSubjects.optional];
+        formData.append("allowed_subjects", combinedSubjects.join(", "));
 
-      let response: Response;
-      try {
-        response = await fetch(`${apiUrl}/api/extract/advanced/pdf-split`, {
-           method: "POST",
-           body: formData,
-           signal: controller.signal,
-        });
-      } finally {
-        clearTimeout(timeoutId);
-        unsubProgress(); // stop listening after request completes
-      }
+        const apiUrl = process.env.EXPO_PUBLIC_EXTRACTOR_API_URL;
+        
+        // 4-minute hard timeout
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 4 * 60 * 1000);
 
-      const resText = await response.text();
-      if (!response.ok) {
-         let errMsg = "AI PDF Extraction failed.";
-         try {
-            const errData = JSON.parse(resText);
-            errMsg = errData.detail || errMsg;
-         } catch (e) {
-            errMsg = `${errMsg} ${resText.slice(0, 150)}`;
-         }
-         throw new Error(errMsg);
+        let response: Response;
+        try {
+          response = await fetch(`${apiUrl}/api/extract/advanced/pdf-split`, {
+             method: "POST",
+             body: formData,
+             signal: controller.signal,
+          });
+        } finally {
+          clearTimeout(timeoutId);
+          unsubProgress();
+        }
+
+        const resText = await response.text();
+        if (!response.ok) {
+           let errMsg = "AI PDF Extraction failed.";
+           try {
+              const errData = JSON.parse(resText);
+              errMsg = errData.detail || errMsg;
+           } catch (e) {
+              errMsg = `${errMsg} ${resText.slice(0, 150)}`;
+           }
+           throw new Error(errMsg);
+        }
+
+        try {
+           data = JSON.parse(resText);
+        } catch (e) {
+           throw new Error(`JSON Parse error: ${resText.slice(0, 150)}`);
+        }
+
+        if (data && data.chunks && Object.keys(data.chunks).length > 0) {
+          await cacheManager.set(splitCacheKey, data, 7 * 24 * 60 * 60 * 1000);
+        }
+      } else {
+        setExtractingProgressValue(100);
+        setExtractingProgress("Loaded chunks from instant cache!");
       }
 
       setExtractingProgressValue(95);
       setExtractingProgress("Saving chunks to your vault...");
       
-      let data: any;
-      try {
-         data = JSON.parse(resText);
-      } catch (e) {
-         throw new Error(`JSON Parse error: ${resText.slice(0, 150)}`);
-      }
       const chunks = data.chunks || {};
 
       if (!chunks || Object.keys(chunks).length === 0) {

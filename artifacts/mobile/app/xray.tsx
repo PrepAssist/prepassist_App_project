@@ -27,6 +27,7 @@ import { getStorage, ref, uploadBytes } from "firebase/storage";
 import { doc, onSnapshot } from "firebase/firestore";
 import { getFunctions, httpsCallable } from "firebase/functions";
 import { uploadDocumentAPI, xrayProcessFileAPI } from "@/lib/api";
+import cacheManager from "@/lib/cacheManager";
 
 export default function XRayScreen() {
   const colors = useColors();
@@ -130,13 +131,22 @@ export default function XRayScreen() {
         return;
       }
 
-      // Cloud Analysis: Upload to FastAPI Backend
-      const apiResponse = await xrayProcessFileAPI(
-          selectedFile.uri,
-          selectedFile.name,
-          selectedFile.type,
-          subject
-      );
+      // Check File-Level X-Ray Cache
+      const fileCacheKey = `xray_file_analysis_${user.uid}_${selectedFile.name}_${subject || 'gen'}`;
+      let apiResponse = await cacheManager.get<any>(fileCacheKey);
+
+      if (!apiResponse) {
+        // Cloud Analysis: Upload to FastAPI Backend
+        apiResponse = await xrayProcessFileAPI(
+            selectedFile.uri,
+            selectedFile.name,
+            selectedFile.type,
+            subject
+        );
+        if (apiResponse) {
+          await cacheManager.set(fileCacheKey, apiResponse, 7 * 24 * 60 * 60 * 1000);
+        }
+      }
       
       setParsedData(apiResponse);
       setTextReadyData({ extractedSentences: [apiResponse.extracted_text] });

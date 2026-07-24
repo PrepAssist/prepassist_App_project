@@ -26,6 +26,7 @@ import { auth, db, storage } from "@/lib/firebase";
 import { doc, setDoc, updateDoc, increment, onSnapshot } from "firebase/firestore";
 import { ref, uploadBytesResumable } from "firebase/storage";
 import { extractQuizAPI_RN } from "@/lib/api";
+import cacheManager from "@/lib/cacheManager";
 
 const MAX_OPTIONS = [50, 100, 150] as const;
 
@@ -126,58 +127,72 @@ export default function PdfQuizScreen() {
 
     setProcessing(true);
     setQuizProgress(5);
-    setQuizProgressText("Uploading PDF to AI Engine...");
+    setQuizProgressText("Checking extraction cache...");
     try {
       const userId = auth.currentUser?.uid;
       if (!userId) throw new Error("Must be logged in.");
 
-      // Generate job_id and subscribe to real backend progress via Firestore
-      const jobId = `quiz_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-      const jobRef = doc(db, "extraction_jobs", jobId);
-      const unsubProgress = onSnapshot(jobRef, (snap) => {
-        if (!snap.exists()) return;
-        const d = snap.data();
-        if (typeof d?.progress === 'number') setQuizProgress(d.progress);
-        if (typeof d?.status === 'string') setQuizProgressText(d.status);
-      });
+      // Check File-Level Extraction Cache
+      const fileCacheKey = `pdf_quiz_extract_${userId}_${pdfName || 'doc'}_${pdfUri.split('/').pop()}`;
+      let questions = await cacheManager.get<any[]>(fileCacheKey);
 
-      // Call FastAPI Extractor natively (bypassing Firebase Cloud Functions)
-      let response: any;
-      try {
-        response = await extractQuizAPI_RN(pdfUri, pdfName || "upload.pdf", "English", jobId);
-      } finally {
-        unsubProgress();
-      }
-      const rawQuestions = response.results || [];
-
-      // Remove maxQuestions cap to allow at least 100 or more questions to appear natively
-      const cappedRaw = rawQuestions;
-      const questions = cappedRaw.map((q) => {
-        const mappedOptions = Array.isArray(q.options) 
-           ? q.options.map((o: any) => o.text || String(o)) 
-           : [];
-           
-        let correctIndex = 0;
-        if (q.correctOptionId) {
-            const idx = Array.isArray(q.options) ? q.options.findIndex((o: any) => o.id === q.correctOptionId) : -1;
-            if (idx !== -1) {
-                correctIndex = idx;
-            } else if (typeof q.correctOptionId === 'string' && q.correctOptionId.length === 1) {
-                correctIndex = q.correctOptionId.charCodeAt(0) - 97; // 'a' is 0
-            }
-        }
+      if (!questions || !questions.length) {
+        setQuizProgressText("Uploading document to AI Engine...");
         
-        return {
-           id: Math.random().toString(36).substring(7),
-           prompt: q.questionText || q.prompt || "Question",
-           options: mappedOptions,
-           correctIndex: Math.max(0, correctIndex),
-           explanation: q.explanation || "No explanation provided.",
-           subtopic: q.subtopic || "Generated"
-        };
-      });
+        // Generate job_id and subscribe to real backend progress via Firestore
+        const jobId = `quiz_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+        const jobRef = doc(db, "extraction_jobs", jobId);
+        const unsubProgress = onSnapshot(jobRef, (snap) => {
+          if (!snap.exists()) return;
+          const d = snap.data();
+          if (typeof d?.progress === 'number') setQuizProgress(d.progress);
+          if (typeof d?.status === 'string') setQuizProgressText(d.status);
+        });
 
-      if (!questions.length) {
+        // Call FastAPI Extractor natively
+        let response: any;
+        try {
+          response = await extractQuizAPI_RN(pdfUri, pdfName || "upload.pdf", "English", jobId);
+        } finally {
+          unsubProgress();
+        }
+        const rawQuestions = response.results || [];
+        
+        questions = rawQuestions.map((q: any) => {
+          const mappedOptions = Array.isArray(q.options) 
+             ? q.options.map((o: any) => o.text || String(o)) 
+             : [];
+             
+          let correctIndex = 0;
+          if (q.correctOptionId) {
+              const idx = Array.isArray(q.options) ? q.options.findIndex((o: any) => o.id === q.correctOptionId) : -1;
+              if (idx !== -1) {
+                  correctIndex = idx;
+              } else if (typeof q.correctOptionId === 'string' && q.correctOptionId.length === 1) {
+                  correctIndex = q.correctOptionId.charCodeAt(0) - 97;
+              }
+          }
+          
+          return {
+             id: Math.random().toString(36).substring(7),
+             prompt: q.questionText || q.prompt || "Question",
+             options: mappedOptions,
+             correctIndex: Math.max(0, correctIndex),
+             explanation: q.explanation || "No explanation provided.",
+             subtopic: q.subtopic || "Generated"
+          };
+        });
+
+        // Store extracted questions in cache for 7 days
+        if (questions && questions.length > 0) {
+          await cacheManager.set(fileCacheKey, questions, 7 * 24 * 60 * 60 * 1000);
+        }
+      } else {
+        setQuizProgress(100);
+        setQuizProgressText("Loaded from instant cache!");
+      }
+
+      if (!questions || !questions.length) {
         Alert.alert(
           "No questions found",
           "The AI couldn't find any MCQs in this PDF. Make sure it contains text-based questions (not a scanned image).",

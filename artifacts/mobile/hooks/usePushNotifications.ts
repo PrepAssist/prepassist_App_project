@@ -4,46 +4,80 @@ import { doc, setDoc, arrayUnion } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'expo-router';
-import messaging from '@react-native-firebase/messaging';
-import notifee, { AndroidImportance, EventType } from '@notifee/react-native';
 
-// Firebase background message handler (Must be outside of React lifecycle)
-messaging().setBackgroundMessageHandler(async remoteMessage => {
-  console.log('Firebase background message received:', remoteMessage);
-});
+let firebaseApp: any = null;
+let messaging: any = null;
+let notifee: any = null;
+let AndroidImportance: any = null;
+let EventType: any = null;
+
+try {
+  firebaseApp = require('@react-native-firebase/app').default;
+  messaging = require('@react-native-firebase/messaging').default;
+} catch (e) {
+  console.log('React Native Firebase module unavailable:', e);
+}
+
+try {
+  const notifeeModule = require('@notifee/react-native');
+  notifee = notifeeModule.default;
+  AndroidImportance = notifeeModule.AndroidImportance;
+  EventType = notifeeModule.EventType;
+} catch (e) {
+  console.log('Notifee module unavailable:', e);
+}
+
+// Register background message handler if Firebase Messaging is available natively
+if (Platform.OS !== 'web' && messaging && firebaseApp && firebaseApp.apps && firebaseApp.apps.length > 0) {
+  try {
+    messaging().setBackgroundMessageHandler(async (remoteMessage: any) => {
+      console.log('Firebase background message received:', remoteMessage);
+    });
+  } catch (e) {
+    console.log('Error setting background message handler:', e);
+  }
+}
 
 async function registerForPushNotificationsAsync() {
   let deviceToken;
 
-  if (Platform.OS === 'android') {
-    await notifee.createChannel({
-      id: 'default',
-      name: 'Default Channel',
-      importance: AndroidImportance.HIGH,
-      vibration: true,
-    });
+  if (Platform.OS === 'web' || !messaging) {
+    return { deviceToken: undefined };
+  }
+
+  if (Platform.OS === 'android' && notifee && AndroidImportance) {
+    try {
+      await notifee.createChannel({
+        id: 'default',
+        name: 'Default Channel',
+        importance: AndroidImportance.HIGH,
+        vibration: true,
+      });
+    } catch (err) {
+      console.log('notifee channel error:', err);
+    }
   }
 
   let authStatus = -1;
   try {
-    // Request permission for React Native Firebase (required for iOS)
     authStatus = await messaging().requestPermission();
-    // Also request for notifee (for local notifications)
-    await notifee.requestPermission();
+    if (notifee) {
+      await notifee.requestPermission();
+    }
   } catch (err) {
     console.log('Firebase requestPermission error:', err);
   }
   
   const enabled =
-    authStatus === messaging.AuthorizationStatus.AUTHORIZED ||
-    authStatus === messaging.AuthorizationStatus.PROVISIONAL;
+    messaging.AuthorizationStatus &&
+    (authStatus === messaging.AuthorizationStatus.AUTHORIZED ||
+     authStatus === messaging.AuthorizationStatus.PROVISIONAL);
 
   if (!enabled) {
     console.log('Failed to get push token for push notification! User denied permission.');
   }
 
   try {
-    // Gets the true FCM token using React Native Firebase (works perfectly on iOS and Android)
     deviceToken = await messaging().getToken();
     console.log('True FCM Token:', deviceToken);
   } catch (e) {
@@ -58,11 +92,14 @@ export function usePushNotifications() {
   const router = useRouter();
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || Platform.OS === 'web' || !messaging) return;
+
+    let unsubscribeNotifee: (() => void) | undefined;
+    let unsubscribeOnNotificationOpenedApp: (() => void) | undefined;
+    let unsubscribeOnMessage: (() => void) | undefined;
 
     registerForPushNotificationsAsync().then(async (tokens) => {
       if (tokens && tokens.deviceToken && user?.uid) {
-        // Save the push tokens to Firestore
         try {
           const userRef = doc(db, 'users', user.uid);
           const updateData: any = {
@@ -75,73 +112,88 @@ export function usePushNotifications() {
           console.error('Error saving FCM token to Firestore:', error);
         }
       }
-    });
+    }).catch(err => console.log('registerForPushNotificationsAsync catch:', err));
 
     // Notifee Listener for FOREGROUND notification taps
-    const unsubscribeNotifee = notifee.onForegroundEvent(({ type, detail }) => {
-      switch (type) {
-        case EventType.PRESS:
-          console.log('User interacted with Notifee notification:', detail.notification);
-          const route = detail.notification?.data?.route;
-          if (typeof route === 'string') {
-            router.push(route as any);
+    if (notifee && EventType) {
+      try {
+        unsubscribeNotifee = notifee.onForegroundEvent(({ type, detail }: any) => {
+          if (type === EventType.PRESS) {
+            console.log('User interacted with Notifee notification:', detail.notification);
+            const route = detail.notification?.data?.route;
+            if (typeof route === 'string') {
+              router.push(route as any);
+            }
           }
-          break;
+        });
+      } catch (err) {
+        console.log('notifee onForegroundEvent error:', err);
       }
-    });
+    }
 
     // Firebase Listener for when app is running in background and user clicks notification
-    const unsubscribeOnNotificationOpenedApp = messaging().onNotificationOpenedApp(remoteMessage => {
-      console.log('User interacted with Firebase background notification:', remoteMessage);
-      const route = remoteMessage.data?.route;
-      if (typeof route === 'string') {
-        router.push(route as any);
-      }
-    });
-
-    // Firebase Listener for when app is completely terminated and user clicks notification
-    messaging().getInitialNotification().then(remoteMessage => {
-      if (remoteMessage) {
-        console.log('User interacted with Firebase terminated notification:', remoteMessage);
+    try {
+      unsubscribeOnNotificationOpenedApp = messaging().onNotificationOpenedApp((remoteMessage: any) => {
+        console.log('User interacted with Firebase background notification:', remoteMessage);
         const route = remoteMessage.data?.route;
         if (typeof route === 'string') {
-          // Add a small delay to ensure navigation tree is ready on cold boot
-          setTimeout(() => {
-            router.push(route as any);
-          }, 500);
+          router.push(route as any);
         }
-      }
-    });
+      });
+    } catch (err) {
+      console.log('onNotificationOpenedApp error:', err);
+    }
 
-    // Firebase Listener for FOREGROUND messages (app is actively open)
-    // By default, FCM does not show a banner in the foreground. We manually trigger a local one.
-    const unsubscribeOnMessage = messaging().onMessage(async remoteMessage => {
-      console.log('Firebase foreground message received:', remoteMessage);
-      if (remoteMessage.notification) {
-        const channelId = await notifee.createChannel({
-          id: 'default',
-          name: 'Default Channel',
-          importance: AndroidImportance.HIGH,
-        });
+    // Firebase Listener for when app is completely terminated and user clicks notification
+    try {
+      messaging().getInitialNotification().then((remoteMessage: any) => {
+        if (remoteMessage) {
+          console.log('User interacted with Firebase terminated notification:', remoteMessage);
+          const route = remoteMessage.data?.route;
+          if (typeof route === 'string') {
+            setTimeout(() => {
+              router.push(route as any);
+            }, 500);
+          }
+        }
+      }).catch((err: any) => console.log('getInitialNotification catch:', err));
+    } catch (err) {
+      console.log('getInitialNotification try catch:', err);
+    }
 
-        await notifee.displayNotification({
-          title: remoteMessage.notification.title,
-          body: remoteMessage.notification.body,
-          android: {
-            channelId,
-            pressAction: {
-              id: 'default',
+    // Firebase Listener for FOREGROUND messages
+    try {
+      unsubscribeOnMessage = messaging().onMessage(async (remoteMessage: any) => {
+        console.log('Firebase foreground message received:', remoteMessage);
+        if (remoteMessage.notification && notifee && AndroidImportance) {
+          const channelId = await notifee.createChannel({
+            id: 'default',
+            name: 'Default Channel',
+            importance: AndroidImportance.HIGH,
+          });
+
+          await notifee.displayNotification({
+            title: remoteMessage.notification.title,
+            body: remoteMessage.notification.body,
+            android: {
+              channelId,
+              smallIcon: 'ic_launcher',
+              pressAction: { id: 'default' },
             },
-          },
-          data: remoteMessage.data,
-        });
-      }
-    });
+            data: remoteMessage.data,
+          });
+        }
+      });
+    } catch (err) {
+      console.log('onMessage error:', err);
+    }
 
     return () => {
-      unsubscribeNotifee();
-      unsubscribeOnNotificationOpenedApp();
-      unsubscribeOnMessage();
+      if (unsubscribeNotifee) unsubscribeNotifee();
+      if (unsubscribeOnNotificationOpenedApp) unsubscribeOnNotificationOpenedApp();
+      if (unsubscribeOnMessage) unsubscribeOnMessage();
     };
   }, [user]);
 }
+
+export default usePushNotifications;

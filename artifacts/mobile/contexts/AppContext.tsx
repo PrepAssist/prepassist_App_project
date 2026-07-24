@@ -7,7 +7,7 @@ import React, {
   useState,
   useRef,
 } from "react";
-import { AppState } from "react-native";
+import { AppState as RNAppState } from "react-native";
 
 export type VaultDocument = {
   id: string;
@@ -223,6 +223,7 @@ function uid() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
 }
 
+import cacheManager from "../lib/cacheManager";
 import { auth } from "../lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
 import { 
@@ -277,13 +278,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (user) {
         setUserNameState(user.displayName || "Aspirant");
         
-        // Start real-time listeners for Notes, Chats, and Articles
+        // 1. Instant Cache Hydration (SWR Pattern)
+        cacheManager.get<TrackerNote[]>(`notes_${user.uid}`).then(c => c && setTrackerNotes(c));
+        cacheManager.get<QuizAttempt[]>(`quizzes_${user.uid}`).then(c => c && setQuizzes(c));
+        cacheManager.get<MainsEvaluation[]>(`evaluations_${user.uid}`).then(c => c && setEvaluations(c));
+        cacheManager.get<VaultDocument[]>(`docs_${user.uid}`).then(c => c && setDocuments(c));
+
+        // 2. Start real-time listeners for Notes, Chats, and Articles
         unsubscribeNotes = subscribeUserNotes(user.uid, (notesData) => {
           setTrackerNotes(notesData);
+          cacheManager.set(`notes_${user.uid}`, notesData);
         });
         unsubscribeChats = subscribeUserChats(user.uid, (chatsData) => {
           setDocuments(chatsData.docs);
           setChats(chatsData.chats);
+          cacheManager.set(`docs_${user.uid}`, chatsData.docs);
         });
         unsubscribeArticles = subscribeUserArticles(user.uid, (articlesData) => {
           setSavedArticles(articlesData);
@@ -303,8 +312,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           ]);
 
           setQuizzes(quizzesData);
+          cacheManager.set(`quizzes_${user.uid}`, quizzesData);
+
           setMindmaps(mindmapsData);
+          
           setEvaluations(evaluationsData);
+          cacheManager.set(`evaluations_${user.uid}`, evaluationsData);
+
           setWeeklyStudyData(studyData);
         } catch (error) {
           console.error("Firebase sync failed:", error);
@@ -363,9 +377,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
 
     // Initialize if active immediately
-    handleStateChange(AppState.currentState);
+    handleStateChange(RNAppState.currentState);
     
-    const subscription = AppState.addEventListener("change", handleStateChange);
+    const subscription = RNAppState.addEventListener("change", handleStateChange);
     return () => {
       subscription.remove();
       if (activeIntervalRef.current) {
