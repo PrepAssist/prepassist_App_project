@@ -1,3 +1,25 @@
+> ## 📌 Codebase Migration History
+>
+> | Milestone | Commit | Details |
+> |-----------|--------|---------|
+> | **Last Expo commit** | [`21872fc`](https://github.com/vamsigdv-prepassist/prepassist_App_project/commit/21872fc) | Final state of the Expo (managed workflow) codebase |
+> | **React Native starts** | [`023baa6`](https://github.com/vamsigdv-prepassist/prepassist_App_project/commit/023baa6) | Full replacement with bare React Native (Native_App) |
+>
+> ### 🔁 Recovering Old Expo Files
+> The old Expo code is **permanently preserved in git history** and fully recoverable at any time:
+> ```bash
+> # Recover a single file from the last Expo commit
+> git checkout 21872fc -- app/screens/notes.tsx
+>
+> # Recover the entire Expo codebase at once
+> git checkout 21872fc -- .
+>
+> # View all files that existed in the Expo commit
+> git show --stat 21872fc
+> ```
+
+---
+
 This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
 
 # Getting Started
