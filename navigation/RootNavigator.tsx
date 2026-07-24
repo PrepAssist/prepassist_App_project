@@ -1,0 +1,95 @@
+import React from 'react';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+
+import MainTabs from './MainTabs';
+
+// Import all screens
+import IndexScreen from '../screens/index';
+import LoginScreen from '../screens/login';
+import OnboardingScreen from '../screens/onboarding';
+import VerifyEmailScreen from '../screens/verify-email';
+import AccountScreen from '../screens/account';
+import AiMentorScreen from '../screens/ai-mentor';
+import ArticlesScreen from '../screens/articles';
+import CalendarScreen from '../screens/calendar';
+import CloudVaultScreen from '../screens/cloud-vault';
+import CreditLedgerScreen from '../screens/credit-ledger';
+import CurrentAffairsScreen from '../screens/current-affairs';
+import EvaluateMainsScreen from '../screens/evaluate-mains';
+import MainsBankScreen from '../screens/mains-bank';
+import MindmapsScreen from '../screens/mindmaps';
+import NotesScreen from '../screens/notes';
+import PaymentSuccessScreen from '../screens/payment-success';
+import PaymentsScreen from '../screens/payments';
+import PdfQuizScreen from '../screens/pdf-quiz';
+import PricingScreen from '../screens/pricing';
+import PrivacyPolicyScreen from '../screens/privacy-policy';
+import ProfileScreen from '../screens/profile';
+import ProgressScreen from '../screens/progress';
+import QuestionBankScreen from '../screens/question-bank';
+import QuizSessionScreen from '../screens/quiz-session';
+import RagNotesScreen from '../screens/rag-notes';
+import RawNotesScreen from '../screens/raw-notes';
+import SettingsScreen from '../screens/settings';
+import TelemetryScreen from '../screens/telemetry';
+import TermsAndConditionsScreen from '../screens/terms-and-conditions';
+import TransmissionsScreen from '../screens/transmissions';
+import UpgradeScreen from '../screens/upgrade';
+import VersionScreen from '../screens/version';
+import WeakAreasScreen from '../screens/weak-areas';
+import XrayScreen from '../screens/xray';
+import VaultChatSessionScreen from '../screens/vault-chat-session';
+import MainsResultDetailScreen from '../screens/mains-result-detail';
+import { usePushNotifications } from '../hooks/usePushNotifications';
+
+const Stack = createNativeStackNavigator();
+
+export default function RootNavigator() {
+  usePushNotifications();
+
+  return (
+    <Stack.Navigator initialRouteName="Index" screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="Index" component={IndexScreen} />
+      <Stack.Screen name="Login" component={LoginScreen} />
+      <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+      <Stack.Screen name="VerifyEmail" component={VerifyEmailScreen} />
+      
+      {/* Tabs */}
+      <Stack.Screen name="Tabs" component={MainTabs} />
+      
+      {/* Other Screens */}
+      <Stack.Screen name="Account" component={AccountScreen} />
+      <Stack.Screen name="AiMentor" component={AiMentorScreen} />
+      <Stack.Screen name="Articles" component={ArticlesScreen} />
+      <Stack.Screen name="Calendar" component={CalendarScreen} />
+      <Stack.Screen name="CloudVault" component={CloudVaultScreen} />
+      <Stack.Screen name="CreditLedger" component={CreditLedgerScreen} />
+      <Stack.Screen name="CurrentAffairs" component={CurrentAffairsScreen} />
+      <Stack.Screen name="EvaluateMains" component={EvaluateMainsScreen} />
+      <Stack.Screen name="MainsBank" component={MainsBankScreen} />
+      <Stack.Screen name="Mindmaps" component={MindmapsScreen} />
+      <Stack.Screen name="Notes" component={NotesScreen} />
+      <Stack.Screen name="PaymentSuccess" component={PaymentSuccessScreen} />
+      <Stack.Screen name="Payments" component={PaymentsScreen} />
+      <Stack.Screen name="PdfQuiz" component={PdfQuizScreen} />
+      <Stack.Screen name="Pricing" component={PricingScreen} />
+      <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
+      <Stack.Screen name="Profile" component={ProfileScreen} />
+      <Stack.Screen name="Progress" component={ProgressScreen} />
+      <Stack.Screen name="QuestionBank" component={QuestionBankScreen} />
+      <Stack.Screen name="QuizSession" component={QuizSessionScreen} />
+      <Stack.Screen name="RagNotes" component={RagNotesScreen} />
+      <Stack.Screen name="RawNotes" component={RawNotesScreen} />
+      <Stack.Screen name="Settings" component={SettingsScreen} />
+      <Stack.Screen name="Telemetry" component={TelemetryScreen} />
+      <Stack.Screen name="TermsAndConditions" component={TermsAndConditionsScreen} />
+      <Stack.Screen name="Transmissions" component={TransmissionsScreen} />
+      <Stack.Screen name="Upgrade" component={UpgradeScreen} />
+      <Stack.Screen name="Version" component={VersionScreen} />
+      <Stack.Screen name="WeakAreas" component={WeakAreasScreen} />
+      <Stack.Screen name="Xray" component={XrayScreen} />
+      <Stack.Screen name="VaultChatSession" component={VaultChatSessionScreen} />
+      <Stack.Screen name="MainsResultDetail" component={MainsResultDetailScreen} />
+    </Stack.Navigator>
+  );
+}

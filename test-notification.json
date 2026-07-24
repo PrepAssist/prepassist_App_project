@@ -1,0 +1,11 @@
+{
+  "gcm.topic": "all",
+  "notification": {
+    "title": "PrepAssist Native 🚀",
+    "body": "Testing new transparent vector notification icon!",
+    "icon": "ic_notification"
+  },
+  "data": {
+    "route": "Index"
+  }
+}
