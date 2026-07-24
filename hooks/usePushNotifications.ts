@@ -83,15 +83,6 @@ async function registerForPushNotificationsAsync() {
       }
     }
 
-    // iOS requires explicit device registration before getToken()
-    if (Platform.OS === 'ios') {
-      try {
-        await messaging().registerDeviceForRemoteMessages();
-      } catch (err) {
-        console.log('[Push] registerDeviceForRemoteMessages error:', err);
-      }
-    }
-
     let authStatus = -1;
     try {
       authStatus = await Promise.race([
@@ -112,9 +103,13 @@ async function registerForPushNotificationsAsync() {
     }
 
     try {
+      // On iOS, give APNs auto-registration a moment to complete before fetching token
+      if (Platform.OS === 'ios') {
+        await new Promise(res => setTimeout(res, 1000));
+      }
       deviceToken = await Promise.race([
         messaging().getToken(),
-        new Promise<string | undefined>((res) => setTimeout(() => res(undefined), 2500))
+        new Promise<string | undefined>((res) => setTimeout(() => res(undefined), 5000))
       ]);
       if (deviceToken) {
         console.log('True FCM Token:', deviceToken);
