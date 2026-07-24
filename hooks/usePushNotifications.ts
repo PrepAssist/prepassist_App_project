@@ -83,6 +83,15 @@ async function registerForPushNotificationsAsync() {
       }
     }
 
+    // iOS requires explicit device registration before getToken()
+    if (Platform.OS === 'ios') {
+      try {
+        await messaging().registerDeviceForRemoteMessages();
+      } catch (err) {
+        console.log('[Push] registerDeviceForRemoteMessages error:', err);
+      }
+    }
+
     let authStatus = -1;
     try {
       authStatus = await Promise.race([
