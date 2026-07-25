@@ -1,7 +1,7 @@
 import Feather from 'react-native-vector-icons/Feather';
-import { reloadAppAsync } from "expo";
 import React, { useState } from "react";
 import {
+  DevSettings,
   Modal,
   Platform,
   Pressable,
@@ -27,7 +27,9 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
 
   const handleRestart = async () => {
     try {
-      await reloadAppAsync();
+      if (DevSettings && DevSettings.reload) {
+        DevSettings.reload();
+      }
     } catch (restartError) {
       console.error("Failed to restart app:", restartError);
       resetError();
