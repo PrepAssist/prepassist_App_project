@@ -442,7 +442,7 @@ export default function LoginScreen() {
           </TouchableOpacity>
 
           {/* Apple Sign In */}
-          {Platform.OS === "ios" && appleAuth.isSupported && (
+          {Platform.OS === "ios" && appleAuth.isSupported && AppleButton && (
             <AppleButton
               buttonStyle={systemScheme === 'dark' ? AppleButton.Style.WHITE : AppleButton.Style.BLACK}
               buttonType={AppleButton.Type.CONTINUE}
