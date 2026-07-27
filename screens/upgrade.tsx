@@ -417,7 +417,7 @@ export default function UpgradeScreen() {
         <View style={[styles.planCard, { backgroundColor: "rgba(14, 165, 233, 0.05)", borderColor: "rgba(14, 165, 233, 0.3)", marginTop: 24 }]}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
             <View style={{ paddingHorizontal: 10, paddingVertical: 4, backgroundColor: "rgba(14, 165, 233, 0.1)", borderRadius: 12, borderWidth: 1, borderColor: "rgba(14, 165, 233, 0.2)" }}>
-              <Text style={{ color: "#0ea5e9", fontSize: 10, fontFamily: "Inter_800ExtraBold", textTransform: "uppercase", letterSpacing: 1 }}>Storage Expansion</Text>
+              <Text style={{ color: "#0ea5e9", fontSize: 10, textTransform: "uppercase", letterSpacing: 1 }}>Storage Expansion</Text>
             </View>
           </View>
           <Text style={[styles.planName, { color: colors.foreground }]}>Cloud Vault Monthly</Text>
@@ -485,16 +485,16 @@ export default function UpgradeScreen() {
 
         {Platform.OS === "ios" && (
           <View style={{ marginTop: 24, paddingHorizontal: 10, alignItems: "center" }}>
-            <Text style={{ fontSize: 11, fontFamily: "Inter_500Medium", color: colors.mutedForeground, textAlign: "center", lineHeight: 16, marginBottom: 8 }}>
+            <Text style={{ fontSize: 11, color: colors.mutedForeground, textAlign: "center", lineHeight: 16, marginBottom: 8 }}>
               Subscription renews automatically unless cancelled at least 24 hours before the end of the current billing period.
             </Text>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", flexWrap: "wrap" }}>
               <TouchableOpacity onPress={() => Linking.openURL(Platform.OS === 'ios' ? 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/' : 'https://www.prepassist.in/terms')}>
-                <Text style={{ fontSize: 11, fontFamily: "Inter_600SemiBold", color: "#6366F1", textDecorationLine: "underline" }}>Terms of Use</Text>
+                <Text style={{ fontSize: 11, color: "#6366F1", textDecorationLine: "underline" }}>Terms of Use</Text>
               </TouchableOpacity>
               <Text style={{ fontSize: 11, color: colors.mutedForeground, marginHorizontal: 8 }}>•</Text>
               <TouchableOpacity onPress={() => Linking.openURL('https://www.prepassist.in/privacy-policy')}>
-                <Text style={{ fontSize: 11, fontFamily: "Inter_600SemiBold", color: "#6366F1", textDecorationLine: "underline" }}>Privacy Policy</Text>
+                <Text style={{ fontSize: 11, color: "#6366F1", textDecorationLine: "underline" }}>Privacy Policy</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -524,36 +524,36 @@ export default function UpgradeScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   header: { padding: 20, borderBottomWidth: 1, borderBottomColor: "rgba(150,150,150,0.1)", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  title: { fontSize: 24, fontFamily: "Inter_800ExtraBold" },
+  title: { fontSize: 24, },
   closeBtn: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   content: { padding: 20, paddingBottom: 60 },
   heroWrap: { alignItems: "center", paddingVertical: 24 },
-  heroTitle: { fontSize: 32, fontFamily: "Inter_800ExtraBold", marginBottom: 12, textAlign: "center", letterSpacing: -1 },
-  heroDesc: { fontSize: 15, fontFamily: "Inter_500Medium", textAlign: "center", lineHeight: 22, paddingHorizontal: 10 },
+  heroTitle: { fontSize: 32, marginBottom: 12, textAlign: "center", letterSpacing: -1 },
+  heroDesc: { fontSize: 15, textAlign: "center", lineHeight: 22, paddingHorizontal: 10 },
 
   planCard: { padding: 24, borderRadius: 24, borderWidth: 1, marginTop: 16, position: "relative" },
   popularBadge: { position: "absolute", top: -12, left: "50%", transform: [{ translateX: -40 }], backgroundColor: "#6366F1", paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12 },
-  popularText: { color: "#fff", fontSize: 10, fontFamily: "Inter_800ExtraBold", letterSpacing: 1 },
-  planName: { fontSize: 24, fontFamily: "Inter_800ExtraBold", marginBottom: 8, marginTop: 8 },
-  planDesc: { fontSize: 13, fontFamily: "Inter_600SemiBold", marginBottom: 24, lineHeight: 20 },
-  planPrice: { fontSize: 40, fontFamily: "Inter_800ExtraBold", letterSpacing: -1, marginBottom: 24 },
+  popularText: { color: "#fff", fontSize: 10, letterSpacing: 1 },
+  planName: { fontSize: 24, marginBottom: 8, marginTop: 8 },
+  planDesc: { fontSize: 13, marginBottom: 24, lineHeight: 20 },
+  planPrice: { fontSize: 40, letterSpacing: -1, marginBottom: 24 },
   featuresList: { gap: 16, marginBottom: 32 },
   featureRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  featureText: { fontSize: 14, fontFamily: "Inter_600SemiBold", flex: 1 },
+  featureText: { fontSize: 14, flex: 1 },
   btn: { width: "100%", paddingVertical: 16, borderRadius: 16, alignItems: "center" },
-  btnText: { color: "#fff", fontSize: 15, fontFamily: "Inter_700Bold", letterSpacing: 0.5 },
+  btnText: { color: "#fff", fontSize: 15, letterSpacing: 0.5 },
 
   topupSection: { marginTop: 32, padding: 24, borderRadius: 24, borderWidth: 1 },
-  topupTitle: { fontSize: 20, fontFamily: "Inter_800ExtraBold", marginBottom: 8 },
-  topupDesc: { fontSize: 13, fontFamily: "Inter_500Medium", marginBottom: 24, lineHeight: 20 },
+  topupTitle: { fontSize: 20, marginBottom: 8 },
+  topupDesc: { fontSize: 13, marginBottom: 24, lineHeight: 20 },
   topupTabs: { flexDirection: "row", gap: 8, marginBottom: 24 },
   topupTab: { flex: 1, paddingVertical: 16, borderRadius: 16, borderWidth: 1, alignItems: "center" },
-  topupTabText: { fontSize: 18, fontFamily: "Inter_800ExtraBold" },
+  topupTabText: { fontSize: 18, },
   topupFooter: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  topupLabel: { fontSize: 10, fontFamily: "Inter_800ExtraBold", color: "#94a3b8", letterSpacing: 1, marginBottom: 4 },
-  topupPrice: { fontSize: 28, fontFamily: "Inter_800ExtraBold" },
+  topupLabel: { fontSize: 10, color: "#94a3b8", letterSpacing: 1, marginBottom: 4 },
+  topupPrice: { fontSize: 28, },
   topupBtn: { backgroundColor: "#10B981", paddingHorizontal: 24, paddingVertical: 14, borderRadius: 16 },
-  topupBtnText: { color: "#fff", fontSize: 14, fontFamily: "Inter_700Bold" },
+  topupBtnText: { color: "#fff", fontSize: 14, },
   loadingOverlay: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: "rgba(0, 0, 0, 0.65)",
@@ -564,8 +564,7 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 16,
     fontSize: 16,
-    fontFamily: "Inter_700Bold",
-  },
+    },
   restoreBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -579,6 +578,5 @@ const styles = StyleSheet.create({
   },
   restoreBtnText: {
     fontSize: 14,
-    fontFamily: "Inter_600SemiBold",
-  }
+    }
 });

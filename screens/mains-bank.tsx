@@ -323,19 +323,16 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   heroPillText: {
-    fontFamily: "Inter_800ExtraBold",
     fontSize: 10,
     textTransform: "uppercase",
     letterSpacing: 1.5,
   },
   heroTitle: {
-    fontFamily: "Inter_900Black",
     fontSize: 34,
     letterSpacing: -1,
     marginBottom: 12,
   },
   heroSubtitle: {
-    fontFamily: "Inter_500Medium",
     fontSize: 15,
     lineHeight: 22,
     marginBottom: 24,
@@ -358,7 +355,6 @@ const styles = StyleSheet.create({
     borderColor: "transparent",
   },
   langBtnText: {
-    fontFamily: "Inter_700Bold",
     fontSize: 13,
   },
   centerBox: {
@@ -368,7 +364,6 @@ const styles = StyleSheet.create({
     marginTop: 20,
   },
   loadingText: {
-    fontFamily: "Inter_700Bold",
     fontSize: 11,
     textTransform: "uppercase",
     letterSpacing: 1,
@@ -381,12 +376,10 @@ const styles = StyleSheet.create({
     paddingVertical: 48,
   },
   emptyTitle: {
-    fontFamily: "Inter_800ExtraBold",
     fontSize: 20,
     marginBottom: 8,
   },
   emptySubtitle: {
-    fontFamily: "Inter_500Medium",
     fontSize: 13,
     textAlign: "center",
     lineHeight: 20,
@@ -406,7 +399,6 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
   },
   questionText: {
-    fontFamily: "Inter_700Bold",
     fontSize: 18,
     lineHeight: 26,
     paddingHorizontal: 20,
@@ -428,7 +420,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
   actionBtnText: {
-    fontFamily: "Inter_800ExtraBold",
     fontSize: 12,
     textTransform: "uppercase",
     letterSpacing: 0.5,
@@ -442,7 +433,6 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   actionBtnPrimaryText: {
-    fontFamily: "Inter_800ExtraBold",
     fontSize: 12,
     textTransform: "uppercase",
     letterSpacing: 0.5,
@@ -451,7 +441,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
   },
   answerText: {
-    fontFamily: "Inter_500Medium",
     fontSize: 15,
     lineHeight: 24,
     padding: 24,
@@ -464,7 +453,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
   },
   warningText: {
-    fontFamily: "Inter_800ExtraBold",
     fontSize: 9,
     textTransform: "uppercase",
     letterSpacing: 0.5,

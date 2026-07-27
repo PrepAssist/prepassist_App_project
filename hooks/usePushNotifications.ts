@@ -103,19 +103,29 @@ async function registerForPushNotificationsAsync() {
     }
 
     try {
-      // On iOS, give APNs auto-registration a moment to complete before fetching token
       if (Platform.OS === 'ios') {
-        await new Promise(res => setTimeout(res, 1000));
+        if (!messaging().isDeviceRegisteredForRemoteMessages) {
+          try {
+            await messaging().registerDeviceForRemoteMessages();
+          } catch (regErr) {
+            // iOS simulator cannot register for APNs remote messages
+            console.log('[Push] APNs registration skipped (expected on iOS simulator)');
+          }
+        }
       }
       deviceToken = await Promise.race([
         messaging().getToken(),
-        new Promise<string | undefined>((res) => setTimeout(() => res(undefined), 5000))
+        new Promise<string | undefined>((res) => setTimeout(() => res(undefined), 3000))
       ]);
       if (deviceToken) {
         console.log('True FCM Token:', deviceToken);
       }
-    } catch (e) {
-      console.log('Error getting push token:', e);
+    } catch (e: any) {
+      if (e?.code === 'messaging/unregistered' || e?.message?.includes('unregistered')) {
+        console.log('[Push] APNs token unavailable on iOS Simulator (requires physical iPhone with APNs profile).');
+      } else {
+        console.log('Error getting push token:', e);
+      }
     }
   } catch (err) {
     console.warn('registerForPushNotificationsAsync error:', err);

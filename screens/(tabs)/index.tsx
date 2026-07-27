@@ -6,6 +6,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   View,
@@ -258,10 +259,12 @@ export default function HomeScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
+      {/* Safe area top fill — ensures the status bar region matches the header bg */}
+      <View style={{ height: insets.top, backgroundColor: colors.background }} />
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
-          paddingTop: insets.top + (isWeb ? 67 : 8),
           paddingBottom: insets.bottom + (isWeb ? 110 : 100),
         }}
       >
@@ -391,12 +394,13 @@ export default function HomeScreen() {
 
         {/* Hero card */}
         <View style={{ paddingHorizontal: 20, marginTop: 8 }}>
-          <LinearGradient
-            colors={[colors.gradientStart, colors.gradientMid, colors.gradientEnd]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.heroCard}
-          >
+          <View style={[styles.heroCard, { overflow: 'hidden' }]}>
+            <LinearGradient
+              colors={[colors.gradientStart, colors.gradientMid, colors.gradientEnd]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFillObject}
+            />
             <View>
               <Pill
                 label="PrepAssist V2"
@@ -423,7 +427,7 @@ export default function HomeScreen() {
                 value={stats.focusArea}
               />
             </View>
-          </LinearGradient>
+          </View>
         </View>
 
         {/* Flashcard carousel */}
@@ -752,6 +756,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 20,
+    paddingTop: 8,
     paddingBottom: 16,
     gap: 12,
   },

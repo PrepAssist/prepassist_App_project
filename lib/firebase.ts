@@ -1,20 +1,25 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { initializeFirestore, getFirestore, memoryLocalCache } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
-import { getAuth, initializeAuth, getReactNativePersistence } from "firebase/auth";
+import * as authModule from "firebase/auth";
 import ReactNativeAsyncStorage from "./safeStorage";
 import { Platform } from "react-native";
+
+const { getAuth, initializeAuth } = authModule;
+const getReactNativePersistence = (authModule as any).getReactNativePersistence;
+
+declare const window: any;
 
 // CRITICAL: Firebase JS SDK auth module checks navigator.userAgent to determine
 // whether to use XMLHttpRequest or fetch. Without this, it fails with
 // auth/network-request-failed in Expo React Native environments.
 if (typeof window !== "undefined") {
-  if (!(window as any).navigator) (window as any).navigator = {};
-  if (!(window as any).navigator.userAgent) {
-    (window as any).navigator.userAgent = "ReactNative";
+  if (!window.navigator) window.navigator = {};
+  if (!window.navigator.userAgent) {
+    window.navigator.userAgent = "ReactNative";
   }
-  if (!(window as any).location) {
-    (window as any).location = { href: "http://localhost", origin: "http://localhost", protocol: "http:" };
+  if (!window.location) {
+    window.location = { href: "http://localhost", origin: "http://localhost", protocol: "http:" };
   }
 }
 if (typeof global !== "undefined") {

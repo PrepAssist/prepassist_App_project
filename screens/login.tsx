@@ -15,8 +15,9 @@ import {
   TouchableOpacity,
   useColorScheme,
   View,
+  StatusBar,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Alert } from "react-native";
 
 import { useAuth } from "@/contexts/AuthContext";
@@ -37,6 +38,7 @@ export default function LoginScreen() {
   const colors = useColors();
   const systemScheme = useColorScheme();
   const { signIn, signUp, signInWithGoogleIdToken, signInWithApple, resetPassword } = useAuth();
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
 
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
@@ -226,8 +228,8 @@ export default function LoginScreen() {
 
   if (signedUpOk) {
     return (
-      <SafeAreaView style={[s.root, { backgroundColor: colors.background }]} edges={["top", "bottom"]}>
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: 32, backgroundColor: colors.background }}>
+      <View style={[s.root, { backgroundColor: colors.background }]}>
+        <View style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: 32, paddingTop: Math.max(insets.top, 32), backgroundColor: colors.background }}>
           <View style={[s.successIcon, { backgroundColor: "#10B981" + "12", marginBottom: 32, width: 120, height: 120, borderRadius: 60 }]}>
             <Feather name="check" size={56} color="#10B981" />
           </View>
@@ -244,22 +246,28 @@ export default function LoginScreen() {
             <Text style={[s.btnText, { fontSize: 17 }]}>Sign In to Continue</Text>
           </TouchableOpacity>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={[s.root, { backgroundColor: colors.background }]} edges={["top", "bottom"]}>
+    <View style={[s.root, { backgroundColor: colors.background }]}>
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
       {/* Hero */}
-      <LinearGradient
-        colors={["#4F39F6", "#5B8DEF", "#06B6D4"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={s.hero}
-      >
+      <View style={{ width: "100%", paddingTop: Math.max(insets.top, 20) + 32, paddingBottom: 72, alignItems: "center", paddingHorizontal: 28 }}>
+        <LinearGradient
+          colors={["#4F39F6", "#5B8DEF", "#06B6D4"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFillObject}
+        />
+        <Image
+          source={require("@/assets/images/brand-logo-new.png")}
+          style={{ width: 48, height: 48, resizeMode: "contain", marginBottom: 8 }}
+        />
         <Text style={s.brand}>PrepAssist</Text>
         <Text style={s.heroSub}>UPSC Preparation Platform</Text>
-      </LinearGradient>
+      </View>
 
       <View style={s.card}>
         <ScrollView
@@ -370,13 +378,13 @@ export default function LoginScreen() {
 
           {mode === "signin" && (
             <TouchableOpacity onPress={() => { setMode("forgot"); setError(""); }} style={{ alignSelf: "flex-end", marginTop: 4 }}>
-              <Text style={{ color: colors.primary, fontSize: 13, fontFamily: "Inter_600SemiBold" }}>Forgot Password?</Text>
+              <Text style={{ color: colors.primary, fontSize: 13, }}>Forgot Password?</Text>
             </TouchableOpacity>
           )}
 
           {mode === "forgot" && (
             <TouchableOpacity onPress={() => { setMode("signin"); setError(""); }} style={{ alignSelf: "flex-end", marginTop: 4 }}>
-              <Text style={{ color: colors.mutedForeground, fontSize: 13, fontFamily: "Inter_600SemiBold" }}>Back to Sign In</Text>
+              <Text style={{ color: colors.mutedForeground, fontSize: 13, }}>Back to Sign In</Text>
             </TouchableOpacity>
           )}
 
@@ -462,27 +470,26 @@ export default function LoginScreen() {
           <View style={{ height: 40 }} />
         </ScrollView>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
   root: { flex: 1 },
   hero: {
+    width: "100%",
     paddingHorizontal: 28,
-    paddingTop: 48,
-    paddingBottom: 48,
     alignItems: "center",
   },
   brand: {
     fontSize: 32,
-    fontFamily: "Inter_800ExtraBold",
+    fontWeight: "800",
     color: "#fff",
     letterSpacing: -0.5,
   },
   heroSub: {
     fontSize: 13,
-    fontFamily: "Inter_500Medium",
+    fontWeight: "500",
     color: "rgba(255,255,255,0.75)",
     marginTop: 4,
   },
@@ -505,9 +512,9 @@ const s = StyleSheet.create({
     borderRadius: 9,
     alignItems: "center",
   },
-  modeBtnText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
-  title: { fontSize: 22, fontFamily: "Inter_700Bold", marginTop: 4 },
-  sub: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 19, marginBottom: 4 },
+  modeBtnText: { fontSize: 13, },
+  title: { fontSize: 22, marginTop: 4 },
+  sub: { fontSize: 13, lineHeight: 19, marginBottom: 4 },
   inputWrap: {
     flexDirection: "row",
     alignItems: "center",
@@ -517,7 +524,7 @@ const s = StyleSheet.create({
     height: 50,
   },
   inputIcon: { marginRight: 10 },
-  input: { flex: 1, fontFamily: "Inter_400Regular", fontSize: 15 },
+  input: { flex: 1, fontSize: 15 },
   eyeBtn: { padding: 4 },
   errorBox: {
     flexDirection: "row",
@@ -526,7 +533,7 @@ const s = StyleSheet.create({
     borderRadius: 10,
     padding: 10,
   },
-  errorText: { fontSize: 13, fontFamily: "Inter_500Medium", color: "#DC2626", flex: 1 },
+  errorText: { fontSize: 13, color: "#DC2626", flex: 1 },
   btn: {
     height: 56,
     borderRadius: 14,
@@ -534,10 +541,10 @@ const s = StyleSheet.create({
     justifyContent: "center",
     marginTop: 4,
   },
-  btnText: { color: "#fff", fontSize: 16, fontFamily: "Inter_700Bold" },
+  btnText: { color: "#fff", fontSize: 16, },
   dividerWrap: { flexDirection: "row", alignItems: "center", marginVertical: 8 },
   dividerLine: { flex: 1, height: StyleSheet.hairlineWidth },
-  dividerText: { marginHorizontal: 12, fontSize: 12, fontFamily: "Inter_600SemiBold", paddingHorizontal: 4 },
+  dividerText: { marginHorizontal: 12, fontSize: 12, paddingHorizontal: 4 },
   googleBtn: {
     height: 56,
     borderRadius: 14,
@@ -547,11 +554,11 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   googleIcon: { marginRight: 8 },
-  googleBtnText: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  googleBtnText: { fontSize: 16, },
   skipBtn: { alignItems: "center", paddingVertical: 10 },
-  skipText: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  skipText: { fontSize: 13, },
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 32, gap: 12 },
   successIcon: { width: 88, height: 88, borderRadius: 44, alignItems: "center", justifyContent: "center", marginBottom: 8 },
-  successTitle: { fontSize: 22, fontFamily: "Inter_700Bold" },
-  successSub: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center", lineHeight: 22 },
+  successTitle: { fontSize: 22, },
+  successSub: { fontSize: 14, textAlign: "center", lineHeight: 22 },
 });

@@ -11,6 +11,9 @@ import TabUnlimitedScreen from '../screens/(tabs)/unlimited';
 import TabQuizScreen from '../screens/(tabs)/quiz';
 import TabMoreScreen from '../screens/(tabs)/more';
 
+const tabScreensMap: Record<string, any> = {
+  TabHomeScreen, TabAdvanceScreen, TabUnlimitedScreen, TabQuizScreen, TabMoreScreen
+};
 const Tab = createBottomTabNavigator();
 
 export default function MainTabs() {

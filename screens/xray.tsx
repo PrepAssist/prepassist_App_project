@@ -138,6 +138,11 @@ export default function XRayScreen() {
       const fileCacheKey = `xray_file_analysis_${user.uid}_${selectedFile.name}_${subject || 'gen'}`;
       let apiResponse = await cacheManager.get<any>(fileCacheKey);
 
+      if (apiResponse && apiResponse.deep_dive && apiResponse.deep_dive.includes("I couldn't find relevant information")) {
+          apiResponse = null;
+          await cacheManager.remove(fileCacheKey);
+      }
+
       if (!apiResponse) {
         // Cloud Analysis: Upload to FastAPI Backend
         apiResponse = await xrayProcessFileAPI(
@@ -206,7 +211,7 @@ export default function XRayScreen() {
 
         {/* Subject Selector */}
         <View style={{ paddingHorizontal: 20, marginBottom: 20 }}>
-          <Text style={{ fontFamily: "Inter_700Bold", fontSize: 14, color: colors.foreground, marginBottom: 10 }}>Select Agent</Text>
+          <Text style={{ fontSize: 14, color: colors.foreground, marginBottom: 10 }}>Select Agent</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
             {CORE_SUBJECTS.map(subj => {
               const isSelected = subject === subj;
@@ -281,12 +286,13 @@ export default function XRayScreen() {
         </View>
 
         {/* Info */}
-        <LinearGradient
-          colors={["#312E81", "#1E1B4B"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={s.infoCard}
-        >
+        <View style={[s.infoCard, { overflow: 'hidden' }]}>
+          <LinearGradient
+            colors={["#312E81", "#1E1B4B"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFillObject}
+          />
           <View style={s.infoRow}>
             <Feather name="info" size={18} color="#A5B4FC" />
             <Text style={s.infoTitle}>How to Use</Text>
@@ -294,7 +300,7 @@ export default function XRayScreen() {
           <Text style={s.infoDesc}>
             Take a clear photo of your NCERT or UPSC textbook. Our semantic engine will read the text, find context in current affairs, and generate actionable prelims questions!
           </Text>
-        </LinearGradient>
+        </View>
       </ScrollView>
 
       {/* Result Modal */}
@@ -420,9 +426,9 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#C7D2FE",
   },
-  badgeText: { fontSize: 10, fontFamily: "Inter_800ExtraBold", color: "#4338CA", letterSpacing: 0.5 },
-  title: { fontSize: 26, fontFamily: "Inter_800ExtraBold", letterSpacing: -0.5 },
-  sub: { fontSize: 13, fontFamily: "Inter_500Medium", marginTop: 4, maxWidth: "90%", lineHeight: 20 },
+  badgeText: { fontSize: 10, color: "#4338CA", letterSpacing: 0.5 },
+  title: { fontSize: 26, letterSpacing: -0.5 },
+  sub: { fontSize: 13, marginTop: 4, maxWidth: "90%", lineHeight: 20 },
 
   card: {
     borderWidth: 1,
@@ -441,8 +447,8 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#F1F5F9",
   },
-  cardTitle: { fontSize: 20, fontFamily: "Inter_700Bold", marginBottom: 4 },
-  cardSub: { fontSize: 13, fontFamily: "Inter_500Medium", textAlign: "center", marginBottom: 24 },
+  cardTitle: { fontSize: 20, marginBottom: 4 },
+  cardSub: { fontSize: 13, textAlign: "center", marginBottom: 24 },
   btnRow: { flexDirection: "row", gap: 12, width: "100%" },
   actionBtn: {
     flex: 1,
@@ -453,7 +459,7 @@ const s = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
   },
-  actionBtnText: { color: "#fff", fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  actionBtnText: { color: "#fff", fontSize: 15, },
   previewBox: {
     flexDirection: "row",
     alignItems: "center",
@@ -465,7 +471,6 @@ const s = StyleSheet.create({
     borderWidth: 1,
   },
   fileName: {
-    fontFamily: "Inter_500Medium",
     fontSize: 14,
     lineHeight: 22,
   },
@@ -476,7 +481,6 @@ const s = StyleSheet.create({
     borderWidth: 1,
   },
   subjectChipText: {
-    fontFamily: "Inter_600SemiBold",
     fontSize: 13,
   },
   analyzeBtn: {
@@ -489,15 +493,15 @@ const s = StyleSheet.create({
     gap: 8,
     marginTop: 16,
   },
-  analyzeBtnText: { color: "#fff", fontSize: 16, fontFamily: "Inter_700Bold" },
+  analyzeBtnText: { color: "#fff", fontSize: 16, },
 
   infoCard: {
     borderRadius: 20,
     padding: 20,
   },
   infoRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 },
-  infoTitle: { color: "#A5B4FC", fontSize: 13, fontFamily: "Inter_800ExtraBold", textTransform: "uppercase", letterSpacing: 1 },
-  infoDesc: { color: "#E0E7FF", fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 22 },
+  infoTitle: { color: "#A5B4FC", fontSize: 13, textTransform: "uppercase", letterSpacing: 1 },
+  infoDesc: { color: "#E0E7FF", fontSize: 14, lineHeight: 22 },
 
   modalRoot: { flex: 1 },
   modalHeader: {
@@ -508,7 +512,7 @@ const s = StyleSheet.create({
     paddingVertical: 16,
     borderBottomWidth: 1,
   },
-  modalTitle: { fontSize: 18, fontFamily: "Inter_700Bold" },
+  modalTitle: { fontSize: 18, },
   closeBtn: { padding: 4 },
   modalScroll: { flex: 1 },
   modalContent: { padding: 20, paddingBottom: 60 },
@@ -520,12 +524,11 @@ const s = StyleSheet.create({
     marginBottom: 20,
     marginTop: 8,
   },
-  sectionTitle: { fontSize: 20, fontFamily: "Inter_800ExtraBold" },
-  sectionSub: { fontSize: 13, fontFamily: "Inter_500Medium", marginBottom: 16, marginTop: 4 },
+  sectionTitle: { fontSize: 20, },
+  sectionSub: { fontSize: 13, marginBottom: 16, marginTop: 4 },
   targetSequenceTitle: {
     color: "#A5B4FC",
     fontSize: 12,
-    fontFamily: "Inter_800ExtraBold",
     textTransform: "uppercase",
     letterSpacing: 1,
     marginBottom: 8,
@@ -533,21 +536,20 @@ const s = StyleSheet.create({
   targetSequenceText: {
     color: "#E0E7FF",
     fontSize: 15,
-    fontFamily: "Inter_400Regular",
     fontStyle: "italic",
     lineHeight: 24,
   },
   waitingBox: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16, backgroundColor: "rgba(79, 70, 229, 0.1)", borderRadius: 12, marginTop: 12 },
-  waitingText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  waitingText: { fontSize: 14, },
   analysisContainer: { marginTop: 12 },
 
   explainOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", padding: 20 },
   explainCard: { borderRadius: 24, padding: 20, borderWidth: 1, maxHeight: "80%", shadowColor: "#000", shadowOpacity: 0.2, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
   explainHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 16 },
-  explainTitle: { flex: 1, fontSize: 18, fontFamily: "Inter_700Bold" },
+  explainTitle: { flex: 1, fontSize: 18, },
   explainQuoteBox: { backgroundColor: "rgba(0,0,0,0.03)", padding: 12, borderRadius: 12, borderLeftWidth: 4, borderLeftColor: "#4F46E5", marginBottom: 16 },
-  explainQuote: { fontSize: 14, fontFamily: "Inter_400Regular", fontStyle: "italic", lineHeight: 20 },
+  explainQuote: { fontSize: 14, fontStyle: "italic", lineHeight: 20 },
   explainContentScroll: { flexGrow: 0 },
   explainLoading: { alignItems: "center", justifyContent: "center", paddingVertical: 40, gap: 16 },
-  explainLoadingText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  explainLoadingText: { fontSize: 14, },
 });

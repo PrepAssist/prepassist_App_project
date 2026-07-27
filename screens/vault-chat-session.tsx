@@ -126,7 +126,6 @@ export default function VaultChatScreen() {
           <Text
             style={{
               color: colors.foreground,
-              fontFamily: "Inter_700Bold",
               fontSize: 15,
               letterSpacing: -0.2,
             }}
@@ -179,7 +178,6 @@ export default function VaultChatScreen() {
               <Text
                 style={{
                   color: colors.foreground,
-                  fontFamily: "Inter_700Bold",
                   fontSize: 16,
                   textAlign: "center",
                   marginBottom: 6,
@@ -190,7 +188,6 @@ export default function VaultChatScreen() {
               <Text
                 style={{
                   color: colors.mutedForeground,
-                  fontFamily: "Inter_400Regular",
                   fontSize: 13,
                   textAlign: "center",
                   lineHeight: 19,
@@ -225,7 +222,6 @@ export default function VaultChatScreen() {
                 style={{
                   color:
                     item.role === "user" ? "#fff" : colors.foreground,
-                  fontFamily: "Inter_500Medium",
                   fontSize: 14.5,
                   lineHeight: 21,
                 }}
@@ -254,7 +250,6 @@ export default function VaultChatScreen() {
                 <Text
                   style={{
                     color: colors.mutedForeground,
-                    fontFamily: "Inter_500Medium",
                     fontSize: 13,
                   }}
                 >
@@ -291,7 +286,6 @@ export default function VaultChatScreen() {
                 <Text
                   style={{
                     color: colors.foreground,
-                    fontFamily: "Inter_500Medium",
                     fontSize: 12,
                   }}
                 >
@@ -329,7 +323,6 @@ export default function VaultChatScreen() {
               style={{
                 flex: 1,
                 color: colors.foreground,
-                fontFamily: "Inter_500Medium",
                 fontSize: 15,
                 paddingHorizontal: 16,
                 paddingVertical: 12,

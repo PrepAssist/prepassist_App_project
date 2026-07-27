@@ -11,11 +11,11 @@
 		13B07FBC1A68108700A75B9A /* AppDelegate.mm in Sources */ = {isa = PBXBuildFile; fileRef = 13B07FB01A68108700A75B9A /* AppDelegate.mm */; };
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
 		13B07FC11A68108700A75B9A /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = 13B07FB71A68108700A75B9A /* main.m */; };
-		51C6C41EAF07C88C787DA999 /* Pods_Native_App_Native_AppTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BF0D4850044EA8D0D5CB6211 /* Pods_Native_App_Native_AppTests.framework */; };
-		69EB22F6331C0CB4D902BDAF /* Pods_Native_App.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 97C9F2F2C857188079A5B9B0 /* Pods_Native_App.framework */; };
+		13B07FC31A68108700A75B9A /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FC21A68108700A75B9A /* GoogleService-Info.plist */; };
+		6F8B7F22C234977FA453E387 /* Pods_PrepAssist_PrepAssistTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8A8AC4DA574EB5B896682C30 /* Pods_PrepAssist_PrepAssistTests.framework */; };
 		7F100222D9B2CB69FDE2E991 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 32609FC4B12B66855A70AB66 /* PrivacyInfo.xcprivacy */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
-		13B07FC31A68108700A75B9A /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FC21A68108700A75B9A /* GoogleService-Info.plist */; };
+		D3BA89EE519FEB03CC0A2536 /* Pods_PrepAssist.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D18624EB6DB3AAE37947C156 /* Pods_PrepAssist.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -29,26 +29,30 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
-		00E356EE1AD99517003FC87E /* Native_AppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = Native_AppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		00E356EE1AD99517003FC87E /* PrepAssistTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PrepAssistTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		00E356F11AD99517003FC87E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		00E356F21AD99517003FC87E /* Native_AppTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = Native_AppTests.m; sourceTree = "<group>"; };
-		13B07F961A680F5B00A75B9A /* Native_App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Native_App.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		13B07F961A680F5B00A75B9A /* PrepAssist.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PrepAssist.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		13B07FAF1A68108700A75B9A /* AppDelegate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = AppDelegate.h; path = Native_App/AppDelegate.h; sourceTree = "<group>"; };
 		13B07FB01A68108700A75B9A /* AppDelegate.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; name = AppDelegate.mm; path = Native_App/AppDelegate.mm; sourceTree = "<group>"; };
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = Native_App/Images.xcassets; sourceTree = "<group>"; };
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = Native_App/Info.plist; sourceTree = "<group>"; };
 		13B07FB71A68108700A75B9A /* main.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = main.m; path = Native_App/main.m; sourceTree = "<group>"; };
 		13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = PrivacyInfo.xcprivacy; path = Native_App/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
-		32609FC4B12B66855A70AB66 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; name = PrivacyInfo.xcprivacy; path = Native_App/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		13B07FC21A68108700A75B9A /* GoogleService-Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = "GoogleService-Info.plist"; path = "Native_App/GoogleService-Info.plist"; sourceTree = "<group>"; };
+		32609FC4B12B66855A70AB66 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; name = PrivacyInfo.xcprivacy; path = Native_App/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		3B4392A12AC88292D35C810B /* Pods-Native_App.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Native_App.debug.xcconfig"; path = "Target Support Files/Pods-Native_App/Pods-Native_App.debug.xcconfig"; sourceTree = "<group>"; };
 		5709B34CF0A7D63546082F79 /* Pods-Native_App.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Native_App.release.xcconfig"; path = "Target Support Files/Pods-Native_App/Pods-Native_App.release.xcconfig"; sourceTree = "<group>"; };
 		5B7EB9410499542E8C5724F5 /* Pods-Native_App-Native_AppTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Native_App-Native_AppTests.debug.xcconfig"; path = "Target Support Files/Pods-Native_App-Native_AppTests/Pods-Native_App-Native_AppTests.debug.xcconfig"; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = Native_App/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		89C6BE57DB24E9ADA2F236DE /* Pods-Native_App-Native_AppTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Native_App-Native_AppTests.release.xcconfig"; path = "Target Support Files/Pods-Native_App-Native_AppTests/Pods-Native_App-Native_AppTests.release.xcconfig"; sourceTree = "<group>"; };
-		97C9F2F2C857188079A5B9B0 /* Pods_Native_App.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Native_App.framework; sourceTree = BUILT_PRODUCTS_DIR; };
-		BF0D4850044EA8D0D5CB6211 /* Pods_Native_App_Native_AppTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Native_App_Native_AppTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		8A8AC4DA574EB5B896682C30 /* Pods_PrepAssist_PrepAssistTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_PrepAssist_PrepAssistTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		961C697EAC995A134A9A2A41 /* Pods-PrepAssist.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-PrepAssist.release.xcconfig"; path = "Target Support Files/Pods-PrepAssist/Pods-PrepAssist.release.xcconfig"; sourceTree = "<group>"; };
+		BE1CDE87521F345A3C356AE2 /* Pods-PrepAssist.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-PrepAssist.debug.xcconfig"; path = "Target Support Files/Pods-PrepAssist/Pods-PrepAssist.debug.xcconfig"; sourceTree = "<group>"; };
+		C62E38DD94E6EF6C2B1B42E2 /* Pods-PrepAssist-PrepAssistTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-PrepAssist-PrepAssistTests.debug.xcconfig"; path = "Target Support Files/Pods-PrepAssist-PrepAssistTests/Pods-PrepAssist-PrepAssistTests.debug.xcconfig"; sourceTree = "<group>"; };
+		D18624EB6DB3AAE37947C156 /* Pods_PrepAssist.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_PrepAssist.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		E0092FA3A931CEF30F067B78 /* Pods-PrepAssist-PrepAssistTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-PrepAssist-PrepAssistTests.release.xcconfig"; path = "Target Support Files/Pods-PrepAssist-PrepAssistTests/Pods-PrepAssist-PrepAssistTests.release.xcconfig"; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
-		13B07FC21A68108700A75B9A /* GoogleService-Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = "GoogleService-Info.plist"; path = "Native_App/GoogleService-Info.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -56,7 +60,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				51C6C41EAF07C88C787DA999 /* Pods_Native_App_Native_AppTests.framework in Frameworks */,
+				6F8B7F22C234977FA453E387 /* Pods_PrepAssist_PrepAssistTests.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -64,7 +68,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				69EB22F6331C0CB4D902BDAF /* Pods_Native_App.framework in Frameworks */,
+				D3BA89EE519FEB03CC0A2536 /* Pods_PrepAssist.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -108,8 +112,8 @@
 			isa = PBXGroup;
 			children = (
 				ED297162215061F000B7C4FE /* JavaScriptCore.framework */,
-				97C9F2F2C857188079A5B9B0 /* Pods_Native_App.framework */,
-				BF0D4850044EA8D0D5CB6211 /* Pods_Native_App_Native_AppTests.framework */,
+				D18624EB6DB3AAE37947C156 /* Pods_PrepAssist.framework */,
+				8A8AC4DA574EB5B896682C30 /* Pods_PrepAssist_PrepAssistTests.framework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -139,8 +143,8 @@
 		83CBBA001A601CBA00E9B192 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				13B07F961A680F5B00A75B9A /* Native_App.app */,
-				00E356EE1AD99517003FC87E /* Native_AppTests.xctest */,
+				13B07F961A680F5B00A75B9A /* PrepAssist.app */,
+				00E356EE1AD99517003FC87E /* PrepAssistTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -152,6 +156,10 @@
 				5709B34CF0A7D63546082F79 /* Pods-Native_App.release.xcconfig */,
 				5B7EB9410499542E8C5724F5 /* Pods-Native_App-Native_AppTests.debug.xcconfig */,
 				89C6BE57DB24E9ADA2F236DE /* Pods-Native_App-Native_AppTests.release.xcconfig */,
+				BE1CDE87521F345A3C356AE2 /* Pods-PrepAssist.debug.xcconfig */,
+				961C697EAC995A134A9A2A41 /* Pods-PrepAssist.release.xcconfig */,
+				C62E38DD94E6EF6C2B1B42E2 /* Pods-PrepAssist-PrepAssistTests.debug.xcconfig */,
+				E0092FA3A931CEF30F067B78 /* Pods-PrepAssist-PrepAssistTests.release.xcconfig */,
 			);
 			path = Pods;
 			sourceTree = "<group>";
@@ -159,9 +167,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		00E356ED1AD99517003FC87E /* Native_AppTests */ = {
+		00E356ED1AD99517003FC87E /* PrepAssistTests */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 00E357021AD99517003FC87E /* Build configuration list for PBXNativeTarget "Native_AppTests" */;
+			buildConfigurationList = 00E357021AD99517003FC87E /* Build configuration list for PBXNativeTarget "PrepAssistTests" */;
 			buildPhases = (
 				A55EABD7B0C7F3A422A6CC61 /* [CP] Check Pods Manifest.lock */,
 				00E356EA1AD99517003FC87E /* Sources */,
@@ -175,14 +183,14 @@
 			dependencies = (
 				00E356F51AD99517003FC87E /* PBXTargetDependency */,
 			);
-			name = Native_AppTests;
+			name = PrepAssistTests;
 			productName = Native_AppTests;
-			productReference = 00E356EE1AD99517003FC87E /* Native_AppTests.xctest */;
+			productReference = 00E356EE1AD99517003FC87E /* PrepAssistTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
-		13B07F861A680F5B00A75B9A /* Native_App */ = {
+		13B07F861A680F5B00A75B9A /* PrepAssist */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "Native_App" */;
+			buildConfigurationList = 13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "PrepAssist" */;
 			buildPhases = (
 				C38B50BA6285516D6DCD4F65 /* [CP] Check Pods Manifest.lock */,
 				13B07F871A680F5B00A75B9A /* Sources */,
@@ -197,9 +205,9 @@
 			);
 			dependencies = (
 			);
-			name = Native_App;
+			name = PrepAssist;
 			productName = Native_App;
-			productReference = 13B07F961A680F5B00A75B9A /* Native_App.app */;
+			productReference = 13B07F961A680F5B00A75B9A /* PrepAssist.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -219,7 +227,7 @@
 					};
 				};
 			};
-			buildConfigurationList = 83CBB9FA1A601CBA00E9B192 /* Build configuration list for PBXProject "Native_App" */;
+			buildConfigurationList = 83CBB9FA1A601CBA00E9B192 /* Build configuration list for PBXProject "PrepAssist" */;
 			compatibilityVersion = "Xcode 12.0";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
@@ -232,8 +240,8 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				13B07F861A680F5B00A75B9A /* Native_App */,
-				00E356ED1AD99517003FC87E /* Native_AppTests */,
+				13B07F861A680F5B00A75B9A /* PrepAssist */,
+				00E356ED1AD99517003FC87E /* PrepAssistTests */,
 			);
 		};
 /* End PBXProject section */
@@ -282,15 +290,15 @@
 			files = (
 			);
 			inputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-Native_App/Pods-Native_App-frameworks-${CONFIGURATION}-input-files.xcfilelist",
+				"${PODS_ROOT}/Target Support Files/Pods-PrepAssist/Pods-PrepAssist-frameworks-${CONFIGURATION}-input-files.xcfilelist",
 			);
 			name = "[CP] Embed Pods Frameworks";
 			outputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-Native_App/Pods-Native_App-frameworks-${CONFIGURATION}-output-files.xcfilelist",
+				"${PODS_ROOT}/Target Support Files/Pods-PrepAssist/Pods-PrepAssist-frameworks-${CONFIGURATION}-output-files.xcfilelist",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-Native_App/Pods-Native_App-frameworks.sh\"\n";
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-PrepAssist/Pods-PrepAssist-frameworks.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
 		38DD7D06BBFF2F4E04374575 /* [CP-User] [RNFB] Core Configuration */ = {
@@ -321,7 +329,7 @@
 			outputFileListPaths = (
 			);
 			outputPaths = (
-				"$(DERIVED_FILE_DIR)/Pods-Native_App-Native_AppTests-checkManifestLockResult.txt",
+				"$(DERIVED_FILE_DIR)/Pods-PrepAssist-PrepAssistTests-checkManifestLockResult.txt",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -343,7 +351,7 @@
 			outputFileListPaths = (
 			);
 			outputPaths = (
-				"$(DERIVED_FILE_DIR)/Pods-Native_App-checkManifestLockResult.txt",
+				"$(DERIVED_FILE_DIR)/Pods-PrepAssist-checkManifestLockResult.txt",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -356,15 +364,15 @@
 			files = (
 			);
 			inputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-Native_App-Native_AppTests/Pods-Native_App-Native_AppTests-frameworks-${CONFIGURATION}-input-files.xcfilelist",
+				"${PODS_ROOT}/Target Support Files/Pods-PrepAssist-PrepAssistTests/Pods-PrepAssist-PrepAssistTests-frameworks-${CONFIGURATION}-input-files.xcfilelist",
 			);
 			name = "[CP] Embed Pods Frameworks";
 			outputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-Native_App-Native_AppTests/Pods-Native_App-Native_AppTests-frameworks-${CONFIGURATION}-output-files.xcfilelist",
+				"${PODS_ROOT}/Target Support Files/Pods-PrepAssist-PrepAssistTests/Pods-PrepAssist-PrepAssistTests-frameworks-${CONFIGURATION}-output-files.xcfilelist",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-Native_App-Native_AppTests/Pods-Native_App-Native_AppTests-frameworks.sh\"\n";
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-PrepAssist-PrepAssistTests/Pods-PrepAssist-PrepAssistTests-frameworks.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
 		E235C05ADACE081382539298 /* [CP] Copy Pods Resources */ = {
@@ -373,15 +381,15 @@
 			files = (
 			);
 			inputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-Native_App/Pods-Native_App-resources-${CONFIGURATION}-input-files.xcfilelist",
+				"${PODS_ROOT}/Target Support Files/Pods-PrepAssist/Pods-PrepAssist-resources-${CONFIGURATION}-input-files.xcfilelist",
 			);
 			name = "[CP] Copy Pods Resources";
 			outputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-Native_App/Pods-Native_App-resources-${CONFIGURATION}-output-files.xcfilelist",
+				"${PODS_ROOT}/Target Support Files/Pods-PrepAssist/Pods-PrepAssist-resources-${CONFIGURATION}-output-files.xcfilelist",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-Native_App/Pods-Native_App-resources.sh\"\n";
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-PrepAssist/Pods-PrepAssist-resources.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
 		F6A41C54EA430FDDC6A6ED99 /* [CP] Copy Pods Resources */ = {
@@ -390,15 +398,15 @@
 			files = (
 			);
 			inputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-Native_App-Native_AppTests/Pods-Native_App-Native_AppTests-resources-${CONFIGURATION}-input-files.xcfilelist",
+				"${PODS_ROOT}/Target Support Files/Pods-PrepAssist-PrepAssistTests/Pods-PrepAssist-PrepAssistTests-resources-${CONFIGURATION}-input-files.xcfilelist",
 			);
 			name = "[CP] Copy Pods Resources";
 			outputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-Native_App-Native_AppTests/Pods-Native_App-Native_AppTests-resources-${CONFIGURATION}-output-files.xcfilelist",
+				"${PODS_ROOT}/Target Support Files/Pods-PrepAssist-PrepAssistTests/Pods-PrepAssist-PrepAssistTests-resources-${CONFIGURATION}-output-files.xcfilelist",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-Native_App-Native_AppTests/Pods-Native_App-Native_AppTests-resources.sh\"\n";
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-PrepAssist-PrepAssistTests/Pods-PrepAssist-PrepAssistTests-resources.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
 /* End PBXShellScriptBuildPhase section */
@@ -426,7 +434,7 @@
 /* Begin PBXTargetDependency section */
 		00E356F51AD99517003FC87E /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 13B07F861A680F5B00A75B9A /* Native_App */;
+			target = 13B07F861A680F5B00A75B9A /* PrepAssist */;
 			targetProxy = 00E356F41AD99517003FC87E /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
@@ -434,7 +442,7 @@
 /* Begin XCBuildConfiguration section */
 		00E356F61AD99517003FC87E /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 5B7EB9410499542E8C5724F5 /* Pods-Native_App-Native_AppTests.debug.xcconfig */;
+			baseConfigurationReference = C62E38DD94E6EF6C2B1B42E2 /* Pods-PrepAssist-PrepAssistTests.debug.xcconfig */;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				GCC_PREPROCESSOR_DEFINITIONS = (
@@ -453,15 +461,15 @@
 					"-lc++",
 					"$(inherited)",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "org.reactjs.native.example.$(PRODUCT_NAME:rfc1034identifier)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.prepassist.mobile;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Native_App.app/Native_App";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/PrepAssist.app/PrepAssist";
 			};
 			name = Debug;
 		};
 		00E356F71AD99517003FC87E /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 89C6BE57DB24E9ADA2F236DE /* Pods-Native_App-Native_AppTests.release.xcconfig */;
+			baseConfigurationReference = E0092FA3A931CEF30F067B78 /* Pods-PrepAssist-PrepAssistTests.release.xcconfig */;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				COPY_PHASE_STRIP = NO;
@@ -477,33 +485,34 @@
 					"-lc++",
 					"$(inherited)",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "org.reactjs.native.example.$(PRODUCT_NAME:rfc1034identifier)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.prepassist.mobile;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Native_App.app/Native_App";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/PrepAssist.app/PrepAssist";
 			};
 			name = Release;
 		};
 		13B07F941A680F5B00A75B9A /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 3B4392A12AC88292D35C810B /* Pods-Native_App.debug.xcconfig */;
+			baseConfigurationReference = BE1CDE87521F345A3C356AE2 /* Pods-PrepAssist.debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 6;
+				DEVELOPMENT_TEAM = 2AA8878BD4;
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = Native_App/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.0.6;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
 					"-lc++",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "org.reactjs.native.example.$(PRODUCT_NAME:rfc1034identifier)";
-				PRODUCT_NAME = Native_App;
+				PRODUCT_BUNDLE_IDENTIFIER = com.prepassist.mobile;
+				PRODUCT_NAME = PrepAssist;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
 				VERSIONING_SYSTEM = "apple-generic";
@@ -512,24 +521,25 @@
 		};
 		13B07F951A680F5B00A75B9A /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 5709B34CF0A7D63546082F79 /* Pods-Native_App.release.xcconfig */;
+			baseConfigurationReference = 961C697EAC995A134A9A2A41 /* Pods-PrepAssist.release.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 6;
+				DEVELOPMENT_TEAM = 2AA8878BD4;
 				INFOPLIST_FILE = Native_App/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.0.6;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
 					"-lc++",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "org.reactjs.native.example.$(PRODUCT_NAME:rfc1034identifier)";
-				PRODUCT_NAME = Native_App;
+				PRODUCT_BUNDLE_IDENTIFIER = com.prepassist.mobile;
+				PRODUCT_NAME = PrepAssist;
 				SWIFT_VERSION = 5.0;
 				VERSIONING_SYSTEM = "apple-generic";
 			};
@@ -625,6 +635,7 @@
 				);
 				REACT_NATIVE_PATH = "${PODS_ROOT}/../../node_modules/react-native";
 				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) DEBUG";
 				USE_HERMES = true;
 			};
 			name = Debug;
@@ -719,7 +730,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		00E357021AD99517003FC87E /* Build configuration list for PBXNativeTarget "Native_AppTests" */ = {
+		00E357021AD99517003FC87E /* Build configuration list for PBXNativeTarget "PrepAssistTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				00E356F61AD99517003FC87E /* Debug */,
@@ -728,7 +739,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "Native_App" */ = {
+		13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "PrepAssist" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				13B07F941A680F5B00A75B9A /* Debug */,
@@ -737,7 +748,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		83CBB9FA1A601CBA00E9B192 /* Build configuration list for PBXProject "Native_App" */ = {
+		83CBB9FA1A601CBA00E9B192 /* Build configuration list for PBXProject "PrepAssist" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				83CBBA201A601CBA00E9B192 /* Debug */,

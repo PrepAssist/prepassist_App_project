@@ -23,6 +23,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import { getFunctions, httpsCallable } from "firebase/functions";
 
+import { API_BASE_URL } from "@/lib/api";
+
 type MessagePart = { text: string };
 type ChatMessage = { role: "user" | "model"; parts: MessagePart[] };
 
@@ -76,16 +78,16 @@ export default function AIMentorScreen() {
       Haptics.impactAsync();
       const token = await user.getIdToken();
       
-      const NEXT_API = process.env.EXPO_PUBLIC_API_URL || "https://www.prepassist.in/api";
+      const baseUrl = process.env.EXPO_PUBLIC_EXTRACTOR_API_URL || API_BASE_URL;
       
-      const res = await fetch(`${NEXT_API}/agent`, {
+      const res = await fetch(`${baseUrl}/api/ask`, {
          method: "POST",
          headers: {
             "Content-Type": "application/json",
             "Authorization": `Bearer ${token}`
          },
          body: JSON.stringify({ 
-            messages: currentHistory.filter((m, i) => !(i === 0 && m.role === "model"))
+            question: payloadText
          })
       });
 
@@ -94,9 +96,9 @@ export default function AIMentorScreen() {
          if (res.status === 402) {
             throw new Error("Insufficient AI Credits. Please upgrade plan.");
          }
-         throw new Error(data.error || "Network matrix failure.");
+         throw new Error(data.detail || data.error || "Network matrix failure.");
       }
-      const textOutput = data.text;
+      const textOutput = data.answer || data.text;
       
       if (!textOutput) throw new Error("AI Returned Null Output Mapping");
       
@@ -165,7 +167,7 @@ export default function AIMentorScreen() {
                     <Markdown
                       style={{
                         body: { color: colors.foreground, fontSize: 15, lineHeight: 22 },
-                        heading3: { fontFamily: "Inter_700Bold", fontSize: 18, marginTop: 10, marginBottom: 5 },
+                        heading3: { fontSize: 18, marginTop: 10, marginBottom: 5 },
                       }}
                     >
                       {msg.parts[0].text}
@@ -187,7 +189,7 @@ export default function AIMentorScreen() {
                 <ActivityIndicator size="small" color="#fff" />
               </View>
               <View style={[s.bubble, s.bubbleModel, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                <Text style={{ color: colors.primary, fontFamily: "Inter_700Bold", fontSize: 12 }}>
+                <Text style={{ color: colors.primary, fontSize: 12 }}>
                   SYNTHESIZING NEURAL OUTPUT...
                 </Text>
               </View>
@@ -261,8 +263,8 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  title: { fontSize: 18, fontFamily: "Inter_800ExtraBold" },
-  sub: { fontSize: 11, fontFamily: "Inter_700Bold", letterSpacing: 0.5, textTransform: "uppercase" },
+  title: { fontSize: 18, },
+  sub: { fontSize: 11, letterSpacing: 0.5, textTransform: "uppercase" },
   
   chatArea: {
     flex: 1,
@@ -304,7 +306,6 @@ const s = StyleSheet.create({
   },
   bubbleTextUser: {
     fontSize: 15,
-    fontFamily: "Inter_500Medium",
     lineHeight: 22,
   },
   
@@ -325,8 +326,7 @@ const s = StyleSheet.create({
   },
   quickBtnText: {
     fontSize: 13,
-    fontFamily: "Inter_600SemiBold",
-  },
+    },
   inputRow: {
     flexDirection: "row",
     alignItems: "flex-end",
@@ -337,7 +337,6 @@ const s = StyleSheet.create({
   },
   input: {
     flex: 1,
-    fontFamily: "Inter_500Medium",
     fontSize: 15,
     maxHeight: 100,
     paddingTop: 8,
@@ -355,7 +354,6 @@ const s = StyleSheet.create({
   creditText: {
     textAlign: "center",
     fontSize: 10,
-    fontFamily: "Inter_700Bold",
     textTransform: "uppercase",
     marginTop: 12,
     marginBottom: 4,

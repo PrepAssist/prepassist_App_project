@@ -151,7 +151,6 @@ function StatRow({ stat, onDrill }: { stat: SubtopicStat; onDrill: () => void })
           <Text
             style={{
               color,
-              fontFamily: "Inter_800ExtraBold",
               fontSize: 15,
               letterSpacing: -0.5,
             }}
@@ -163,7 +162,6 @@ function StatRow({ stat, onDrill }: { stat: SubtopicStat; onDrill: () => void })
           <Text
             style={{
               color: colors.foreground,
-              fontFamily: "Inter_700Bold",
               fontSize: 14,
               letterSpacing: -0.1,
             }}
@@ -174,7 +172,6 @@ function StatRow({ stat, onDrill }: { stat: SubtopicStat; onDrill: () => void })
           <Text
             style={{
               color: colors.mutedForeground,
-              fontFamily: "Inter_500Medium",
               fontSize: 12,
               marginTop: 2,
             }}
@@ -279,7 +276,6 @@ export default function WeakAreasScreen() {
         <Text
           style={{
             color: colors.foreground,
-            fontFamily: "Inter_700Bold",
             fontSize: 20,
             letterSpacing: -0.4,
             textAlign: "center",
@@ -291,7 +287,6 @@ export default function WeakAreasScreen() {
         <Text
           style={{
             color: colors.mutedForeground,
-            fontFamily: "Inter_500Medium",
             fontSize: 14,
             textAlign: "center",
             lineHeight: 21,
@@ -317,18 +312,18 @@ export default function WeakAreasScreen() {
       {/* Summary strip */}
       <View style={styles.summaryRow}>
         <View style={[styles.summaryCell, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={{ color: colors.mutedForeground, fontFamily: "Inter_600SemiBold", fontSize: 11, letterSpacing: 0.5 }}>
+          <Text style={{ color: colors.mutedForeground, fontSize: 11, letterSpacing: 0.5 }}>
             ATTEMPTS
           </Text>
-          <Text style={{ color: colors.foreground, fontFamily: "Inter_800ExtraBold", fontSize: 26, letterSpacing: -1, marginTop: 4 }}>
+          <Text style={{ color: colors.foreground, fontSize: 26, letterSpacing: -1, marginTop: 4 }}>
             {completed.length}
           </Text>
         </View>
         <View style={[styles.summaryCell, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={{ color: colors.mutedForeground, fontFamily: "Inter_600SemiBold", fontSize: 11, letterSpacing: 0.5 }}>
+          <Text style={{ color: colors.mutedForeground, fontSize: 11, letterSpacing: 0.5 }}>
             QUESTIONS
           </Text>
-          <Text style={{ color: colors.foreground, fontFamily: "Inter_800ExtraBold", fontSize: 26, letterSpacing: -1, marginTop: 4 }}>
+          <Text style={{ color: colors.foreground, fontSize: 26, letterSpacing: -1, marginTop: 4 }}>
             {totalQ}
           </Text>
         </View>
@@ -351,7 +346,7 @@ export default function WeakAreasScreen() {
             },
           ]}
         >
-          <Text style={{ color: colors.mutedForeground, fontFamily: "Inter_600SemiBold", fontSize: 11, letterSpacing: 0.5 }}>
+          <Text style={{ color: colors.mutedForeground, fontSize: 11, letterSpacing: 0.5 }}>
             ACCURACY
           </Text>
           <Text
@@ -362,7 +357,6 @@ export default function WeakAreasScreen() {
                   : overallAcc >= 50
                     ? colors.warning
                     : colors.destructive,
-              fontFamily: "Inter_800ExtraBold",
               fontSize: 26,
               letterSpacing: -1,
               marginTop: 4,
@@ -392,7 +386,7 @@ export default function WeakAreasScreen() {
           >
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 10 }}>
               <Feather name="alert-circle" size={13} color={colors.destructive} />
-              <Text style={{ color: colors.destructive, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>
+              <Text style={{ color: colors.destructive, fontSize: 12 }}>
                 Prioritise these in your next revision session
               </Text>
             </View>
@@ -458,7 +452,7 @@ export default function WeakAreasScreen() {
           }}
         >
           <Feather name="zap" size={16} color="#fff" />
-          <Text style={{ color: "#fff", fontFamily: "Inter_600SemiBold", fontSize: 14, flex: 1 }}>
+          <Text style={{ color: "#fff", fontSize: 14, flex: 1 }}>
             Generating drill for "{drilling}"…
           </Text>
         </View>

@@ -48,7 +48,7 @@ import { db, storage } from "@/lib/firebase";
 import { calculateStorageLimit } from "@/lib/credits";
 import { doc, onSnapshot, setDoc } from "firebase/firestore";
 import { ref, uploadBytesResumable } from "firebase/storage";
-import { aiMergeNotesAPI } from "@/lib/api";
+import { aiMergeNotesAPI, API_BASE_URL } from "@/lib/api";
 import ExtractionLoader from "@/components/ExtractionLoader";
 function buildMarkdownStyles(colors: {
   foreground: string;
@@ -62,35 +62,29 @@ function buildMarkdownStyles(colors: {
       color: "#1e293b",
       fontSize: 15,
       lineHeight: 24,
-      fontFamily: "Inter_400Regular",
-    },
+      },
     heading1: {
       fontSize: 20,
-      fontFamily: "Inter_700Bold",
       color: "#1e293b",
       marginTop: 16,
       marginBottom: 6,
     },
     heading2: {
       fontSize: 17,
-      fontFamily: "Inter_700Bold",
       color: "#1e293b",
       marginTop: 14,
       marginBottom: 4,
     },
     heading3: {
       fontSize: 15,
-      fontFamily: "Inter_600SemiBold",
       color: "#1e293b",
       marginTop: 12,
       marginBottom: 3,
     },
     strong: {
-      fontFamily: "Inter_700Bold",
       color: "#1e293b",
     },
     em: {
-      fontFamily: "Inter_400Regular",
       fontStyle: "italic" as const,
     },
     bullet_list: { marginBottom: 6 },
@@ -112,7 +106,6 @@ function buildMarkdownStyles(colors: {
       color: "#4f46e5",
       borderRadius: 4,
       paddingHorizontal: 5,
-      fontFamily: "Inter_500Medium",
       fontSize: 13,
     },
     fence: {
@@ -125,7 +118,6 @@ function buildMarkdownStyles(colors: {
       backgroundColor: colors.muted,
       borderRadius: 8,
       padding: 12,
-      fontFamily: "Inter_400Regular",
       fontSize: 13,
       color: "#1e293b",
     },
@@ -146,7 +138,6 @@ function buildMarkdownStyles(colors: {
     table: { borderWidth: 1, borderColor: "#e2e8f0", borderRadius: 6 },
     th: {
       backgroundColor: colors.muted,
-      fontFamily: "Inter_700Bold",
       padding: 8,
     },
     td: { padding: 8, borderTopWidth: 1, borderTopColor: "#e2e8f0" },
@@ -920,7 +911,7 @@ INSTRUCTIONS:
         const combinedSubjects = [...allSubjects.core, ...allSubjects.optional];
         formData.append("allowed_subjects", combinedSubjects.join(", "));
 
-        const apiUrl = process.env.EXPO_PUBLIC_EXTRACTOR_API_URL;
+        const apiUrl = process.env.EXPO_PUBLIC_EXTRACTOR_API_URL || API_BASE_URL;
         
         // 4-minute hard timeout
         const controller = new AbortController();
@@ -1939,12 +1930,12 @@ INSTRUCTIONS:
         <SafeAreaView style={[s.modal, { backgroundColor: "#f8fafc" }]}>
           <View style={s.modalHeader}>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 18, fontFamily: "Inter_700Bold", color: "#1e293b" }}>
+              <Text style={{ fontSize: 18, color: "#1e293b" }}>
                 Note Updates
               </Text>
               {updatesModalNote && (
                 <Text
-                  style={{ fontSize: 12, fontFamily: "Inter_400Regular", color: colors.mutedForeground, marginTop: 4 }}
+                  style={{ fontSize: 12, color: colors.mutedForeground, marginTop: 4 }}
                   numberOfLines={1}
                 >
                   {updatesModalNote.title}
@@ -2156,7 +2147,6 @@ INSTRUCTIONS:
 
             <Text style={{
               fontSize: 13,
-              fontFamily: "Inter_500Medium",
               color: "#8B5A2B",
               textAlign: "center",
               marginBottom: 24,
@@ -2187,7 +2177,6 @@ INSTRUCTIONS:
                   <Text style={{
                     color: "#F97316",
                     fontSize: 10,
-                    fontFamily: "Inter_700Bold",
                     textTransform: "uppercase",
                     letterSpacing: 0.8
                   }}>
@@ -2210,7 +2199,6 @@ INSTRUCTIONS:
               <Text style={{
                 color: "#fff",
                 fontSize: 13,
-                fontFamily: "Inter_700Bold",
                 textTransform: "uppercase",
                 letterSpacing: 1
               }}>
@@ -2438,7 +2426,6 @@ function styles(colors: ReturnType<typeof useColors>) {
     headerTitle: {
       flex: 1,
       fontSize: 22,
-      fontFamily: "Inter_700Bold",
       color: "#1e293b",
     },
     addFab: {
@@ -2460,7 +2447,6 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     extractPdfBtnText: {
       color: '#fff',
-      fontFamily: 'Inter_700Bold',
       fontSize: 13,
     },
     multiExtractProgress: {
@@ -2486,8 +2472,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     syncBannerText: {
       flex: 1,
       fontSize: 12,
-      fontFamily: "Inter_500Medium",
-    },
+      },
     searchRow: {
       flexDirection: "row",
       alignItems: "center",
@@ -2502,7 +2487,6 @@ function styles(colors: ReturnType<typeof useColors>) {
     searchInput: {
       flex: 1,
       fontSize: 14,
-      fontFamily: "Inter_400Regular",
       color: "#1e293b",
     },
     sortRow: {
@@ -2520,14 +2504,12 @@ function styles(colors: ReturnType<typeof useColors>) {
     sortChipActive: { backgroundColor: "#4f46e5" },
     sortChipText: {
       fontSize: 12,
-      fontFamily: "Inter_600SemiBold",
       color: colors.mutedForeground,
     },
     sortChipTextActive: { color: "#fff" },
     scroll: { paddingHorizontal: 20, paddingBottom: 40 },
     sectionLabel: {
       fontSize: 13,
-      fontFamily: "Inter_700Bold",
       color: colors.mutedForeground,
       textTransform: "uppercase",
       letterSpacing: 0.8,
@@ -2560,13 +2542,11 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     subjectName: {
       fontSize: 14,
-      fontFamily: "Inter_600SemiBold",
       marginBottom: 4,
     },
     subjectCount: {
       fontSize: 12,
-      fontFamily: "Inter_500Medium",
-    },
+      },
     subjectDot: {
       position: "absolute",
       top: 12,
@@ -2582,13 +2562,11 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     emptyText: {
       fontSize: 16,
-      fontFamily: "Inter_600SemiBold",
       color: colors.mutedForeground,
       textAlign: "center",
     },
     emptyHint: {
       fontSize: 13,
-      fontFamily: "Inter_400Regular",
       color: colors.mutedForeground,
     },
     noteCard: {
@@ -2610,13 +2588,11 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     noteTitle: {
       fontSize: 15,
-      fontFamily: "Inter_600SemiBold",
       flex: 1,
       marginRight: 8,
     },
     noteSnippet: {
       fontSize: 13,
-      fontFamily: "Inter_400Regular",
       lineHeight: 18,
       marginBottom: 8,
     },
@@ -2628,8 +2604,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     noteDate: {
       fontSize: 11,
-      fontFamily: "Inter_400Regular",
-    },
+      },
     noteUpdatesRow: {
       flexDirection: "row",
       alignItems: "center",
@@ -2651,15 +2626,12 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     noteUpdatesBadgeText: {
       fontSize: 11,
-      fontFamily: "Inter_500Medium",
-    },
+      },
     seeUpdatesText: {
       fontSize: 11,
-      fontFamily: "Inter_600SemiBold",
-    },
+      },
     lastSyncedText: {
       fontSize: 10,
-      fontFamily: "Inter_400Regular",
       marginTop: 4,
     },
     tag: {
@@ -2669,8 +2641,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     tagText: {
       fontSize: 11,
-      fontFamily: "Inter_500Medium",
-    },
+      },
     tagRow: {
       flexDirection: "row",
       flexWrap: "wrap",
@@ -2698,12 +2669,10 @@ function styles(colors: ReturnType<typeof useColors>) {
     updateTitle: {
       flex: 1,
       fontSize: 14,
-      fontFamily: "Inter_600SemiBold",
-    },
+      },
     updateDate: {
       fontSize: 11,
-      fontFamily: "Inter_400Regular",
-    },
+      },
     updateSourceRow: {
       flexDirection: "row",
       alignItems: "center",
@@ -2715,7 +2684,6 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     updateSourceText: {
       fontSize: 11,
-      fontFamily: "Inter_500Medium",
       color: "#10B981",
     },
     updateContentBox: {
@@ -2737,8 +2705,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     updateActionText: {
       fontSize: 13,
-      fontFamily: "Inter_500Medium",
-    },
+      },
     ignoreAllBtn: {
       flex: 1,
       borderWidth: 1,
@@ -2749,8 +2716,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     ignoreAllBtnText: {
       fontSize: 14,
-      fontFamily: "Inter_600SemiBold",
-    },
+      },
     mergeAllBtn: {
       flex: 2,
       flexDirection: "row",
@@ -2768,7 +2734,6 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     mergeAllBtnText: {
       fontSize: 14,
-      fontFamily: "Inter_700Bold",
       color: "#fff",
       textTransform: "uppercase",
       letterSpacing: 0.5,
@@ -2784,12 +2749,10 @@ function styles(colors: ReturnType<typeof useColors>) {
     modalHeaderActions: { flexDirection: "row", alignItems: "center" },
     modalTitle: {
       fontSize: 18,
-      fontFamily: "Inter_700Bold",
       flex: 1,
     },
     modalTitleInput: {
       fontSize: 18,
-      fontFamily: "Inter_700Bold",
       flex: 1,
       borderBottomWidth: 1,
       borderBottomColor: "#4F39F6",
@@ -2799,8 +2762,7 @@ function styles(colors: ReturnType<typeof useColors>) {
       paddingHorizontal: 20,
       paddingTop: 8,
       fontSize: 13,
-      fontFamily: "Inter_400Regular",
-    },
+      },
     modalScroll: { padding: 20 },
     modalFooter: {
       padding: 20,
@@ -2808,7 +2770,6 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     fieldLabel: {
       fontSize: 12,
-      fontFamily: "Inter_700Bold",
       color: "#94A3B8",
       textTransform: "uppercase",
       letterSpacing: 0.6,
@@ -2821,7 +2782,6 @@ function styles(colors: ReturnType<typeof useColors>) {
       paddingHorizontal: 14,
       paddingVertical: 11,
       fontSize: 15,
-      fontFamily: "Inter_400Regular",
       backgroundColor: "transparent",
     },
     fieldTextarea: { minHeight: 140, paddingTop: 12 },
@@ -2836,7 +2796,7 @@ function styles(colors: ReturnType<typeof useColors>) {
       borderRadius: 10,
       paddingVertical: 12,
     },
-    imageBtnText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+    imageBtnText: { fontSize: 14, },
     imagePreviewWrap: { position: "relative" },
     imagePreview: { width: "100%", height: 180, borderRadius: 10 },
     removeImgBtn: {
@@ -2856,8 +2816,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     saveBtnText: {
       color: "#fff",
       fontSize: 15,
-      fontFamily: "Inter_700Bold",
-    },
+      },
     optionalGrid: { gap: 8 },
     optionalItem: {
       flexDirection: "row",
@@ -2868,7 +2827,7 @@ function styles(colors: ReturnType<typeof useColors>) {
       paddingHorizontal: 14,
       paddingVertical: 12,
     },
-    optionalItemText: { fontSize: 14, fontFamily: "Inter_500Medium" },
+    optionalItemText: { fontSize: 14, },
     customRow: { flexDirection: "row", gap: 10, alignItems: "center" },
     customAddBtn: {
       borderRadius: 10,
@@ -2877,7 +2836,7 @@ function styles(colors: ReturnType<typeof useColors>) {
       alignItems: "center",
       justifyContent: "center",
     },
-    customAddBtnText: { color: "#fff", fontSize: 14, fontFamily: "Inter_700Bold" },
+    customAddBtnText: { color: "#fff", fontSize: 14, },
     noteMeta: {
       flexDirection: "row",
       alignItems: "center",
@@ -2891,7 +2850,7 @@ function styles(colors: ReturnType<typeof useColors>) {
       paddingVertical: 4,
       borderRadius: 8,
     },
-    subjectPillText: { fontSize: 12, fontFamily: "Inter_700Bold" },
+    subjectPillText: { fontSize: 12, },
     viewImage: {
       width: "100%",
       height: 200,
@@ -2900,7 +2859,6 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     noteContent: {
       fontSize: 15,
-      fontFamily: "Inter_400Regular",
       lineHeight: 24,
     },
     contentLabelRow: {
@@ -2923,8 +2881,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     previewToggleText: {
       fontSize: 12,
-      fontFamily: "Inter_600SemiBold",
-    },
+      },
     previewBox: {
       borderWidth: 1,
       borderRadius: 10,
@@ -2952,15 +2909,13 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     modeTabText: {
       fontSize: 12,
-      fontFamily: "Inter_600SemiBold",
-    },
+      },
     sourceBlock: {
       marginBottom: 4,
       gap: 10,
     },
     sourceHint: {
       fontSize: 13,
-      fontFamily: "Inter_400Regular",
       lineHeight: 18,
       marginBottom: 4,
     },
@@ -2976,8 +2931,7 @@ function styles(colors: ReturnType<typeof useColors>) {
       paddingHorizontal: 14,
       paddingVertical: 11,
       fontSize: 14,
-      fontFamily: "Inter_400Regular",
-    },
+      },
     urlBtn: {
       width: 44,
       height: 44,
@@ -2997,8 +2951,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     uploadBtnText: {
       fontSize: 15,
-      fontFamily: "Inter_600SemiBold",
-    },
+      },
     extractingRow: {
       flexDirection: "row",
       alignItems: "center",
@@ -3007,7 +2960,6 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     extractingText: {
       fontSize: 13,
-      fontFamily: "Inter_400Regular",
       flexShrink: 1,
     },
     mergedSourcesContainer: {
@@ -3028,7 +2980,6 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     mergedSourcesTitle: {
       fontSize: 11,
-      fontFamily: "Inter_800ExtraBold",
       color: "#059669",
       letterSpacing: 0.5,
     },
@@ -3056,7 +3007,6 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     mergedSourceNumberText: {
       fontSize: 12,
-      fontFamily: "Inter_800ExtraBold",
       color: "#059669",
     },
     mergedSourceInfo: {
@@ -3064,13 +3014,11 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     mergedSourceCardTitle: {
       fontSize: 14,
-      fontFamily: "Inter_700Bold",
       color: "#1e293b",
       marginBottom: 4,
     },
     mergedSourceCardMeta: {
       fontSize: 12,
-      fontFamily: "Inter_500Medium",
       color: colors.mutedForeground,
     },
     mergedSourceContent: {
@@ -3094,7 +3042,6 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     mergedSourceTagText: {
       fontSize: 9,
-      fontFamily: "Inter_800ExtraBold",
       letterSpacing: 0.5,
     },
     mergedSourceDateBox: {
@@ -3103,7 +3050,6 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     mergedSourceDateText: {
       fontSize: 10,
-      fontFamily: "Inter_600SemiBold",
       color: colors.mutedForeground,
     },
     mergedSourceTextBox: {
@@ -3121,7 +3067,6 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     mergedSourceReadMoreText: {
       fontSize: 12,
-      fontFamily: "Inter_700Bold",
       color: "#059669",
     },
     mergedSourceImage: {
@@ -3151,7 +3096,6 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     mergedSourceStagedText: {
       fontSize: 14,
-      fontFamily: "Inter_700Bold",
       color: "#C2410C",
     },
     mergedSourceFooterBox: {
@@ -3168,7 +3112,6 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     mergedSourceSourceText: {
       fontSize: 10,
-      fontFamily: "Inter_700Bold",
       color: colors.mutedForeground,
       textTransform: "uppercase",
       letterSpacing: 0.5,

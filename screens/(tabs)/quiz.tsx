@@ -92,7 +92,6 @@ function WeakAreaTeaser({
               <Text
                 style={{
                   color: colors.foreground,
-                  fontFamily: "Inter_600SemiBold",
                   fontSize: 14,
                   flex: 1,
                 }}
@@ -122,7 +121,6 @@ function WeakAreaTeaser({
                       <Text
                         style={{
                           color: colors.foreground,
-                          fontFamily: "Inter_600SemiBold",
                           fontSize: 13,
                           flex: 1,
                         }}
@@ -133,7 +131,6 @@ function WeakAreaTeaser({
                       <Text
                         style={{
                           color,
-                          fontFamily: "Inter_700Bold",
                           fontSize: 13,
                           marginLeft: 8,
                         }}
@@ -377,7 +374,6 @@ export default function QuizScreen() {
             <Text
               style={{
                 color: colors.mutedForeground,
-                fontFamily: "Inter_600SemiBold",
                 fontSize: 11,
                 letterSpacing: 0.6,
                 marginBottom: 8,
@@ -395,7 +391,6 @@ export default function QuizScreen() {
                 borderColor: colors.border,
                 backgroundColor: colors.background,
                 color: colors.foreground,
-                fontFamily: "Inter_500Medium",
                 fontSize: 15,
                 borderRadius: 14,
                 paddingHorizontal: 14,
@@ -407,7 +402,6 @@ export default function QuizScreen() {
             <Text
               style={{
                 color: colors.mutedForeground,
-                fontFamily: "Inter_600SemiBold",
                 fontSize: 11,
                 letterSpacing: 0.6,
                 marginBottom: 8,
@@ -437,7 +431,6 @@ export default function QuizScreen() {
                     <Text
                       style={{
                         color: active ? colors.primary : colors.foreground,
-                        fontFamily: "Inter_700Bold",
                         fontSize: 16,
                       }}
                     >
@@ -511,7 +504,6 @@ export default function QuizScreen() {
                   <Text
                     style={{
                       color: colors.foreground,
-                      fontFamily: "Inter_700Bold",
                       fontSize: 15,
                       letterSpacing: -0.2,
                     }}
@@ -521,7 +513,6 @@ export default function QuizScreen() {
                   <Text
                     style={{
                       color: colors.mutedForeground,
-                      fontFamily: "Inter_400Regular",
                       fontSize: 13,
                       marginTop: 2,
                     }}
@@ -544,7 +535,6 @@ export default function QuizScreen() {
                   <Text
                     style={{
                       color: "#fff",
-                      fontFamily: "Inter_700Bold",
                       fontSize: 12,
                     }}
                   >
@@ -586,7 +576,6 @@ export default function QuizScreen() {
                 <Text
                   style={{
                     color: colors.foreground,
-                    fontFamily: "Inter_700Bold",
                     fontSize: 14,
                   }}
                 >
@@ -595,7 +584,6 @@ export default function QuizScreen() {
                 <Text
                   style={{
                     color: colors.mutedForeground,
-                    fontFamily: "Inter_500Medium",
                     fontSize: 11,
                     marginTop: 2,
                   }}
@@ -648,7 +636,6 @@ export default function QuizScreen() {
                         <Text
                           style={{
                             color: colors.foreground,
-                            fontFamily: "Inter_700Bold",
                             fontSize: 14,
                             letterSpacing: -0.1,
                           }}
@@ -659,7 +646,6 @@ export default function QuizScreen() {
                         <Text
                           style={{
                             color: colors.mutedForeground,
-                            fontFamily: "Inter_500Medium",
                             fontSize: 12,
                             marginTop: 2,
                           }}
@@ -682,7 +668,6 @@ export default function QuizScreen() {
                         <Text
                           style={{
                             color: doc.chunks?.length ? colors.primary : colors.mutedForeground,
-                            fontFamily: "Inter_600SemiBold",
                             fontSize: 12,
                           }}
                         >
@@ -716,7 +701,6 @@ export default function QuizScreen() {
               <Text
                 style={{
                   color: colors.foreground,
-                  fontFamily: "Inter_700Bold",
                   fontSize: 16,
                   letterSpacing: -0.3,
                 }}
@@ -726,7 +710,6 @@ export default function QuizScreen() {
               <Text
                 style={{
                   color: colors.mutedForeground,
-                  fontFamily: "Inter_400Regular",
                   fontSize: 12,
                   marginTop: 1,
                 }}
@@ -763,7 +746,6 @@ export default function QuizScreen() {
               <Text
                 style={{
                   color: calendarData.streak > 0 ? colors.primary : colors.mutedForeground,
-                  fontFamily: "Inter_700Bold",
                   fontSize: 13,
                 }}
               >
@@ -789,7 +771,6 @@ export default function QuizScreen() {
                     flex: 1,
                     textAlign: "center",
                     color: colors.mutedForeground,
-                    fontFamily: "Inter_600SemiBold",
                     fontSize: 10,
                     letterSpacing: 0.3,
                   }}
@@ -861,7 +842,7 @@ export default function QuizScreen() {
                 borderTopColor: colors.border,
               }}
             >
-              <Text style={{ color: colors.mutedForeground, fontFamily: "Inter_500Medium", fontSize: 10 }}>
+              <Text style={{ color: colors.mutedForeground, fontSize: 10 }}>
                 Less
               </Text>
               {[colors.secondary, colors.primary + "45", colors.primary + "80", colors.primary].map(
@@ -869,7 +850,7 @@ export default function QuizScreen() {
                   <View key={i} style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: bg }} />
                 ),
               )}
-              <Text style={{ color: colors.mutedForeground, fontFamily: "Inter_500Medium", fontSize: 10 }}>
+              <Text style={{ color: colors.mutedForeground, fontSize: 10 }}>
                 More
               </Text>
             </View>
@@ -913,7 +894,6 @@ export default function QuizScreen() {
                         <Text
                           style={{
                             color: accColor,
-                            fontFamily: "Inter_800ExtraBold",
                             fontSize: 16,
                             letterSpacing: -0.5,
                           }}
@@ -925,7 +905,6 @@ export default function QuizScreen() {
                         <Text
                           style={{
                             color: colors.foreground,
-                            fontFamily: "Inter_700Bold",
                             fontSize: 14,
                           }}
                           numberOfLines={1}
@@ -943,7 +922,6 @@ export default function QuizScreen() {
                           <Text
                             style={{
                               color: colors.mutedForeground,
-                              fontFamily: "Inter_500Medium",
                               fontSize: 12,
                             }}
                           >
@@ -952,7 +930,6 @@ export default function QuizScreen() {
                           <Text
                             style={{
                               color: colors.mutedForeground,
-                              fontFamily: "Inter_500Medium",
                               fontSize: 12,
                             }}
                           >
@@ -1031,7 +1008,6 @@ export default function QuizScreen() {
                 <Text
                   style={{
                     color: colors.foreground,
-                    fontFamily: "Inter_800ExtraBold",
                     fontSize: 17,
                     letterSpacing: -0.4,
                   }}
@@ -1042,7 +1018,6 @@ export default function QuizScreen() {
                 <Text
                   style={{
                     color: quizDoc?.color ?? colors.primary,
-                    fontFamily: "Inter_600SemiBold",
                     fontSize: 12,
                     marginTop: 2,
                   }}
@@ -1072,7 +1047,6 @@ export default function QuizScreen() {
                 <Text
                   style={{
                     color: colors.primary,
-                    fontFamily: "Inter_500Medium",
                     fontSize: 12,
                     flex: 1,
                   }}
@@ -1086,7 +1060,6 @@ export default function QuizScreen() {
             <Text
               style={{
                 color: colors.mutedForeground,
-                fontFamily: "Inter_600SemiBold",
                 fontSize: 11,
                 letterSpacing: 0.6,
                 marginBottom: 8,
@@ -1114,7 +1087,6 @@ export default function QuizScreen() {
                     <Text
                       style={{
                         color: active ? colors.primary : colors.foreground,
-                        fontFamily: "Inter_700Bold",
                         fontSize: 18,
                       }}
                     >
@@ -1123,7 +1095,6 @@ export default function QuizScreen() {
                     <Text
                       style={{
                         color: active ? colors.primary : colors.mutedForeground,
-                        fontFamily: "Inter_500Medium",
                         fontSize: 10,
                         marginTop: 2,
                       }}
@@ -1160,7 +1131,6 @@ export default function QuizScreen() {
                     <Text
                       style={{
                         color: "#fff",
-                        fontFamily: "Inter_700Bold",
                         fontSize: 14,
                       }}
                     >

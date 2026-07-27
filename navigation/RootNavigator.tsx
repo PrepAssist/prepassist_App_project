@@ -42,6 +42,16 @@ import VaultChatSessionScreen from '../screens/vault-chat-session';
 import MainsResultDetailScreen from '../screens/mains-result-detail';
 import { usePushNotifications } from '../hooks/usePushNotifications';
 
+const screensMap: Record<string, any> = {
+  IndexScreen, LoginScreen, OnboardingScreen, VerifyEmailScreen, AccountScreen,
+  AiMentorScreen, ArticlesScreen, CalendarScreen, CloudVaultScreen, CreditLedgerScreen,
+  CurrentAffairsScreen, EvaluateMainsScreen, MainsBankScreen, MindmapsScreen, NotesScreen,
+  PaymentSuccessScreen, PaymentsScreen, PdfQuizScreen, PricingScreen, PrivacyPolicyScreen,
+  ProfileScreen, ProgressScreen, QuestionBankScreen, QuizSessionScreen, RagNotesScreen,
+  RawNotesScreen, SettingsScreen, TelemetryScreen, TermsAndConditionsScreen, TransmissionsScreen,
+  UpgradeScreen, VersionScreen, WeakAreasScreen, XrayScreen, VaultChatSessionScreen, MainsResultDetailScreen, MainTabs
+};
+
 const Stack = createNativeStackNavigator();
 
 export default function RootNavigator() {

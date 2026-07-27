@@ -299,13 +299,11 @@ const s = StyleSheet.create({
   },
   title: {
     fontSize: 32,
-    fontFamily: "Inter_800ExtraBold",
     letterSpacing: -1,
     marginTop: 12,
   },
   sub: {
     fontSize: 14,
-    fontFamily: "Inter_500Medium",
     marginTop: 6,
     lineHeight: 22,
   },
@@ -325,12 +323,10 @@ const s = StyleSheet.create({
   },
   monthText: {
     fontSize: 20,
-    fontFamily: "Inter_800ExtraBold",
-  },
+    },
   yearText: {
     fontSize: 14,
-    fontFamily: "Inter_700Bold",
-  },
+    },
   calControls: {
     flexDirection: "row",
     alignItems: "center",
@@ -347,8 +343,7 @@ const s = StyleSheet.create({
   },
   todayBtnText: {
     fontSize: 13,
-    fontFamily: "Inter_700Bold",
-  },
+    },
 
   grid: {
     padding: 10,
@@ -361,7 +356,6 @@ const s = StyleSheet.create({
     flex: 1,
     textAlign: "center",
     fontSize: 11,
-    fontFamily: "Inter_700Bold",
     textTransform: "uppercase",
   },
   daysGrid: {
@@ -383,8 +377,7 @@ const s = StyleSheet.create({
   },
   dayText: {
     fontSize: 14,
-    fontFamily: "Inter_600SemiBold",
-  },
+    },
   dotsRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -410,11 +403,9 @@ const s = StyleSheet.create({
   },
   agendaTitle: {
     fontSize: 18,
-    fontFamily: "Inter_800ExtraBold",
-  },
+    },
   agendaSub: {
     fontSize: 12,
-    fontFamily: "Inter_500Medium",
     marginTop: 2,
   },
   addBtn: {
@@ -428,8 +419,7 @@ const s = StyleSheet.create({
   addBtnText: {
     color: "#fff",
     fontSize: 13,
-    fontFamily: "Inter_700Bold",
-  },
+    },
   emptyState: {
     alignItems: "center",
     justifyContent: "center",
@@ -441,8 +431,7 @@ const s = StyleSheet.create({
   },
   emptyText: {
     fontSize: 13,
-    fontFamily: "Inter_500Medium",
-  },
+    },
 
   taskCard: {
     flexDirection: "row",
@@ -461,14 +450,12 @@ const s = StyleSheet.create({
   },
   taskSubject: {
     fontSize: 11,
-    fontFamily: "Inter_800ExtraBold",
     textTransform: "uppercase",
     marginBottom: 4,
   },
   taskTitle: {
     fontSize: 15,
-    fontFamily: "Inter_600SemiBold",
-  },
+    },
   delBtn: {
     padding: 16,
   },
@@ -491,11 +478,9 @@ const s = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 18,
-    fontFamily: "Inter_800ExtraBold",
-  },
+    },
   inputLabel: {
     fontSize: 13,
-    fontFamily: "Inter_700Bold",
     marginBottom: 8,
   },
   input: {
@@ -504,8 +489,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
     fontSize: 15,
-    fontFamily: "Inter_500Medium",
-  },
+    },
   subjectRow: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -519,6 +503,5 @@ const s = StyleSheet.create({
   },
   subBadgeText: {
     fontSize: 13,
-    fontFamily: "Inter_600SemiBold",
-  },
+    },
 });

@@ -61,17 +61,17 @@ export default function TelemetryScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   header: { padding: 20, borderBottomWidth: 1, borderBottomColor: "rgba(150,150,150,0.1)", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  title: { fontSize: 24, fontFamily: "Inter_800ExtraBold" },
+  title: { fontSize: 24, },
   closeBtn: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   content: { padding: 20, gap: 16 },
   statusCard: { padding: 32, borderRadius: 24, borderWidth: 1, alignItems: "center", marginBottom: 8 },
-  statusTitle: { fontSize: 16, fontFamily: "Inter_800ExtraBold", letterSpacing: 1, marginTop: 16 },
-  statusDesc: { fontSize: 13, fontFamily: "Inter_500Medium", marginTop: 4 },
+  statusTitle: { fontSize: 16, letterSpacing: 1, marginTop: 16 },
+  statusDesc: { fontSize: 13, marginTop: 4 },
   gridRow: { flexDirection: "row", gap: 16 },
   gridBox: { flex: 1, padding: 20, borderRadius: 20, borderWidth: 1 },
-  gridLabel: { fontSize: 10, fontFamily: "Inter_800ExtraBold", letterSpacing: 1 },
-  gridValue: { fontSize: 24, fontFamily: "Inter_700Bold", marginTop: 8 },
+  gridLabel: { fontSize: 10, letterSpacing: 1 },
+  gridValue: { fontSize: 24, marginTop: 8 },
   logCard: { padding: 20, borderRadius: 24, borderWidth: 1, marginTop: 8 },
-  label: { fontSize: 10, fontFamily: "Inter_800ExtraBold", letterSpacing: 1 },
+  label: { fontSize: 10, letterSpacing: 1 },
   logText: { fontSize: 12, fontFamily: "JetBrainsMono_500Medium", marginBottom: 8, opacity: 0.8 }
 });

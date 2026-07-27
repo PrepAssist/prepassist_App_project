@@ -8,7 +8,7 @@ import { evaluateMainsAPI, extractQuizAPI_RN, extractQuizJSON_RN, notesExtractUr
 import type { QuizQuestion } from "@/contexts/AppContext";
 
 const DOMAIN = "";
-const API_BASE = "https://prepassist-website.web.app/api";
+const API_BASE = API_BASE_URL;
 
 function uid() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
@@ -317,15 +317,15 @@ export async function generateQuiz(params: {
 
       return {
         id: uid(),
-        prompt: q.questionText || q.question || "",
+        prompt: q?.questionText || q?.question || "",
         options: optionTexts,
         correctIndex: finalCorrectIndex,
-        explanation: q.explanation || "",
-        subtopic: q.subject || "General",
+        explanation: q?.explanation || "",
+        subtopic: q?.subject || "General",
       };
     });
   } catch (err: any) {
-    console.error("generateQuiz Error:", err);
+    console.warn("generateQuiz Error:", err.message || err);
     throw new Error("We couldn't generate the quiz. Please try again.");
   }
 }

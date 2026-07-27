@@ -178,11 +178,11 @@ export default function PaymentsScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   header: { padding: 20, borderBottomWidth: 1, borderBottomColor: "rgba(150,150,150,0.1)", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  title: { fontSize: 20, fontFamily: "Inter_800ExtraBold" },
+  title: { fontSize: 20, },
   closeBtn: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   content: { padding: 20, gap: 16, paddingBottom: 60 },
   heroWrap: { marginBottom: 8, paddingHorizontal: 4 },
-  heroDesc: { fontSize: 13, fontFamily: "Inter_500Medium", lineHeight: 20 },
+  heroDesc: { fontSize: 13, lineHeight: 20 },
   
   listHeader: {
     flexDirection: "row",
@@ -193,26 +193,26 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: 8,
   },
-  listHeaderTitle: { fontSize: 14, fontFamily: "Inter_800ExtraBold" },
+  listHeaderTitle: { fontSize: 14, },
   countBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
-  countText: { fontSize: 10, fontFamily: "Inter_800ExtraBold", textTransform: "uppercase", letterSpacing: 1 },
+  countText: { fontSize: 10, textTransform: "uppercase", letterSpacing: 1 },
 
   emptyWrap: { alignItems: "center", justifyContent: "center", padding: 40, borderRadius: 20, borderWidth: 1, borderStyle: "dashed" },
-  emptyTitle: { fontSize: 18, fontFamily: "Inter_700Bold", marginBottom: 8 },
-  emptyText: { fontFamily: "Inter_500Medium", fontSize: 13, textAlign: "center", marginBottom: 24, lineHeight: 20 },
+  emptyTitle: { fontSize: 18, marginBottom: 8 },
+  emptyText: { fontSize: 13, textAlign: "center", marginBottom: 24, lineHeight: 20 },
   emptyBtn: { paddingHorizontal: 20, paddingVertical: 12, borderRadius: 12 },
-  emptyBtnText: { color: "#6366F1", fontSize: 14, fontFamily: "Inter_700Bold" },
+  emptyBtnText: { color: "#6366F1", fontSize: 14, },
 
   card: { padding: 16, borderRadius: 20, borderWidth: 1 },
   cardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: "rgba(150,150,150,0.1)" },
   dateWrap: { flexDirection: "row", alignItems: "center", gap: 6 },
-  dateText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
+  dateText: { fontSize: 12, },
   statusBadge: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
-  statusText: { fontSize: 10, fontFamily: "Inter_800ExtraBold", textTransform: "uppercase", letterSpacing: 1 },
+  statusText: { fontSize: 10, textTransform: "uppercase", letterSpacing: 1 },
 
   cardBody: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
-  planName: { fontSize: 15, fontFamily: "Inter_700Bold" },
-  amountText: { fontSize: 24, fontFamily: "Inter_800ExtraBold" },
+  planName: { fontSize: 15, },
+  amountText: { fontSize: 24, },
   
   creditsBadge: {
     backgroundColor: "rgba(245, 158, 11, 0.1)",
@@ -222,5 +222,5 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 8,
   },
-  creditsText: { color: "#F59E0B", fontSize: 12, fontFamily: "Inter_800ExtraBold", letterSpacing: 1 }
+  creditsText: { color: "#F59E0B", fontSize: 12, letterSpacing: 1 }
 });

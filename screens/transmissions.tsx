@@ -62,12 +62,12 @@ export default function TransmissionsScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   header: { padding: 20, borderBottomWidth: 1, borderBottomColor: "rgba(150,150,150,0.1)", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  title: { fontSize: 24, fontFamily: "Inter_800ExtraBold" },
+  title: { fontSize: 24, },
   closeBtn: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   content: { padding: 20, gap: 16 },
   emptyWrap: { alignItems: "center", justifyContent: "center", padding: 40 },
-  emptyText: { fontFamily: "Inter_600SemiBold", fontSize: 14 },
+  emptyText: { fontSize: 14 },
   card: { padding: 20, borderRadius: 20, borderWidth: 1 },
-  cardTitle: { fontSize: 15, fontFamily: "Inter_700Bold", marginBottom: 4 },
-  cardDesc: { fontSize: 13, fontFamily: "Inter_500Medium", lineHeight: 20 }
+  cardTitle: { fontSize: 15, marginBottom: 4 },
+  cardDesc: { fontSize: 13, lineHeight: 20 }
 });

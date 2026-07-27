@@ -136,20 +136,17 @@ const styles = StyleSheet.create({
     marginBottom: 32,
   },
   title: {
-    fontFamily: "Inter_800ExtraBold",
     fontSize: 28,
     marginBottom: 16,
     textAlign: "center",
   },
   subtitle: {
-    fontFamily: "Inter_500Medium",
     fontSize: 15,
     textAlign: "center",
     lineHeight: 24,
     marginBottom: 8,
   },
   emailText: {
-    fontFamily: "Inter_700Bold",
     fontSize: 16,
     textAlign: "center",
     marginBottom: 48,
@@ -170,7 +167,6 @@ const styles = StyleSheet.create({
   },
   primaryButtonText: {
     color: "#ffffff",
-    fontFamily: "Inter_700Bold",
     fontSize: 16,
   },
   secondaryButton: {
@@ -184,14 +180,12 @@ const styles = StyleSheet.create({
     marginBottom: 32,
   },
   secondaryButtonText: {
-    fontFamily: "Inter_700Bold",
     fontSize: 16,
   },
   logoutButton: {
     padding: 16,
   },
   logoutText: {
-    fontFamily: "Inter_700Bold",
     fontSize: 13,
     letterSpacing: 1.5,
   }

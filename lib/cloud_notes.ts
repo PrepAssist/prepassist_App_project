@@ -15,6 +15,7 @@ export interface CloudNote {
   content: string; 
   fileUrl?: string; 
   sourceUrl?: string; 
+  size?: number;
   tags?: string[]; 
   createdAt?: number;
   isStaged?: boolean; 

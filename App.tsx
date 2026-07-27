@@ -17,18 +17,21 @@ LogBox.ignoreLogs([
   "FirebaseOptions",
 ]);
 
+import { ErrorBoundary } from './components/ErrorBoundary';
 import RootNavigator from './navigation/RootNavigator';
 
 export default function App() {
   return (
     <SafeAreaProvider>
-      <AuthProvider>
-        <AppProvider>
-          <NavigationContainer>
-            <RootNavigator />
-          </NavigationContainer>
-        </AppProvider>
-      </AuthProvider>
+      <ErrorBoundary>
+        <AuthProvider>
+          <AppProvider>
+            <NavigationContainer>
+              <RootNavigator />
+            </NavigationContainer>
+          </AppProvider>
+        </AuthProvider>
+      </ErrorBoundary>
     </SafeAreaProvider>
   );
 }

@@ -205,13 +205,11 @@ const s = StyleSheet.create({
   },
   title: {
     fontSize: 32,
-    fontFamily: "Inter_800ExtraBold",
     letterSpacing: -1,
     marginTop: 12,
   },
   sub: {
     fontSize: 14,
-    fontFamily: "Inter_500Medium",
     marginTop: 6,
     lineHeight: 22,
   },
@@ -230,12 +228,10 @@ const s = StyleSheet.create({
   },
   metricValue: {
     fontSize: 28,
-    fontFamily: "Inter_800ExtraBold",
     letterSpacing: -0.5,
   },
   metricLabel: {
     fontSize: 11,
-    fontFamily: "Inter_700Bold",
     textTransform: "uppercase",
     letterSpacing: 0.5,
     marginTop: 12,
@@ -252,8 +248,7 @@ const s = StyleSheet.create({
   },
   dropdownHeaderText: {
     fontSize: 15,
-    fontFamily: "Inter_600SemiBold",
-  },
+    },
   dropdownMenu: {
     position: "absolute",
     top: 60,
@@ -279,8 +274,7 @@ const s = StyleSheet.create({
   },
   dropdownItemText: {
     fontSize: 15,
-    fontFamily: "Inter_500Medium",
-  },
+    },
 
   emptyBox: {
     alignItems: "center",
@@ -292,7 +286,6 @@ const s = StyleSheet.create({
   },
   emptyText: {
     fontSize: 14,
-    fontFamily: "Inter_500Medium",
     textAlign: "center",
   },
 
@@ -304,13 +297,11 @@ const s = StyleSheet.create({
   },
   historyTopic: {
     fontSize: 16,
-    fontFamily: "Inter_700Bold",
     marginBottom: 4,
   },
   historySub: {
     fontSize: 12,
-    fontFamily: "Inter_500Medium",
-  },
+    },
   historyStatsBox: {
     flexDirection: "row",
     gap: 12,
@@ -323,11 +314,9 @@ const s = StyleSheet.create({
   },
   statColLabel: {
     fontSize: 9,
-    fontFamily: "Inter_800ExtraBold",
     marginBottom: 2,
   },
   statColValue: {
     fontSize: 14,
-    fontFamily: "Inter_800ExtraBold",
-  },
+    },
 });

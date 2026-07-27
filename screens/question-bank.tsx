@@ -645,7 +645,7 @@ export default function QuestionBankScreen() {
               style={{
                 height: '100%',
                 backgroundColor: '#10B981',
-                width: `${(Object.keys(revealedAnswers).length / questions.length) * 100}%`
+                width: `${Math.min((Object.keys(revealedAnswers).length / 50) * 100, 100)}%`
               }}
             />
           </View>

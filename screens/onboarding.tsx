@@ -8,8 +8,9 @@ import {
   ScrollView,
   Platform,
   Dimensions,
+  StatusBar,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from 'react-native-linear-gradient';
 import Feather from 'react-native-vector-icons/Feather';
 import { useNavigation, CommonActions } from '@react-navigation/native';
@@ -28,6 +29,7 @@ export default function OnboardingScreen() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const navigation = useNavigation<any>();
   const colors = useColors();
+  const insets = useSafeAreaInsets();
 
   const handleFinish = async () => {
     try {
@@ -100,7 +102,7 @@ export default function OnboardingScreen() {
             <View style={[s.aiSuggestionBox, { backgroundColor: colors.primary + "10" }]}>
               <Feather name="cpu" size={14} color={colors.primary} />
               <Text style={[s.aiSuggestionText, { color: colors.foreground }]}>
-                Focus: <Text style={{ fontFamily: "Inter_700Bold" }}>Directive Principles (Part IV)</Text>
+                Focus: <Text style={{ }}>Directive Principles (Part IV)</Text>
               </Text>
             </View>
           </View>
@@ -215,27 +217,29 @@ export default function OnboardingScreen() {
   ];
 
   return (
-    <SafeAreaView style={[s.root, { backgroundColor: colors.background }]} edges={["top", "bottom"]}>
+    <View style={[s.root, { backgroundColor: colors.background }]}>
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
       {/* Brand Hero Banner */}
-      <LinearGradient
-        colors={["#4F39F6", "#5B8DEF", "#06B6D4"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={s.hero}
-      >
+      <View style={{ width: "100%", paddingTop: Math.max(insets.top, 20) + 32, paddingBottom: 72, alignItems: "center", paddingHorizontal: 28 }}>
+        <LinearGradient
+          colors={["#4F39F6", "#5B8DEF", "#06B6D4"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFillObject}
+        />
         <Image
           source={require("@/assets/images/brand-logo-new.png")}
           style={s.logo}
         />
         <Text style={s.brand}>PrepAssist</Text>
         <Text style={s.heroSub}>UPSC Preparation Platform</Text>
-      </LinearGradient>
+      </View>
 
       {/* Slide Content White Card Container */}
       <View style={[s.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ padding: 24, gap: 16, paddingBottom: 40 }}
+          contentContainerStyle={{ padding: 24, gap: 16, paddingBottom: Math.max(40, insets.bottom + 20) }}
         >
           {/* Mock Visual */}
           {slides[currentIndex].visual()}
@@ -289,11 +293,9 @@ export default function OnboardingScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Spacing for Bezel Safety */}
-          <View style={{ height: 20 }} />
         </ScrollView>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -302,9 +304,8 @@ const s = StyleSheet.create({
     flex: 1,
   },
   hero: {
+    width: "100%",
     paddingHorizontal: 28,
-    paddingTop: 48,
-    paddingBottom: 48,
     alignItems: "center",
   },
   logo: {
@@ -316,13 +317,11 @@ const s = StyleSheet.create({
   brand: {
     color: "#fff",
     fontSize: 32,
-    fontFamily: "Inter_800ExtraBold",
     letterSpacing: -1,
   },
   heroSub: {
     color: "rgba(255,255,255,0.85)",
     fontSize: 14,
-    fontFamily: "Inter_500Medium",
     marginTop: 4,
   },
   card: {
@@ -365,7 +364,6 @@ const s = StyleSheet.create({
   },
   cardMockTag: {
     fontSize: 9,
-    fontFamily: "Inter_700Bold",
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
@@ -379,13 +377,11 @@ const s = StyleSheet.create({
   },
   scoreTitle: {
     fontSize: 8,
-    fontFamily: "Inter_600SemiBold",
     color: "#64748B",
     textAlign: "center",
   },
   scoreValue: {
     fontSize: 20,
-    fontFamily: "Inter_800ExtraBold",
     textAlign: "center",
     marginTop: 2,
   },
@@ -410,7 +406,6 @@ const s = StyleSheet.create({
   },
   progressPercentText: {
     fontSize: 8,
-    fontFamily: "Inter_500Medium",
     color: "#64748B",
     textAlign: "right",
   },
@@ -424,7 +419,6 @@ const s = StyleSheet.create({
   },
   aiSuggestionText: {
     fontSize: 9,
-    fontFamily: "Inter_500Medium",
     flex: 1,
   },
   ratingBadge: {
@@ -438,22 +432,18 @@ const s = StyleSheet.create({
   },
   ratingText: {
     fontSize: 9,
-    fontFamily: "Inter_700Bold",
     color: "#B45309",
   },
   articleMockTitle: {
     fontSize: 12,
-    fontFamily: "Inter_700Bold",
     marginBottom: 4,
   },
   articleMockSummary: {
     fontSize: 10,
-    fontFamily: "Inter_400Regular",
     lineHeight: 13,
   },
   readTimeText: {
     fontSize: 8,
-    fontFamily: "Inter_500Medium",
     color: "#64748B",
   },
   manuscriptContainer: {
@@ -478,7 +468,6 @@ const s = StyleSheet.create({
   },
   feedbackCalloutText: {
     fontSize: 9,
-    fontFamily: "Inter_500Medium",
     color: "#B45309",
     flex: 1,
   },
@@ -489,7 +478,6 @@ const s = StyleSheet.create({
   },
   syncText: {
     fontSize: 8,
-    fontFamily: "Inter_700Bold",
     color: "#166534",
   },
   notesListMock: {
@@ -504,7 +492,6 @@ const s = StyleSheet.create({
   },
   notesItemTitle: {
     fontSize: 11,
-    fontFamily: "Inter_500Medium",
     flex: 1,
   },
   arrowDivider: {
@@ -522,7 +509,6 @@ const s = StyleSheet.create({
   },
   quizGenBtnText: {
     fontSize: 10,
-    fontFamily: "Inter_700Bold",
     color: "#fff",
   },
   syllabusTagRow: {
@@ -538,7 +524,6 @@ const s = StyleSheet.create({
   },
   syllabusTagText: {
     fontSize: 8,
-    fontFamily: "Inter_600SemiBold",
     color: "#475569",
   },
   textContainer: {
@@ -548,13 +533,11 @@ const s = StyleSheet.create({
   },
   slideTitle: {
     fontSize: 22,
-    fontFamily: "Inter_800ExtraBold",
     textAlign: "center",
     letterSpacing: -0.5,
   },
   slideDesc: {
     fontSize: 14,
-    fontFamily: "Inter_400Regular",
     textAlign: "center",
     lineHeight: 20,
   },
@@ -586,8 +569,7 @@ const s = StyleSheet.create({
   },
   skipBtnText: {
     fontSize: 15,
-    fontFamily: "Inter_600SemiBold",
-  },
+    },
   nextBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -600,7 +582,6 @@ const s = StyleSheet.create({
   },
   nextBtnText: {
     fontSize: 15,
-    fontFamily: "Inter_700Bold",
     color: "#fff",
   },
 });

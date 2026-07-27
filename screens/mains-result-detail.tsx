@@ -62,7 +62,6 @@ export default function MainsResultScreen() {
             <Text
               style={{
                 color: colors.foreground,
-                fontFamily: "Inter_800ExtraBold",
                 fontSize: 64,
                 letterSpacing: -2,
                 lineHeight: 64,
@@ -73,7 +72,6 @@ export default function MainsResultScreen() {
             <Text
               style={{
                 color: colors.mutedForeground,
-                fontFamily: "Inter_600SemiBold",
                 fontSize: 18,
                 marginBottom: 10,
               }}
@@ -100,7 +98,6 @@ export default function MainsResultScreen() {
               <Text
                 style={{
                   color: gradeColor,
-                  fontFamily: "Inter_700Bold",
                   fontSize: 14,
                 }}
               >
@@ -110,7 +107,6 @@ export default function MainsResultScreen() {
             <Text
               style={{
                 color: colors.mutedForeground,
-                fontFamily: "Inter_500Medium",
                 fontSize: 13,
               }}
             >
@@ -125,7 +121,6 @@ export default function MainsResultScreen() {
         <Text
           style={{
             color: colors.mutedForeground,
-            fontFamily: "Inter_600SemiBold",
             fontSize: 11,
             letterSpacing: 0.6,
             marginBottom: 8,
@@ -136,7 +131,6 @@ export default function MainsResultScreen() {
         <Text
           style={{
             color: colors.foreground,
-            fontFamily: "Inter_500Medium",
             fontSize: 15,
             lineHeight: 22,
           }}
@@ -161,7 +155,6 @@ export default function MainsResultScreen() {
         <Text
           style={{
             color: colors.foreground,
-            fontFamily: "Inter_700Bold",
             fontSize: 16,
             marginBottom: 14,
             letterSpacing: -0.2,
@@ -184,7 +177,6 @@ export default function MainsResultScreen() {
               <Text
                 style={{
                   color: colors.foreground,
-                  fontFamily: "Inter_600SemiBold",
                   fontSize: 13,
                 }}
               >
@@ -193,7 +185,6 @@ export default function MainsResultScreen() {
               <Text
                 style={{
                   color: colors.foreground,
-                  fontFamily: "Inter_700Bold",
                   fontSize: 13,
                 }}
               >
@@ -201,8 +192,7 @@ export default function MainsResultScreen() {
                 <Text
                   style={{
                     color: colors.mutedForeground,
-                    fontFamily: "Inter_500Medium",
-                  }}
+                    }}
                 >
                   /10
                 </Text>
@@ -228,7 +218,6 @@ export default function MainsResultScreen() {
         <Text
           style={{
             color: colors.foreground,
-            fontFamily: "Inter_700Bold",
             fontSize: 16,
             marginBottom: 12,
             letterSpacing: -0.2,
@@ -251,7 +240,6 @@ export default function MainsResultScreen() {
                 style={{
                   flex: 1,
                   color: colors.foreground,
-                  fontFamily: "Inter_500Medium",
                   fontSize: 13.5,
                   lineHeight: 20,
                 }}
@@ -277,7 +265,6 @@ export default function MainsResultScreen() {
           <Text
             style={{
               color: colors.primary,
-              fontFamily: "Inter_700Bold",
               fontSize: 13,
               letterSpacing: 0.2,
               textTransform: "uppercase",
@@ -289,7 +276,6 @@ export default function MainsResultScreen() {
         <Text
           style={{
             color: colors.foreground,
-            fontFamily: "Inter_500Medium",
             fontSize: 14,
             lineHeight: 21,
           }}

@@ -1,13 +1,14 @@
 import React, { useEffect, useRef } from "react";
 import { PanResponder, Platform, View } from "react-native";
+import { useNavigation } from "@react-navigation/native";
 
 export function EdgeSwipeBack({ children }: { children: React.ReactNode }) {
   const navigation = useNavigation<any>();
-  const pathname = undefined;
+  const pathname: any = undefined;
   const historyRef = useRef<string[]>([]);
 
   useEffect(() => {
-    if (pathname && !pathname.includes("login")) {
+    if (pathname && typeof pathname === "string" && !pathname.includes("login")) {
       // Don't add consecutive duplicate paths
       if (historyRef.current[historyRef.current.length - 1] !== pathname) {
         historyRef.current.push(pathname);

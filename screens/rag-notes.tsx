@@ -286,7 +286,7 @@ ${rawTexts ? rawTexts : "No vault uploads found."}
                     >
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8, borderBottomWidth: 1, borderBottomColor: isUser ? 'rgba(255,255,255,0.1)' : colors.border, paddingBottom: 6 }}>
                         <Feather name={isUser ? "user" : "zap"} size={12} color={isUser ? colors.background : colors.primary} />
-                        <Text style={{ fontSize: 10, fontFamily: "Inter_800ExtraBold", color: isUser ? colors.background : colors.primary, textTransform: 'uppercase', letterSpacing: 1 }}>
+                        <Text style={{ fontSize: 10, color: isUser ? colors.background : colors.primary, textTransform: 'uppercase', letterSpacing: 1 }}>
                           {isUser ? "User Sequence" : "Multi-Source Output"}
                         </Text>
                       </View>
@@ -300,7 +300,7 @@ ${rawTexts ? rawTexts : "No vault uploads found."}
                           <Markdown
                             style={{
                               body: { color: colors.foreground, fontSize: 15, lineHeight: 22 },
-                              heading3: { fontFamily: "Inter_700Bold", fontSize: 18, marginTop: 10, marginBottom: 5 },
+                              heading3: { fontSize: 18, marginTop: 10, marginBottom: 5 },
                             }}
                           >
                             {m.content}
@@ -308,7 +308,7 @@ ${rawTexts ? rawTexts : "No vault uploads found."}
                           
                           {m.sources && m.sources.length > 0 && (
                             <View style={{ marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.border }}>
-                              <Text style={{ fontSize: 11, fontFamily: "Inter_800ExtraBold", color: colors.primary, textTransform: "uppercase", marginBottom: 8 }}>Sources Integrated</Text>
+                              <Text style={{ fontSize: 11, color: colors.primary, textTransform: "uppercase", marginBottom: 8 }}>Sources Integrated</Text>
                               <View style={s.sourceList}>
                                 {m.sources.map((src, i) => (
                                   <View key={i} style={[s.sourceItem, { backgroundColor: colors.background, borderColor: colors.border }]}>
@@ -344,7 +344,7 @@ ${rawTexts ? rawTexts : "No vault uploads found."}
                   <View style={[s.bubble, s.bubbleModel, { backgroundColor: colors.card, borderColor: colors.border }]}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                       <ActivityIndicator size="small" color={colors.primary} />
-                      <Text style={{ color: colors.primary, fontFamily: "Inter_600SemiBold", fontSize: 13 }}>
+                      <Text style={{ color: colors.primary, fontSize: 13 }}>
                         Scanning Semantic Database...
                       </Text>
                     </View>
@@ -437,8 +437,8 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  title: { fontSize: 18, fontFamily: "Inter_800ExtraBold" },
-  sub: { fontSize: 11, fontFamily: "Inter_700Bold", letterSpacing: 0.5, textTransform: "uppercase" },
+  title: { fontSize: 18, },
+  sub: { fontSize: 11, letterSpacing: 0.5, textTransform: "uppercase" },
   
   scrollContent: {
     padding: 16,
@@ -451,8 +451,8 @@ const s = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
   },
-  instTitle: { fontSize: 16, fontFamily: "Inter_700Bold", marginBottom: 6 },
-  instDesc: { fontSize: 13, fontFamily: "Inter_500Medium", lineHeight: 20, marginBottom: 16 },
+  instTitle: { fontSize: 16, marginBottom: 6 },
+  instDesc: { fontSize: 13, lineHeight: 20, marginBottom: 16 },
   sourceList: { gap: 8 },
   sourceItem: {
     padding: 12,
@@ -462,8 +462,8 @@ const s = StyleSheet.create({
     alignItems: "center",
     gap: 8,
   },
-  sourceLabel: { fontSize: 11, fontFamily: "Inter_800ExtraBold", textTransform: "uppercase", letterSpacing: 1 },
-  sourceName: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  sourceLabel: { fontSize: 11, textTransform: "uppercase", letterSpacing: 1 },
+  sourceName: { fontSize: 14, },
 
   chatMatrix: {
     borderRadius: 16,
@@ -494,7 +494,6 @@ const s = StyleSheet.create({
   },
   bubbleTextUser: {
     fontSize: 15,
-    fontFamily: "Inter_500Medium",
     lineHeight: 22,
   },
   saveBtn: {
@@ -510,8 +509,7 @@ const s = StyleSheet.create({
   },
   saveBtnText: {
     fontSize: 12,
-    fontFamily: "Inter_600SemiBold",
-  },
+    },
 
   ingestCard: {
     borderRadius: 16,
@@ -525,7 +523,7 @@ const s = StyleSheet.create({
     padding: 12,
     borderBottomWidth: 1,
   },
-  ingestTitle: { fontSize: 13, fontFamily: "Inter_700Bold" },
+  ingestTitle: { fontSize: 13, },
   activeBadge: {
     backgroundColor: "rgba(16, 185, 129, 0.1)",
     borderColor: "rgba(16, 185, 129, 0.2)",
@@ -534,7 +532,7 @@ const s = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: 4,
   },
-  activeBadgeText: { color: "#10B981", fontSize: 9, fontFamily: "Inter_800ExtraBold", letterSpacing: 0.5 },
+  activeBadgeText: { color: "#10B981", fontSize: 9, letterSpacing: 0.5 },
   ingestBody: {
     padding: 12,
     gap: 12,
@@ -544,7 +542,6 @@ const s = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     padding: 12,
-    fontFamily: "Inter_400Regular",
     fontSize: 13,
   },
   ingestBtn: {
@@ -557,7 +554,7 @@ const s = StyleSheet.create({
     alignSelf: 'flex-end',
     paddingHorizontal: 16,
   },
-  ingestBtnText: { fontSize: 13, fontFamily: "Inter_700Bold" },
+  ingestBtnText: { fontSize: 13, },
 
   inputContainer: {
     padding: 12,
@@ -573,7 +570,6 @@ const s = StyleSheet.create({
   },
   input: {
     flex: 1,
-    fontFamily: "Inter_500Medium",
     fontSize: 15,
     maxHeight: 100,
     paddingTop: 8,
@@ -591,7 +587,6 @@ const s = StyleSheet.create({
   creditText: {
     textAlign: "center",
     fontSize: 10,
-    fontFamily: "Inter_700Bold",
     marginTop: 12,
     marginBottom: 4,
     letterSpacing: 0.5,

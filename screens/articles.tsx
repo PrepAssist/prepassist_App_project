@@ -2,7 +2,7 @@ import Feather from 'react-native-vector-icons/Feather';
 import ReactNativeHapticFeedback from "react-native-haptic-feedback";
 const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") };
 
-import * as Clipboard from '@react-native-clipboard/clipboard';
+import Clipboard from '@react-native-clipboard/clipboard';
 import React, { useMemo, useState } from "react";
 import { 
   ActivityIndicator,
@@ -514,7 +514,7 @@ export default function ArticlesScreen() {
                 <Text style={[s.successBody, { color: colors.mutedForeground }]}>
                   {extractSubject === "None"
                     ? "The article content has been scraped successfully and can now be read offline."
-                    : <>The extracted content has been saved under <Text style={{ color: colors.primary, fontFamily: "Inter_600SemiBold" }}>{extractSubject}</Text>.</>
+                    : <>The extracted content has been saved under <Text style={{ color: colors.primary, }}>{extractSubject}</Text>.</>
                   }
                 </Text>
                 <TouchableOpacity
@@ -589,7 +589,7 @@ export default function ArticlesScreen() {
                       >
                         <Markdown
                           style={{
-                            body: { color: colors.foreground, fontSize: 14, lineHeight: 22, fontFamily: "Inter_400Regular" },
+                            body: { color: colors.foreground, fontSize: 14, lineHeight: 22, },
                             heading1: { marginTop: 0, lineHeight: 40 },
                             heading2: { marginTop: 0, lineHeight: 34 },
                             heading3: { marginTop: 0, lineHeight: 28 }
@@ -700,11 +700,9 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     headerTitle: {
       fontSize: 24,
-      fontFamily: "Inter_700Bold",
-    },
+      },
     headerSub: {
       fontSize: 13,
-      fontFamily: "Inter_400Regular",
       marginTop: 2,
     },
     selectBtn: {
@@ -715,8 +713,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     selectBtnText: {
       fontSize: 13,
-      fontFamily: "Inter_600SemiBold",
-    },
+      },
     hintBanner: {
       flexDirection: "row",
       alignItems: "flex-start",
@@ -730,7 +727,6 @@ function styles(colors: ReturnType<typeof useColors>) {
     hintText: {
       flex: 1,
       fontSize: 13,
-      fontFamily: "Inter_400Regular",
       lineHeight: 19,
     },
     listContent: {
@@ -755,13 +751,11 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     emptyTitle: {
       fontSize: 18,
-      fontFamily: "Inter_700Bold",
       marginBottom: 8,
       textAlign: "center",
     },
     emptyBody: {
       fontSize: 14,
-      fontFamily: "Inter_400Regular",
       textAlign: "center",
       lineHeight: 21,
     },
@@ -794,13 +788,11 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     articleTitle: {
       fontSize: 14,
-      fontFamily: "Inter_600SemiBold",
       lineHeight: 20,
     },
     articleMeta: {
       fontSize: 12,
-      fontFamily: "Inter_400Regular",
-    },
+      },
     articleRight: {
       alignItems: "flex-end",
       gap: 8,
@@ -815,8 +807,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     statusText: {
       fontSize: 11,
-      fontFamily: "Inter_600SemiBold",
-    },
+      },
     extractBtn: {
       borderWidth: 1,
       borderRadius: 20,
@@ -825,8 +816,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     extractBtnText: {
       fontSize: 12,
-      fontFamily: "Inter_600SemiBold",
-    },
+      },
     multiBar: {
       position: "absolute",
       bottom: 0,
@@ -846,7 +836,6 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     multiBarBtnText: {
       fontSize: 15,
-      fontFamily: "Inter_700Bold",
       color: "#fff",
     },
     fab: {
@@ -886,12 +875,10 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     sheetTitle: {
       fontSize: 18,
-      fontFamily: "Inter_700Bold",
       marginBottom: 6,
     },
     sheetSub: {
       fontSize: 14,
-      fontFamily: "Inter_400Regular",
       lineHeight: 20,
       marginBottom: 16,
     },
@@ -900,7 +887,6 @@ function styles(colors: ReturnType<typeof useColors>) {
       borderRadius: 12,
       padding: 13,
       fontSize: 15,
-      fontFamily: "Inter_400Regular",
       marginBottom: 16,
     },
     sheetRow: {
@@ -916,8 +902,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     sheetCancelText: {
       fontSize: 15,
-      fontFamily: "Inter_600SemiBold",
-    },
+      },
     sheetSaveBtn: {
       flex: 2,
       borderRadius: 12,
@@ -929,7 +914,6 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     sheetSaveText: {
       fontSize: 15,
-      fontFamily: "Inter_700Bold",
       color: "#fff",
     },
     articlePreviewList: {
@@ -948,11 +932,9 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     loadingText: {
       fontSize: 16,
-      fontFamily: "Inter_700Bold",
-    },
+      },
     loadingSubtext: {
       fontSize: 13,
-      fontFamily: "Inter_400Regular",
       textAlign: "center",
       lineHeight: 20,
     },
@@ -965,7 +947,6 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     extractedText: {
       fontSize: 14,
-      fontFamily: "Inter_400Regular",
       lineHeight: 24,
     },
     successBox: {
@@ -982,7 +963,6 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     successText: {
       fontSize: 14,
-      fontFamily: "Inter_600SemiBold",
       color: "#065F46",
     },
     saveForm: {
@@ -1004,16 +984,13 @@ function styles(colors: ReturnType<typeof useColors>) {
     previewTitle: {
       flex: 1,
       fontSize: 13,
-      fontFamily: "Inter_500Medium",
-    },
+      },
     previewMore: {
       fontSize: 12,
-      fontFamily: "Inter_400Regular",
       paddingTop: 4,
     },
     fieldLabel: {
       fontSize: 12,
-      fontFamily: "Inter_600SemiBold",
       textTransform: "uppercase",
       letterSpacing: 0.5,
       marginBottom: 8,
@@ -1028,12 +1005,10 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     subjectPillText: {
       fontSize: 13,
-      fontFamily: "Inter_500Medium",
-    },
+      },
     errorText: {
       color: "#EF4444",
       fontSize: 13,
-      fontFamily: "Inter_400Regular",
       marginBottom: 12,
     },
     successState: {
@@ -1050,12 +1025,10 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     successTitle: {
       fontSize: 20,
-      fontFamily: "Inter_700Bold",
       marginBottom: 8,
     },
     successBody: {
       fontSize: 14,
-      fontFamily: "Inter_400Regular",
       textAlign: "center",
       lineHeight: 21,
     },

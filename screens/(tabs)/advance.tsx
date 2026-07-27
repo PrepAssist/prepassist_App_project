@@ -117,7 +117,6 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 32,
-    fontFamily: "Inter_800ExtraBold",
     letterSpacing: -1,
   },
   scrollContent: {
@@ -126,7 +125,6 @@ const styles = StyleSheet.create({
   },
   sectionHeader: {
     fontSize: 11,
-    fontFamily: "Inter_800ExtraBold",
     letterSpacing: 1.5,
     marginBottom: 16,
     marginLeft: 8,
@@ -152,11 +150,9 @@ const styles = StyleSheet.create({
   },
   listTitle: {
     fontSize: 16,
-    fontFamily: "Inter_700Bold",
-  },
+    },
   listSubtitle: {
     fontSize: 13,
-    fontFamily: "Inter_500Medium",
     marginTop: 2,
   },
 });

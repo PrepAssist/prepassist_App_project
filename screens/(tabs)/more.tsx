@@ -115,7 +115,6 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 32,
-    fontFamily: "Inter_800ExtraBold",
     letterSpacing: -1,
   },
   scrollContent: {
@@ -142,18 +141,15 @@ const styles = StyleSheet.create({
   avatarText: {
     color: "#fff",
     fontSize: 24,
-    fontFamily: "Inter_800ExtraBold",
-  },
+    },
   profileInfo: {
     flex: 1,
   },
   profileName: {
     fontSize: 18,
-    fontFamily: "Inter_700Bold",
-  },
+    },
   profileEmail: {
     fontSize: 13,
-    fontFamily: "Inter_500Medium",
     marginTop: 2,
   },
   tierBadge: {
@@ -169,13 +165,11 @@ const styles = StyleSheet.create({
   },
   tierText: {
     fontSize: 10,
-    fontFamily: "Inter_800ExtraBold",
     color: "#4F46E5",
     letterSpacing: 0.5,
   },
   sectionHeader: {
     fontSize: 11,
-    fontFamily: "Inter_800ExtraBold",
     letterSpacing: 1.5,
     marginBottom: 12,
     marginTop: 8,
@@ -202,11 +196,9 @@ const styles = StyleSheet.create({
   },
   listTitle: {
     fontSize: 16,
-    fontFamily: "Inter_700Bold",
-  },
+    },
   listSubtitle: {
     fontSize: 13,
-    fontFamily: "Inter_500Medium",
     marginTop: 2,
   },
   footerInfo: {
@@ -216,6 +208,5 @@ const styles = StyleSheet.create({
   },
   versionText: {
     fontSize: 12,
-    fontFamily: "Inter_600SemiBold",
-  },
+    },
 });

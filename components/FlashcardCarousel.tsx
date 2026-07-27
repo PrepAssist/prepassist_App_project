@@ -188,7 +188,6 @@ export default function FlashcardCarousel() {
           style={{
             flex: 1,
             color: colors.foreground,
-            fontFamily: "Inter_700Bold",
             fontSize: 18,
             letterSpacing: -0.3,
           }}
@@ -235,7 +234,7 @@ export default function FlashcardCarousel() {
             Couldn't load flashcards
           </Text>
           <TouchableOpacity onPress={() => fetchCards(language)}>
-            <Text style={{ color: colors.primary, fontFamily: "Inter_600SemiBold", fontSize: 13 }}>
+            <Text style={{ color: colors.primary, fontSize: 13 }}>
               Retry
             </Text>
           </TouchableOpacity>
@@ -312,8 +311,7 @@ const s = StyleSheet.create({
   },
   langBtnText: {
     fontSize: 12,
-    fontFamily: "Inter_700Bold",
-  },
+    },
   listContent: {
     paddingLeft: 20,
     gap: 12,
@@ -352,7 +350,6 @@ const s = StyleSheet.create({
   topicText: {
     color: "#fff",
     fontSize: 11,
-    fontFamily: "Inter_700Bold",
     letterSpacing: 0.4,
     textTransform: "uppercase",
   },
@@ -364,18 +361,15 @@ const s = StyleSheet.create({
   tapHintText: {
     color: "rgba(255,255,255,0.7)",
     fontSize: 11,
-    fontFamily: "Inter_500Medium",
-  },
+    },
   frontText: {
     color: "#fff",
     fontSize: 15,
-    fontFamily: "Inter_600SemiBold",
     lineHeight: 22,
   },
   backText: {
     color: "#1E293B",
     fontSize: 13,
-    fontFamily: "Inter_400Regular",
     lineHeight: 20,
   },
   backAccent: {
@@ -393,8 +387,7 @@ const s = StyleSheet.create({
   },
   loadingText: {
     fontSize: 14,
-    fontFamily: "Inter_400Regular",
-  },
+    },
   errorRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -404,12 +397,10 @@ const s = StyleSheet.create({
   },
   errorText: {
     fontSize: 13,
-    fontFamily: "Inter_400Regular",
     flex: 1,
   },
   hint: {
     fontSize: 11,
-    fontFamily: "Inter_400Regular",
     textAlign: "center",
     marginTop: 8,
     marginBottom: 4,
@@ -425,7 +416,6 @@ const s = StyleSheet.create({
   },
   readMoreText: {
     fontSize: 11,
-    fontFamily: "Inter_700Bold",
     textTransform: "uppercase",
   },
   modalOverlay: {
@@ -463,7 +453,6 @@ const s = StyleSheet.create({
   },
   modalFrontText: {
     fontSize: 18,
-    fontFamily: "Inter_700Bold",
     lineHeight: 26,
     marginBottom: 16,
   },
@@ -474,7 +463,6 @@ const s = StyleSheet.create({
   },
   modalBackText: {
     fontSize: 15,
-    fontFamily: "Inter_400Regular",
     lineHeight: 24,
   },
 });

@@ -247,16 +247,16 @@ export default function PricingScreen() {
 
             {Platform.OS === "ios" && (
               <View style={{ marginTop: 24, paddingHorizontal: 10, alignItems: "center" }}>
-                <Text style={{ fontSize: 11, fontFamily: "Inter_500Medium", color: colors.mutedForeground, textAlign: "center", lineHeight: 16, marginBottom: 8 }}>
+                <Text style={{ fontSize: 11, color: colors.mutedForeground, textAlign: "center", lineHeight: 16, marginBottom: 8 }}>
                   Subscription renews automatically unless cancelled at least 24 hours before the end of the current billing period.
                 </Text>
                 <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", flexWrap: "wrap" }}>
                   <TouchableOpacity onPress={() => Linking.openURL('https://www.apple.com/legal/internet-services/itunes/dev/stdeula/')}>
-                    <Text style={{ fontSize: 11, fontFamily: "Inter_600SemiBold", color: colors.primary, textDecorationLine: "underline" }}>Terms of Use</Text>
+                    <Text style={{ fontSize: 11, color: colors.primary, textDecorationLine: "underline" }}>Terms of Use</Text>
                   </TouchableOpacity>
                   <Text style={{ fontSize: 11, color: colors.mutedForeground, marginHorizontal: 8 }}>•</Text>
                   <TouchableOpacity onPress={() => Linking.openURL('https://www.prepassist.in/privacy-policy')}>
-                    <Text style={{ fontSize: 11, fontFamily: "Inter_600SemiBold", color: colors.primary, textDecorationLine: "underline" }}>Privacy Policy</Text>
+                    <Text style={{ fontSize: 11, color: colors.primary, textDecorationLine: "underline" }}>Privacy Policy</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -313,7 +313,6 @@ const s = StyleSheet.create({
     paddingBottom: 10,
   },
   headerTitle: {
-    fontFamily: "Inter_700Bold",
     fontSize: 18,
   },
   closeBtn: {
@@ -327,14 +326,12 @@ const s = StyleSheet.create({
   },
   heroTitle: {
     fontSize: 32,
-    fontFamily: "Inter_800ExtraBold",
     textAlign: "center",
     letterSpacing: -0.5,
     marginBottom: 12,
   },
   heroSub: {
     fontSize: 15,
-    fontFamily: "Inter_500Medium",
     textAlign: "center",
     lineHeight: 24,
   },
@@ -361,7 +358,6 @@ const s = StyleSheet.create({
   popularText: {
     color: "#fff",
     fontSize: 10,
-    fontFamily: "Inter_800ExtraBold",
     textTransform: "uppercase",
     letterSpacing: 1,
   },
@@ -373,11 +369,9 @@ const s = StyleSheet.create({
   },
   tierTitle: {
     fontSize: 24,
-    fontFamily: "Inter_800ExtraBold",
-  },
+    },
   tierSub: {
     fontSize: 13,
-    fontFamily: "Inter_600SemiBold",
     marginTop: 6,
     lineHeight: 20,
   },
@@ -389,13 +383,11 @@ const s = StyleSheet.create({
   },
   priceAmount: {
     fontSize: 48,
-    fontFamily: "Inter_800ExtraBold",
     letterSpacing: -1,
   },
   pricePeriod: {
     fontSize: 16,
-    fontFamily: "Inter_700Bold",
-  },
+    },
   features: {
     gap: 16,
     marginBottom: 32,
@@ -407,8 +399,7 @@ const s = StyleSheet.create({
   },
   featureText: {
     fontSize: 14,
-    fontFamily: "Inter_600SemiBold",
-  },
+    },
   buyBtn: {
     padding: 16,
     borderRadius: 16,
@@ -417,8 +408,7 @@ const s = StyleSheet.create({
   buyBtnText: {
     color: "#fff",
     fontSize: 16,
-    fontFamily: "Inter_700Bold",
-  },
+    },
 
   ledgerSection: {
     paddingHorizontal: 20,
@@ -442,13 +432,11 @@ const s = StyleSheet.create({
   },
   ledgerTitle: {
     fontSize: 14,
-    fontFamily: "Inter_700Bold",
     marginBottom: 4,
   },
   ledgerDesc: {
     fontSize: 11,
-    fontFamily: "Inter_500Medium",
-  },
+    },
   costBadge: {
     borderWidth: 1,
     borderStyle: "dashed",
@@ -458,7 +446,6 @@ const s = StyleSheet.create({
   },
   costText: {
     fontSize: 10,
-    fontFamily: "Inter_800ExtraBold",
     textTransform: "uppercase",
   },
   loadingOverlay: {
@@ -471,6 +458,5 @@ const s = StyleSheet.create({
   loadingText: {
     marginTop: 16,
     fontSize: 16,
-    fontFamily: "Inter_700Bold",
-  },
+    },
 });

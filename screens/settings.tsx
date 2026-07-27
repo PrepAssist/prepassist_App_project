@@ -97,12 +97,12 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   header: { padding: 20, borderBottomWidth: 1, borderBottomColor: "rgba(150,150,150,0.1)", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  title: { fontSize: 24, fontFamily: "Inter_800ExtraBold" },
+  title: { fontSize: 24, },
   closeBtn: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   content: { padding: 20, gap: 12 },
-  sectionTitle: { fontSize: 10, fontFamily: "Inter_800ExtraBold", letterSpacing: 1, marginLeft: 8, marginBottom: 8, marginTop: 8 },
+  sectionTitle: { fontSize: 10, letterSpacing: 1, marginLeft: 8, marginBottom: 8, marginTop: 8 },
   card: { padding: 16, borderRadius: 20, borderWidth: 1 },
   iconWrap: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },
-  cardTitle: { fontSize: 16, fontFamily: "Inter_700Bold", marginBottom: 2 },
-  cardDesc: { fontSize: 12, fontFamily: "Inter_500Medium" }
+  cardTitle: { fontSize: 16, marginBottom: 2 },
+  cardDesc: { fontSize: 12, }
 });

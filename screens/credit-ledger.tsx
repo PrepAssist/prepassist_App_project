@@ -205,13 +205,11 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 16,
-    fontFamily: "Inter_800ExtraBold",
     color: "#fff",
     letterSpacing: -0.3,
   },
   headerSubtitle: {
     fontSize: 9,
-    fontFamily: "Inter_700Bold",
     color: "rgba(165, 180, 252, 0.6)",
     textTransform: "uppercase",
     letterSpacing: 1.5,
@@ -221,14 +219,12 @@ const styles = StyleSheet.create({
   balanceBox: { alignItems: "flex-end", display: "flex" }, 
   balanceLabel: {
     fontSize: 8,
-    fontFamily: "Inter_800ExtraBold",
     color: "rgba(255,255,255,0.4)",
     textTransform: "uppercase",
     letterSpacing: 1,
   },
   balanceValue: {
     fontSize: 14,
-    fontFamily: "Inter_800ExtraBold",
     color: "#FB923C",
     marginTop: 1,
   },
@@ -259,14 +255,12 @@ const styles = StyleSheet.create({
     paddingRight: 16,
     color: "#fff",
     fontSize: 14,
-    fontFamily: "Inter_500Medium",
-  },
+    },
   listContainer: { flex: 1 },
   listContent: { padding: 16, gap: 12 },
   centerWrap: { flex: 1, alignItems: "center", justifyContent: "center", padding: 40 },
   loadingText: {
     fontSize: 10,
-    fontFamily: "Inter_800ExtraBold",
     color: "rgba(255,255,255,0.4)",
     textTransform: "uppercase",
     letterSpacing: 1.5,
@@ -285,12 +279,10 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 14,
-    fontFamily: "Inter_700Bold",
     color: "rgba(255,255,255,0.6)",
   },
   emptySubtitle: {
     fontSize: 12,
-    fontFamily: "Inter_500Medium",
     marginTop: 4,
   },
   recordCard: {
@@ -312,13 +304,11 @@ const styles = StyleSheet.create({
   },
   recordTitle: {
     fontSize: 14,
-    fontFamily: "Inter_700Bold",
     color: "rgba(255,255,255,0.9)",
   },
   recordTimeWrap: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
   recordTime: {
     fontSize: 9,
-    fontFamily: "Inter_600SemiBold",
     color: "rgba(255,255,255,0.4)",
     textTransform: "uppercase",
     letterSpacing: 0.5,
@@ -326,11 +316,9 @@ const styles = StyleSheet.create({
   recordRight: { alignItems: "flex-end" },
   recordAmount: {
     fontSize: 18,
-    fontFamily: "Inter_800ExtraBold",
-  },
+    },
   recordCr: {
     fontSize: 8,
-    fontFamily: "Inter_800ExtraBold",
     textTransform: "uppercase",
     letterSpacing: 1.5,
     opacity: 0.7,

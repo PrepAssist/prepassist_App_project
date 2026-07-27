@@ -160,7 +160,6 @@ export default function QuizSessionScreen() {
             <Text
               style={{
                 color: colors.foreground,
-                fontFamily: "Inter_800ExtraBold",
                 fontSize: 56,
                 letterSpacing: -2,
               }}
@@ -169,7 +168,6 @@ export default function QuizSessionScreen() {
               <Text
                 style={{
                   color: colors.mutedForeground,
-                  fontFamily: "Inter_600SemiBold",
                   fontSize: 24,
                 }}
               >
@@ -179,7 +177,6 @@ export default function QuizSessionScreen() {
             <Text
               style={{
                 color: accColor,
-                fontFamily: "Inter_700Bold",
                 fontSize: 16,
                 marginTop: 4,
               }}
@@ -189,7 +186,6 @@ export default function QuizSessionScreen() {
             <Text
               style={{
                 color: colors.mutedForeground,
-                fontFamily: "Inter_500Medium",
                 fontSize: 13,
                 marginTop: 4,
               }}
@@ -201,7 +197,6 @@ export default function QuizSessionScreen() {
           <Text
             style={{
               color: colors.foreground,
-              fontFamily: "Inter_700Bold",
               fontSize: 18,
               marginBottom: 12,
               letterSpacing: -0.3,
@@ -252,7 +247,6 @@ export default function QuizSessionScreen() {
                     <Text
                       style={{
                         color: colors.mutedForeground,
-                        fontFamily: "Inter_600SemiBold",
                         fontSize: 11,
                       }}
                     >
@@ -262,7 +256,6 @@ export default function QuizSessionScreen() {
                   <Text
                     style={{
                       color: colors.foreground,
-                      fontFamily: "Inter_600SemiBold",
                       fontSize: 14,
                       lineHeight: 20,
                       marginBottom: 8,
@@ -273,7 +266,6 @@ export default function QuizSessionScreen() {
                   <Text
                     style={{
                       color: colors.success,
-                      fontFamily: "Inter_500Medium",
                       fontSize: 13,
                     }}
                   >
@@ -312,7 +304,6 @@ export default function QuizSessionScreen() {
           <Text
             style={{
               color: colors.mutedForeground,
-              fontFamily: "Inter_500Medium",
               fontSize: 12,
               textAlign: "center",
             }}
@@ -337,7 +328,6 @@ export default function QuizSessionScreen() {
         <Text
           style={{
             color: colors.primary,
-            fontFamily: "Inter_700Bold",
             fontSize: 12,
             letterSpacing: 0.6,
             textTransform: "uppercase",
@@ -349,7 +339,6 @@ export default function QuizSessionScreen() {
         <Text
           style={{
             color: colors.foreground,
-            fontFamily: "Inter_700Bold",
             fontSize: 22,
             lineHeight: 30,
             letterSpacing: -0.4,
@@ -425,7 +414,6 @@ export default function QuizSessionScreen() {
                     <Text
                       style={{
                         color: colors.mutedForeground,
-                        fontFamily: "Inter_700Bold",
                         fontSize: 11,
                       }}
                     >
@@ -478,7 +466,6 @@ export default function QuizSessionScreen() {
               <Text
                 style={{
                   color: color,
-                  fontFamily: "Inter_700Bold",
                   fontSize: 14,
                   letterSpacing: 0.4,
                   textTransform: "uppercase",
@@ -490,10 +477,10 @@ export default function QuizSessionScreen() {
 
             {!isAnswerCorrect && (
               <View style={{ marginBottom: 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.destructive + "20" }}>
-                <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: 13, color: colors.destructive, marginBottom: 4 }}>
+                <Text style={{ fontSize: 13, color: colors.destructive, marginBottom: 4 }}>
                   The correct answer is:
                 </Text>
-                <Text style={{ fontFamily: "Inter_500Medium", fontSize: 14, color: colors.foreground }}>
+                <Text style={{ fontSize: 14, color: colors.foreground }}>
                   {String.fromCharCode(65 + current.correctIndex)}. {current.options[current.correctIndex]}
                 </Text>
               </View>
@@ -502,12 +489,11 @@ export default function QuizSessionScreen() {
             <Text
               style={{
                 color: colors.foreground,
-                fontFamily: "Inter_500Medium",
                 fontSize: 14,
                 lineHeight: 21,
               }}
             >
-              <Text style={{ fontFamily: "Inter_700Bold", color: color }}>Explanation: </Text>
+              <Text style={{ color: color }}>Explanation: </Text>
               {current.explanation}
             </Text>
           </View>

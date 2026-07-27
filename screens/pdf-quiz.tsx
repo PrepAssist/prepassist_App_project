@@ -263,7 +263,6 @@ export default function PdfQuizScreen() {
           <Text
             style={{
               color: colors.foreground,
-              fontFamily: "Inter_800ExtraBold",
               fontSize: 20,
               letterSpacing: -0.5,
             }}
@@ -273,7 +272,6 @@ export default function PdfQuizScreen() {
           <Text
             style={{
               color: colors.mutedForeground,
-              fontFamily: "Inter_400Regular",
               fontSize: 12,
               marginTop: 1,
             }}
@@ -312,7 +310,6 @@ export default function PdfQuizScreen() {
             <Text
               style={{
                 color: colors.foreground,
-                fontFamily: "Inter_800ExtraBold",
                 fontSize: 22,
                 letterSpacing: -0.5,
                 marginBottom: 8,
@@ -325,10 +322,10 @@ export default function PdfQuizScreen() {
             {/* Real progress bar */}
             <View style={{ width: "90%", marginBottom: 6 }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 4 }}>
-                <Text style={{ color: colors.mutedForeground, fontFamily: "Inter_500Medium", fontSize: 12 }}>
+                <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>
                   {quizProgressText || "Initialising..."}
                 </Text>
-                <Text style={{ color: colors.primary, fontFamily: "Inter_700Bold", fontSize: 12 }}>
+                <Text style={{ color: colors.primary, fontSize: 12 }}>
                   {quizProgress}%
                 </Text>
               </View>
@@ -364,7 +361,6 @@ export default function PdfQuizScreen() {
                   <Text
                     style={{
                       color: colors.primary,
-                      fontFamily: "Inter_700Bold",
                       fontSize: 10,
                       letterSpacing: 0.5,
                       textTransform: "uppercase",
@@ -376,7 +372,6 @@ export default function PdfQuizScreen() {
                   <Text
                     style={{
                       color: colors.foreground,
-                      fontFamily: "Inter_500Medium",
                       fontSize: 14,
                       lineHeight: 21,
                     }}
@@ -390,7 +385,6 @@ export default function PdfQuizScreen() {
             <Text
               style={{
                 color: colors.mutedForeground,
-                fontFamily: "Inter_400Regular",
                 fontSize: 12,
                 marginTop: 20,
                 textAlign: "center",
@@ -422,7 +416,6 @@ export default function PdfQuizScreen() {
                   <Text
                     style={{
                       color: colors.foreground,
-                      fontFamily: "Inter_700Bold",
                       fontSize: 14,
                       marginBottom: 5,
                     }}
@@ -432,7 +425,6 @@ export default function PdfQuizScreen() {
                   <Text
                     style={{
                       color: colors.mutedForeground,
-                      fontFamily: "Inter_400Regular",
                       fontSize: 13,
                       lineHeight: 19,
                     }}
@@ -449,7 +441,6 @@ export default function PdfQuizScreen() {
             <Text
               style={{
                 color: colors.mutedForeground,
-                fontFamily: "Inter_600SemiBold",
                 fontSize: 11,
                 letterSpacing: 0.6,
                 marginBottom: 8,
@@ -500,7 +491,6 @@ export default function PdfQuizScreen() {
                     <Text
                       style={{
                         color: colors.foreground,
-                        fontFamily: "Inter_700Bold",
                         fontSize: 15,
                         textAlign: "center",
                         maxWidth: 260,
@@ -520,7 +510,6 @@ export default function PdfQuizScreen() {
                     <Text
                       style={{
                         color: colors.foreground,
-                        fontFamily: "Inter_700Bold",
                         fontSize: 16,
                         textAlign: "center",
                       }}
@@ -530,7 +519,6 @@ export default function PdfQuizScreen() {
                     <Text
                       style={{
                         color: colors.mutedForeground,
-                        fontFamily: "Inter_500Medium",
                         fontSize: 13,
                         textAlign: "center",
                         lineHeight: 18,
@@ -559,7 +547,6 @@ export default function PdfQuizScreen() {
               <Text
                 style={{
                   color: colors.mutedForeground,
-                  fontFamily: "Inter_700Bold",
                   fontSize: 11,
                   letterSpacing: 0.5,
                   textTransform: "uppercase",
@@ -589,7 +576,6 @@ export default function PdfQuizScreen() {
                     <Text
                       style={{
                         color: colors.primary,
-                        fontFamily: "Inter_700Bold",
                         fontSize: 10,
                       }}
                     >
@@ -599,7 +585,6 @@ export default function PdfQuizScreen() {
                   <Text
                     style={{
                       color: colors.mutedForeground,
-                      fontFamily: "Inter_500Medium",
                       fontSize: 13,
                       flex: 1,
                       lineHeight: 19,

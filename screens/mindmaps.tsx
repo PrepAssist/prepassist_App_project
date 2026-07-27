@@ -277,13 +277,11 @@ const s = StyleSheet.create({
   },
   title: {
     fontSize: 32,
-    fontFamily: "Inter_800ExtraBold",
     letterSpacing: -1,
     marginTop: 12,
   },
   sub: {
     fontSize: 14,
-    fontFamily: "Inter_500Medium",
     marginTop: 6,
     lineHeight: 22,
   },
@@ -300,7 +298,6 @@ const s = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 12,
     fontSize: 16,
-    fontFamily: "Inter_500Medium",
     minHeight: 44,
   },
   genBtn: {
@@ -322,8 +319,7 @@ const s = StyleSheet.create({
   },
   emptyText: {
     fontSize: 13,
-    fontFamily: "Inter_500Medium",
-  },
+    },
 
   historyRow: {
     flexDirection: "row",
@@ -339,11 +335,9 @@ const s = StyleSheet.create({
   },
   historyTitle: {
     fontSize: 16,
-    fontFamily: "Inter_700Bold",
-  },
+    },
   historySub: {
     fontSize: 11,
-    fontFamily: "Inter_700Bold",
     textTransform: "uppercase",
     marginTop: 4,
   },
@@ -364,12 +358,10 @@ const s = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 18,
-    fontFamily: "Inter_800ExtraBold",
     maxWidth: 250,
   },
   modalSub: {
     fontSize: 10,
-    fontFamily: "Inter_800ExtraBold",
     textTransform: "uppercase",
     letterSpacing: 1,
     marginTop: 2,
@@ -396,7 +388,6 @@ const s = StyleSheet.create({
     position: "relative",
   },
   nodeText0: {
-    fontFamily: "Inter_800ExtraBold",
     fontSize: 18,
   },
   nodeLevel1: {
@@ -409,7 +400,6 @@ const s = StyleSheet.create({
     position: "relative",
   },
   nodeText1: {
-    fontFamily: "Inter_700Bold",
     fontSize: 14,
   },
   nodeLevel2: {
@@ -422,7 +412,6 @@ const s = StyleSheet.create({
     position: "relative",
   },
   nodeText2: {
-    fontFamily: "Inter_600SemiBold",
     fontSize: 12,
   },
   nodeLevel3: {
@@ -435,7 +424,6 @@ const s = StyleSheet.create({
     position: "relative",
   },
   nodeText3: {
-    fontFamily: "Inter_500Medium",
     fontSize: 11,
   },
   badge: {
@@ -451,8 +439,7 @@ const s = StyleSheet.create({
   },
   badgeText: {
     fontSize: 10,
-    fontFamily: "Inter_800ExtraBold",
-  },
+    },
   hLine: {
     height: 1,
     width: 30,

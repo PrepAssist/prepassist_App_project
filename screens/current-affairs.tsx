@@ -17,7 +17,123 @@ import {
 import Markdown from "react-native-markdown-display";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
-import DateTimePicker from "@react-native-community/datetimepicker";
+// Removed @react-native-community/datetimepicker to avoid native linking issues
+
+// ─── Custom Date Picker (no native module) ─────────────────────────────
+function CustomDatePickerModal({
+  visible,
+  selectedDate,
+  onClose,
+  onSelect,
+  onClear,
+  colors,
+}: {
+  visible: boolean;
+  selectedDate: string | null;
+  onClose: () => void;
+  onSelect: (iso: string) => void;
+  onClear: () => void;
+  colors: any;
+}) {
+  const today = new Date();
+  const [viewYear, setViewYear] = React.useState(today.getFullYear());
+  const [viewMonth, setViewMonth] = React.useState(today.getMonth());
+
+  const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+  const daysInMonth = (y: number, m: number) => new Date(y, m + 1, 0).getDate();
+  const firstDay = (y: number, m: number) => new Date(y, m, 1).getDay();
+
+  const cells: (number | null)[] = [];
+  const blanks = firstDay(viewYear, viewMonth);
+  for (let i = 0; i < blanks; i++) cells.push(null);
+  for (let d = 1; d <= daysInMonth(viewYear, viewMonth); d++) cells.push(d);
+
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const isSelected = (d: number) =>
+    selectedDate === `${viewYear}-${pad(viewMonth + 1)}-${pad(d)}`;
+  const isToday = (d: number) =>
+    today.getFullYear() === viewYear && today.getMonth() === viewMonth && today.getDate() === d;
+  const isFuture = (d: number) => new Date(viewYear, viewMonth, d) > today;
+
+  const prevMonth = () => {
+    if (viewMonth === 0) { setViewMonth(11); setViewYear(y => y - 1); }
+    else setViewMonth(m => m - 1);
+  };
+  const nextMonth = () => {
+    if (new Date(viewYear, viewMonth + 1, 1) > today) return;
+    if (viewMonth === 11) { setViewMonth(0); setViewYear(y => y + 1); }
+    else setViewMonth(m => m + 1);
+  };
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <TouchableOpacity
+        activeOpacity={1}
+        onPress={onClose}
+        style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "flex-end" }}
+      >
+        <TouchableOpacity activeOpacity={1} style={{ backgroundColor: colors.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingBottom: 40 }}>
+          {/* Header */}
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 16, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+            <TouchableOpacity onPress={() => { onClear(); onClose(); }}>
+              <Text style={{ fontSize: 15, color: colors.primary }}>View Recent</Text>
+            </TouchableOpacity>
+            <Text style={{ fontSize: 16, color: colors.foreground }}>Select Date</Text>
+            <TouchableOpacity onPress={onClose}>
+              <Text style={{ fontSize: 15, color: colors.primary }}>Done</Text>
+            </TouchableOpacity>
+          </View>
+          {/* Month nav */}
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 24, paddingVertical: 12 }}>
+            <TouchableOpacity onPress={prevMonth}>
+              <Text style={{ fontSize: 22, color: colors.primary, paddingHorizontal: 8 }}>‹</Text>
+            </TouchableOpacity>
+            <Text style={{ fontSize: 16, color: colors.foreground }}>
+              {MONTHS[viewMonth]} {viewYear}
+            </Text>
+            <TouchableOpacity onPress={nextMonth}>
+              <Text style={{ fontSize: 22, color: new Date(viewYear, viewMonth + 1, 1) > today ? colors.border : colors.primary, paddingHorizontal: 8 }}>›</Text>
+            </TouchableOpacity>
+          </View>
+          {/* Day headers */}
+          <View style={{ flexDirection: "row", paddingHorizontal: 12 }}>
+            {["Su","Mo","Tu","We","Th","Fr","Sa"].map(d => (
+              <View key={d} style={{ flex: 1, alignItems: "center", paddingVertical: 4 }}>
+                <Text style={{ fontSize: 11, color: colors.mutedForeground }}>{d}</Text>
+              </View>
+            ))}
+          </View>
+          {/* Calendar grid */}
+          <View style={{ flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 12, paddingBottom: 8 }}>
+            {cells.map((day, i) => (
+              <View key={i} style={{ width: "14.28%", alignItems: "center", paddingVertical: 4 }}>
+                {day ? (
+                  <TouchableOpacity
+                    onPress={() => {
+                      if (!isFuture(day)) {
+                        onSelect(`${viewYear}-${pad(viewMonth + 1)}-${pad(day)}`);
+                      }
+                    }}
+                    style={[
+                      { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+                      isSelected(day) ? { backgroundColor: colors.primary } : isToday(day) ? { backgroundColor: colors.primary + "22" } : {},
+                    ]}
+                  >
+                    <Text style={{
+                      fontSize: 14,
+                      color: isSelected(day) ? "#fff" : isFuture(day) ? colors.border : colors.foreground,
+                    }}>{day}</Text>
+                  </TouchableOpacity>
+                ) : <View style={{ width: 36, height: 36 }} />}
+              </View>
+            ))}
+          </View>
+        </TouchableOpacity>
+      </TouchableOpacity>
+    </Modal>
+  );
+}
 
 import { collection, query, where, orderBy, limit, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -331,65 +447,14 @@ export default function CurrentAffairsScreen() {
         </TouchableOpacity>
       </View>
 
-      {Platform.OS === "ios" ? (
-        <Modal
-          visible={showDatePicker}
-          animationType="slide"
-          transparent={true}
-          onRequestClose={() => setShowDatePicker(false)}
-        >
-          <TouchableOpacity
-            activeOpacity={1}
-            onPress={() => setShowDatePicker(false)}
-            style={[StyleSheet.absoluteFill, { flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "flex-end" }]}
-          >
-            <TouchableOpacity
-              activeOpacity={1}
-              style={{ backgroundColor: colors.card, paddingBottom: 40, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}
-            >
-              <View style={{ flexDirection: "row", justifyContent: "space-between", padding: 16, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-                <TouchableOpacity onPress={() => { setSelectedDate(null); setShowDatePicker(false); }}>
-                  <Text style={{ fontSize: 16, fontFamily: "Inter_600SemiBold", color: colors.primary }}>View Recent</Text>
-                </TouchableOpacity>
-                <Text style={{ fontSize: 16, fontFamily: "Inter_600SemiBold", color: colors.foreground }}>Select Date</Text>
-                <TouchableOpacity onPress={() => setShowDatePicker(false)}>
-                  <Text style={{ fontSize: 16, fontFamily: "Inter_600SemiBold", color: colors.primary }}>Done</Text>
-                </TouchableOpacity>
-              </View>
-              <View style={{ alignItems: "center", paddingTop: 10 }}>
-                <DateTimePicker
-                  value={pickerDate}
-                  mode="date"
-                  display="inline"
-                  maximumDate={pickerMaxDate}
-                  onChange={(event, date) => {
-                    if (date) {
-                      const tzDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-                      setSelectedDate(tzDate.toISOString().split("T")[0]!);
-                    }
-                  }}
-                />
-              </View>
-            </TouchableOpacity>
-          </TouchableOpacity>
-        </Modal>
-      ) : (
-        showDatePicker && (
-          <DateTimePicker
-            value={pickerDate}
-            mode="date"
-            display="default"
-            maximumDate={pickerMaxDate}
-            onChange={(event, date) => {
-              setShowDatePicker(false);
-              if (event.type === "set" && date) {
-                const tzDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-                setSelectedDate(tzDate.toISOString().split("T")[0]!);
-              }
-            }}
-          />
-        )
-      )}
+      <CustomDatePickerModal
+        visible={showDatePicker}
+        selectedDate={selectedDate}
+        onClose={() => setShowDatePicker(false)}
+        onSelect={(iso) => { setSelectedDate(iso); setShowDatePicker(false); }}
+        onClear={() => setSelectedDate(null)}
+        colors={colors}
+      />
 
       {/* Source Toggles */}
       <View style={{ borderBottomWidth: 1, borderBottomColor: colors.border }}>
@@ -530,31 +595,26 @@ function buildMdStyles(
       fontSize: 15,
       lineHeight: 26,
       color: fg,
-      fontFamily: "Inter_400Regular",
-    },
+      },
     heading1: {
       fontSize: 20,
-      fontFamily: "Inter_700Bold",
       color: fg,
       marginTop: 20,
       marginBottom: 8,
     },
     heading2: {
       fontSize: 17,
-      fontFamily: "Inter_700Bold",
       color: fg,
       marginTop: 18,
       marginBottom: 6,
     },
     heading3: {
       fontSize: 15,
-      fontFamily: "Inter_600SemiBold",
       color: fg,
       marginTop: 14,
       marginBottom: 4,
     },
     strong: {
-      fontFamily: "Inter_700Bold",
       color: fg,
     },
     em: {
@@ -576,7 +636,6 @@ function buildMdStyles(
     ordered_list_icon: {
       color: primary,
       fontSize: 14,
-      fontFamily: "Inter_600SemiBold",
       marginRight: 6,
       marginTop: 2,
     },
@@ -596,8 +655,7 @@ function buildMdStyles(
       paddingVertical: 1,
       borderRadius: 4,
       fontSize: 13,
-      fontFamily: "Inter_500Medium",
-    },
+      },
     fence: {
       backgroundColor: card,
       borderRadius: 8,
@@ -639,7 +697,7 @@ const ms = StyleSheet.create({
     paddingVertical: 5,
     alignItems: "center",
   },
-  sourceLabel: { fontSize: 12, fontFamily: "Inter_700Bold" },
+  sourceLabel: { fontSize: 12, },
   saveBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -649,13 +707,13 @@ const ms = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
-  saveBtnText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
+  saveBtnText: { fontSize: 12, },
   body: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 60 },
-  dateText: { fontSize: 12, fontFamily: "Inter_500Medium", marginBottom: 8 },
-  title: { fontSize: 20, fontFamily: "Inter_700Bold", lineHeight: 28, marginBottom: 12 },
+  dateText: { fontSize: 12, marginBottom: 8 },
+  title: { fontSize: 20, lineHeight: 28, marginBottom: 12 },
   tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 12 },
   tag: { borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4 },
-  tagText: { fontSize: 11, fontFamily: "Inter_500Medium" },
+  tagText: { fontSize: 11, },
   divider: { height: 1, marginBottom: 16 },
 });
 
@@ -671,8 +729,8 @@ const s = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 10,
   },
-  headerTitle: { fontSize: 24, fontFamily: "Inter_700Bold" },
-  headerSub: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
+  headerTitle: { fontSize: 24, },
+  headerSub: { fontSize: 12, marginTop: 2 },
   dateBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -684,10 +742,9 @@ const s = StyleSheet.create({
   },
   dateBtnText: {
     fontSize: 13,
-    fontFamily: "Inter_600SemiBold",
-  },
+    },
   countBadge: { borderRadius: 20, paddingHorizontal: 12, paddingVertical: 5 },
-  countText: { fontSize: 12, fontFamily: "Inter_700Bold" },
+  countText: { fontSize: 12, },
 
   toggleRow: {
     paddingBottom: 12,
@@ -709,7 +766,6 @@ const s = StyleSheet.create({
   },
   toggleLabel: {
     fontSize: 12,
-    fontFamily: "Inter_700Bold",
     textAlign: "center",
   },
   toggleCount: {
@@ -717,7 +773,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 2,
   },
-  toggleCountText: { fontSize: 10, fontFamily: "Inter_700Bold" },
+  toggleCountText: { fontSize: 10, },
 
   strip: { maxHeight: 90 },
   stripContent: { paddingHorizontal: 14, paddingVertical: 10, gap: 8 },
@@ -728,9 +784,9 @@ const s = StyleSheet.create({
     minWidth: 52,
     gap: 1,
   },
-  weekday: { fontSize: 10, fontFamily: "Inter_500Medium", textTransform: "uppercase" },
-  day: { fontSize: 20, fontFamily: "Inter_700Bold", lineHeight: 26 },
-  month: { fontSize: 10, fontFamily: "Inter_500Medium" },
+  weekday: { fontSize: 10, textTransform: "uppercase" },
+  day: { fontSize: 20, lineHeight: 26 },
+  month: { fontSize: 10, },
   dot: { width: 5, height: 5, borderRadius: 3, marginTop: 2 },
 
   listContent: { padding: 14, paddingBottom: 110, gap: 12 },
@@ -745,15 +801,15 @@ const s = StyleSheet.create({
   cardInner: { flex: 1, padding: 14, gap: 8 },
   cardTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   sourcePill: { borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4 },
-  sourceText: { fontSize: 11, fontFamily: "Inter_700Bold" },
+  sourceText: { fontSize: 11, },
   saveBtn: { padding: 6, borderRadius: 20, borderWidth: 1 },
-  cardTitle: { fontSize: 15, fontFamily: "Inter_700Bold", lineHeight: 22 },
+  cardTitle: { fontSize: 15, lineHeight: 22 },
   tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 5 },
   tag: { borderRadius: 20, paddingHorizontal: 8, paddingVertical: 3 },
-  tagText: { fontSize: 11, fontFamily: "Inter_500Medium" },
-  preview: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 20 },
+  tagText: { fontSize: 11, },
+  preview: { fontSize: 13, lineHeight: 20 },
   readMore: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
-  readMoreText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
+  readMoreText: { fontSize: 12, },
 
   center: {
     flex: 1,
@@ -762,11 +818,11 @@ const s = StyleSheet.create({
     padding: 32,
     gap: 12,
   },
-  stateText: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center", lineHeight: 21 },
+  stateText: { fontSize: 14, textAlign: "center", lineHeight: 21 },
   emptyIcon: { width: 68, height: 68, borderRadius: 34, alignItems: "center", justifyContent: "center", marginBottom: 4 },
-  emptyTitle: { fontSize: 17, fontFamily: "Inter_700Bold" },
+  emptyTitle: { fontSize: 17, },
   retryBtn: { borderRadius: 12, paddingHorizontal: 24, paddingVertical: 10 },
-  retryText: { color: "#fff", fontFamily: "Inter_700Bold", fontSize: 14 },
+  retryText: { color: "#fff", fontSize: 14 },
 
   overlay: {
     ...StyleSheet.absoluteFillObject,
@@ -780,21 +836,20 @@ const s = StyleSheet.create({
     paddingBottom: 40,
   },
   handle: { width: 36, height: 4, borderRadius: 2, alignSelf: "center", marginBottom: 16 },
-  sheetTitle: { fontSize: 17, fontFamily: "Inter_700Bold", marginBottom: 4 },
-  sheetSub: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 19, marginBottom: 16 },
+  sheetTitle: { fontSize: 17, marginBottom: 4 },
+  sheetSub: { fontSize: 13, lineHeight: 19, marginBottom: 16 },
   sheetLabel: {
     fontSize: 11,
-    fontFamily: "Inter_600SemiBold",
     textTransform: "uppercase",
     letterSpacing: 0.5,
     marginBottom: 10,
   },
   subjectRow: { gap: 8, paddingVertical: 2 },
   subjectPill: { borderRadius: 20, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 7 },
-  subjectPillText: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  subjectPillText: { fontSize: 13, },
   sheetBtns: { flexDirection: "row", gap: 10 },
   cancelBtn: { flex: 1, borderWidth: 1, borderRadius: 12, paddingVertical: 13, alignItems: "center" },
-  cancelText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  cancelText: { fontSize: 15, },
   confirmBtn: { flex: 2, borderRadius: 12, paddingVertical: 13, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
-  confirmText: { fontSize: 15, fontFamily: "Inter_700Bold", color: "#fff" },
+  confirmText: { fontSize: 15, color: "#fff" },
 });

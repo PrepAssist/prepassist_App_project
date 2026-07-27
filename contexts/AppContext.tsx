@@ -513,17 +513,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const addTrackerNote = useCallback<AppState["addTrackerNote"]>((n) => {
     const noteId = "mobile_" + uid();
     const note: TrackerNote = { ...n, id: noteId, createdAt: Date.now() };
-    setTrackerNotes((prev) => [note, ...prev]);
-
+    setTrackerNotes((prev) => {
+      const next = [note, ...prev];
+      if (auth.currentUser) cacheManager.set(`notes_${auth.currentUser.uid}`, next);
+      return next;
+    });
     return note;
   }, []);
 
   const updateTrackerNote = useCallback<AppState["updateTrackerNote"]>((id, patch) => {
-    setTrackerNotes((prev) => prev.map((n) => (n.id === id ? { ...n, ...patch } : n)));
+    setTrackerNotes((prev) => {
+      const next = prev.map((n) => (n.id === id ? { ...n, ...patch } : n));
+      if (auth.currentUser) cacheManager.set(`notes_${auth.currentUser.uid}`, next);
+      return next;
+    });
   }, []);
 
   const removeTrackerNote = useCallback((id: string) => {
-    setTrackerNotes((prev) => prev.filter((n) => n.id !== id));
+    setTrackerNotes((prev) => {
+      const next = prev.filter((n) => n.id !== id);
+      if (auth.currentUser) cacheManager.set(`notes_${auth.currentUser.uid}`, next);
+      return next;
+    });
   }, []);
 
   const addSavedArticle = useCallback<AppState["addSavedArticle"]>((a) => {

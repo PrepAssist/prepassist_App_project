@@ -79,10 +79,10 @@ export default function TermsAndConditionsScreen() {
         <Markdown 
           style={{ 
             body: { color: colors.foreground, fontSize: 15, lineHeight: 24 }, 
-            heading1: { color: colors.foreground, fontFamily: "Inter_800ExtraBold", fontSize: 28, lineHeight: 36, marginTop: 10, marginBottom: 10 }, 
-            heading2: { color: colors.foreground, fontFamily: "Inter_700Bold", marginTop: 16, marginBottom: 8 },
-            heading3: { color: colors.foreground, fontFamily: "Inter_600SemiBold", marginTop: 12, marginBottom: 6 },
-            strong: { fontFamily: "Inter_700Bold" },
+            heading1: { color: colors.foreground, fontSize: 28, lineHeight: 36, marginTop: 10, marginBottom: 10 }, 
+            heading2: { color: colors.foreground, marginTop: 16, marginBottom: 8 },
+            heading3: { color: colors.foreground, marginTop: 12, marginBottom: 6 },
+            strong: { },
             list_item: { marginBottom: 8 }
           }}
         >
@@ -97,7 +97,7 @@ export default function TermsAndConditionsScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   header: { padding: 20, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: "rgba(150,150,150,0.1)", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  title: { fontSize: 18, fontFamily: "Inter_800ExtraBold" },
+  title: { fontSize: 18, },
   backBtn: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   content: { padding: 20 },
 });

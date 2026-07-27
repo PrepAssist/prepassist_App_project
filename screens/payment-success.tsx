@@ -225,14 +225,12 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 28,
-    fontFamily: "Inter_800ExtraBold",
     marginBottom: 8,
     textAlign: "center",
     letterSpacing: -0.5,
   },
   subtitle: {
     fontSize: 14,
-    fontFamily: "Inter_500Medium",
     textAlign: "center",
     paddingHorizontal: 20,
     marginBottom: 32,
@@ -253,21 +251,18 @@ const styles = StyleSheet.create({
   },
   receiptLabel: {
     fontSize: 11,
-    fontFamily: "Inter_800ExtraBold",
     letterSpacing: 1,
   },
   receiptValue: {
     fontSize: 15,
-    fontFamily: "Inter_700Bold",
-  },
+    },
   receiptDivider: {
     borderBottomWidth: 1,
     marginVertical: 12,
   },
   receiptHighlight: {
     fontSize: 18,
-    fontFamily: "Inter_800ExtraBold",
-  },
+    },
   benefitsCard: {
     width: "100%",
     borderRadius: 16,
@@ -277,7 +272,6 @@ const styles = StyleSheet.create({
   },
   benefitsTitle: {
     fontSize: 11,
-    fontFamily: "Inter_800ExtraBold",
     letterSpacing: 1,
     textTransform: "uppercase",
     marginBottom: 12,
@@ -291,8 +285,7 @@ const styles = StyleSheet.create({
   },
   benefitText: {
     fontSize: 13,
-    fontFamily: "Inter_600SemiBold",
-  },
+    },
   balanceContainer: {
     marginBottom: 40,
     alignItems: "center",
@@ -309,13 +302,11 @@ const styles = StyleSheet.create({
   },
   balanceLabel: {
     fontSize: 11,
-    fontFamily: "Inter_800ExtraBold",
     letterSpacing: 1,
   },
   balanceValue: {
     fontSize: 16,
-    fontFamily: "Inter_800ExtraBold",
-  },
+    },
   primaryBtn: {
     width: "100%",
     flexDirection: "row",
@@ -334,15 +325,13 @@ const styles = StyleSheet.create({
   primaryBtnText: {
     color: "#fff",
     fontSize: 16,
-    fontFamily: "Inter_700Bold",
-  },
+    },
   secondaryBtn: {
     paddingVertical: 12,
     paddingHorizontal: 20,
   },
   secondaryBtnText: {
     fontSize: 11,
-    fontFamily: "Inter_800ExtraBold",
     letterSpacing: 1,
   },
 });

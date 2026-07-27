@@ -76,7 +76,7 @@ export default function ProfileScreen() {
            <View style={styles.divider} />
            
            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
-             <Text style={{ fontSize: 13, fontFamily: "Inter_600SemiBold", color: colors.mutedForeground }}>Current Plan</Text>
+             <Text style={{ fontSize: 13, color: colors.mutedForeground }}>Current Plan</Text>
              <View style={styles.tierBadge}>
                <Text style={styles.tierText}>{String(profile?.tier).toUpperCase()} TIER</Text>
              </View>
@@ -87,7 +87,7 @@ export default function ProfileScreen() {
              onPress={() => navigation.navigate("CreditLedger")}
            >
              <Feather name="list" size={16} color="#818CF8" />
-             <Text style={{ fontSize: 12, fontFamily: "Inter_700Bold", color: "#818CF8", letterSpacing: 0.5 }}>VIEW EXECUTION LEDGER</Text>
+             <Text style={{ fontSize: 12, color: "#818CF8", letterSpacing: 0.5 }}>VIEW EXECUTION LEDGER</Text>
            </TouchableOpacity>
         </View>
 
@@ -124,19 +124,19 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   header: { padding: 20, borderBottomWidth: 1, borderBottomColor: "rgba(150,150,150,0.1)", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  title: { fontSize: 24, fontFamily: "Inter_800ExtraBold" },
+  title: { fontSize: 24, },
   closeBtn: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   content: { flex: 1, padding: 20, gap: 16 },
   card: { padding: 20, borderRadius: 24, borderWidth: 1 },
-  label: { fontSize: 10, fontFamily: "Inter_800ExtraBold", letterSpacing: 1 },
-  value: { fontSize: 18, fontFamily: "Inter_700Bold", marginTop: 8 },
+  label: { fontSize: 10, letterSpacing: 1 },
+  value: { fontSize: 18, marginTop: 8 },
   creditCard: { padding: 32, borderRadius: 32, borderWidth: 1, alignItems: "center" },
   iconWrap: { width: 64, height: 64, borderRadius: 32, backgroundColor: "rgba(99, 102, 241, 0.1)", borderWidth: 1, borderColor: "rgba(99, 102, 241, 0.3)", alignItems: "center", justifyContent: "center" },
-  creditsValue: { fontSize: 64, fontFamily: "Inter_800ExtraBold", marginTop: 8, letterSpacing: -2 },
+  creditsValue: { fontSize: 64, marginTop: 8, letterSpacing: -2 },
   divider: { height: 1, backgroundColor: "rgba(150,150,150,0.2)", width: "100%", marginVertical: 20 },
   tierBadge: { backgroundColor: "rgba(251, 191, 36, 0.1)", borderWidth: 1, borderColor: "rgba(251, 191, 36, 0.3)", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
-  tierText: { color: "#FBBF24", fontSize: 11, fontFamily: "Inter_800ExtraBold", letterSpacing: 1 },
+  tierText: { color: "#FBBF24", fontSize: 11, letterSpacing: 1 },
   actionsContainer: { flexDirection: "row", marginTop: 8, gap: 12 },
   actionBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", padding: 14, borderRadius: 16, borderWidth: 1, gap: 8 },
-  actionBtnText: { fontSize: 14, fontFamily: "Inter_700Bold" }
+  actionBtnText: { fontSize: 14, }
 });

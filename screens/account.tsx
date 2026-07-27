@@ -64,7 +64,7 @@ export default function AccountScreen() {
     return (
       <View style={[styles.root, { backgroundColor: colors.background, justifyContent: "center", alignItems: "center" }]}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={{ color: colors.mutedForeground, marginTop: 16, fontFamily: "Inter_600SemiBold" }}>Decrypting Identity Vector...</Text>
+        <Text style={{ color: colors.mutedForeground, marginTop: 16, }}>Decrypting Identity Vector...</Text>
       </View>
     );
   }
@@ -116,15 +116,15 @@ export default function AccountScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   header: { padding: 20, borderBottomWidth: 1, borderBottomColor: "rgba(150,150,150,0.1)", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  title: { fontSize: 24, fontFamily: "Inter_800ExtraBold" },
+  title: { fontSize: 24, },
   closeBtn: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   content: { flex: 1, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 20, gap: 16 },
   card: { padding: 20, borderRadius: 24, borderWidth: 1 },
-  label: { fontSize: 10, fontFamily: "Inter_800ExtraBold", letterSpacing: 1 },
-  value: { fontSize: 16, fontFamily: "Inter_600SemiBold", marginTop: 8 },
-  desc: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  label: { fontSize: 10, letterSpacing: 1 },
+  value: { fontSize: 16, marginTop: 8 },
+  desc: { fontSize: 13, },
   lockedBtn: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, marginTop: 12, gap: 6 },
-  lockedText: { fontSize: 12, fontFamily: "Inter_700Bold", letterSpacing: 0.5 },
+  lockedText: { fontSize: 12, letterSpacing: 0.5 },
   logoutBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 12, padding: 16, borderRadius: 16, borderWidth: 1, backgroundColor: "rgba(239, 68, 68, 0.05)" },
-  logoutText: { fontSize: 16, fontFamily: "Inter_700Bold", color: "#EF4444" }
+  logoutText: { fontSize: 16, color: "#EF4444" }
 });

@@ -34,10 +34,8 @@ export default function EvaluateMainsScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const { evaluations, addEvaluation } = useApp();
-  const { prefillQuestion, prefillPaper } = useRoute<{
-    prefillQuestion?: string;
-    prefillPaper?: string;
-  }>();
+  const route = useRoute<any>();
+  const { prefillQuestion, prefillPaper } = route?.params || {};
   const { profile } = useAuth();
 
   const [inputType, setInputType] = useState<"upload" | "text">("upload");
@@ -84,14 +82,14 @@ export default function EvaluateMainsScreen() {
     }
     const result = await ImagePicker.launchCamera({
       quality: 0.6,
-      allowsEditing: false,
+      mediaType: 'photo',
       includeBase64: true,
     });
     if (!result.didCancel && (result.assets && result.assets[0])) {
-      const a = (result.assets && result.assets[0]);
-      setImageUri(a.uri);
-      setImageBase64(a.base64 ?? null);
-      setImageMime(a.mimeType ?? "image/jpeg");
+      const a = result.assets[0];
+      setImageUri(a.uri || null);
+      setImageBase64(a.base64 || null);
+      setImageMime(a.type || "image/jpeg");
       Haptics.impactAsync();
     }
   };
@@ -103,10 +101,10 @@ export default function EvaluateMainsScreen() {
       includeBase64: true,
     });
     if (!result.didCancel && (result.assets && result.assets[0])) {
-      const a = (result.assets && result.assets[0]);
-      setImageUri(a.uri);
-      setImageBase64(a.base64 ?? null);
-      setImageMime(a.mimeType ?? "image/jpeg");
+      const a = result.assets[0];
+      setImageUri(a.uri || null);
+      setImageBase64(a.base64 || null);
+      setImageMime(a.type || "image/jpeg");
     }
   };
 
@@ -482,7 +480,7 @@ export default function EvaluateMainsScreen() {
                       </Text>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                         <View style={{ backgroundColor: "#F3EFE9", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 }}>
-                           <Text style={{ color: "#8B5A2B", fontSize: 10, fontFamily: "Inter_700Bold" }}>Target: {hist.wordCount}</Text>
+                           <Text style={{ color: "#8B5A2B", fontSize: 10, }}>Target: {hist.wordCount}</Text>
                         </View>
                         <View style={[styles.inputTypePill, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
                           <Feather name={hist.imageUri ? "image" : "pen-tool"} size={12} color={colors.accent} />
@@ -537,13 +535,11 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   heroTitle: {
-    fontFamily: "Inter_900Black",
     fontSize: 34,
     letterSpacing: -1,
     marginBottom: 12,
   },
   heroSubtitle: {
-    fontFamily: "Inter_500Medium",
     fontSize: 15,
     lineHeight: 22,
   },
@@ -562,7 +558,6 @@ const styles = StyleSheet.create({
     paddingBottom: 24,
   },
   panelTitle: {
-    fontFamily: "Inter_900Black",
     fontSize: 24,
     letterSpacing: -0.5,
   },
@@ -584,11 +579,9 @@ const styles = StyleSheet.create({
     borderColor: "transparent",
   },
   toggleBtnText: {
-    fontFamily: "Inter_700Bold",
     fontSize: 13,
   },
   label: {
-    fontFamily: "Inter_900Black",
     fontSize: 11,
     textTransform: "uppercase",
     letterSpacing: 1.5,
@@ -599,7 +592,6 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1,
     padding: 16,
-    fontFamily: "Inter_500Medium",
     fontSize: 14,
     lineHeight: 22,
   },
@@ -620,7 +612,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   limitBtnText: {
-    fontFamily: "Inter_800ExtraBold",
     fontSize: 14,
   },
   checkboxRow: {
@@ -638,7 +629,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   checkboxLabel: {
-    fontFamily: "Inter_700Bold",
     fontSize: 14,
   },
   uploadBox: {
@@ -651,7 +641,6 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   uploadBoxTitle: {
-    fontFamily: "Inter_900Black",
     fontSize: 18,
   },
   captureBtn: {
@@ -664,7 +653,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   captureBtnText: {
-    fontFamily: "Inter_700Bold",
     fontSize: 14,
   },
   imagePreviewWrap: {
@@ -701,7 +689,6 @@ const styles = StyleSheet.create({
   textBox: {
     flex: 1,
     padding: 24,
-    fontFamily: "Inter_500Medium",
     fontSize: 16,
     lineHeight: 24,
   },
@@ -711,7 +698,6 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
   },
   wordCountText: {
-    fontFamily: "Inter_800ExtraBold",
     fontSize: 12,
   },
   evalBtn: {
@@ -728,7 +714,6 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   evalBtnText: {
-    fontFamily: "Inter_900Black",
     fontSize: 18,
   },
   historySection: {
@@ -744,7 +729,6 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   historyTitle: {
-    fontFamily: "Inter_900Black",
     fontSize: 24,
     letterSpacing: -0.5,
   },
@@ -760,7 +744,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   historyRowTitle: {
-    fontFamily: "Inter_800ExtraBold",
     fontSize: 16,
     lineHeight: 22,
   },
@@ -774,7 +757,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   inputTypePillText: {
-    fontFamily: "Inter_700Bold",
     fontSize: 10,
     textTransform: "uppercase",
   },
@@ -785,7 +767,6 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
   },
   scoreText: {
-    fontFamily: "Inter_900Black",
     fontSize: 16,
   },
   reassessBtn: {
@@ -796,7 +777,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   reassessText: {
-    fontFamily: "Inter_800ExtraBold",
     fontSize: 12,
     textTransform: "uppercase",
     letterSpacing: 1,

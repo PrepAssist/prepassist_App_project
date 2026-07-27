@@ -15,9 +15,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "13B07F861A680F5B00A75B9A"
-               BuildableName = "Native_App.app"
-               BlueprintName = "Native_App"
-               ReferencedContainer = "container:Native_App.xcodeproj">
+               BuildableName = "PrepAssist.app"
+               BlueprintName = "PrepAssist"
+               ReferencedContainer = "container:PrepAssist.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -33,9 +33,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "00E356ED1AD99517003FC87E"
-               BuildableName = "Native_AppTests.xctest"
-               BlueprintName = "Native_AppTests"
-               ReferencedContainer = "container:Native_App.xcodeproj">
+               BuildableName = "PrepAssistTests.xctest"
+               BlueprintName = "PrepAssistTests"
+               ReferencedContainer = "container:PrepAssist.xcodeproj">
             </BuildableReference>
          </TestableReference>
       </Testables>
@@ -55,9 +55,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "13B07F861A680F5B00A75B9A"
-            BuildableName = "Native_App.app"
-            BlueprintName = "Native_App"
-            ReferencedContainer = "container:Native_App.xcodeproj">
+            BuildableName = "PrepAssist.app"
+            BlueprintName = "PrepAssist"
+            ReferencedContainer = "container:PrepAssist.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -72,9 +72,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "13B07F861A680F5B00A75B9A"
-            BuildableName = "Native_App.app"
-            BlueprintName = "Native_App"
-            ReferencedContainer = "container:Native_App.xcodeproj">
+            BuildableName = "PrepAssist.app"
+            BlueprintName = "PrepAssist"
+            ReferencedContainer = "container:PrepAssist.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

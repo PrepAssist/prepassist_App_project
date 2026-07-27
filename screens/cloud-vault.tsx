@@ -174,9 +174,7 @@ export default function CloudVaultManager() {
         // Extracted text: generate text file and share/save
         const safeTitle = (note.title || "extracted-note").replace(/[^a-z0-9]/gi, "_").toLowerCase();
         const fileUri = `${FileSystem.DocumentDirectoryPath}${safeTitle}.txt`;
-        await FileSystem.writeFile(fileUri, note.content || "No extracted content.", {
-          encoding: FileSystem.EncodingType.UTF8,
-        });
+        await FileSystem.writeFile(fileUri, note.content || "No extracted content.", "utf8");
 
         try {
           await Share.share({
@@ -482,11 +480,11 @@ export default function CloudVaultManager() {
               <View style={styles.markdownContainer}>
                 <Markdown
                   style={{
-                    body: { fontSize: 15, lineHeight: 26, color: "#334155", fontFamily: "Inter_400Regular" },
-                    heading1: { fontSize: 24, fontFamily: "Inter_700Bold", color: "#0F172A", marginTop: 20, marginBottom: 12 },
-                    heading2: { fontSize: 20, fontFamily: "Inter_700Bold", color: "#0F172A", marginTop: 16, marginBottom: 10 },
-                    heading3: { fontSize: 18, fontFamily: "Inter_600SemiBold", color: "#0F172A", marginTop: 14, marginBottom: 8 },
-                    strong: { fontFamily: "Inter_700Bold", color: "#0F172A" },
+                    body: { fontSize: 15, lineHeight: 26, color: "#334155", },
+                    heading1: { fontSize: 24, color: "#0F172A", marginTop: 20, marginBottom: 12 },
+                    heading2: { fontSize: 20, color: "#0F172A", marginTop: 16, marginBottom: 10 },
+                    heading3: { fontSize: 18, color: "#0F172A", marginTop: 14, marginBottom: 8 },
+                    strong: { color: "#0F172A" },
                   }}
                 >
                   {selectedNote?.content || "No extracted content available."}
@@ -527,21 +525,18 @@ const styles = StyleSheet.create({
   },
   heroPillText: {
     color: "#4338CA",
-    fontFamily: "Inter_800ExtraBold",
     fontSize: 10,
     letterSpacing: 1,
     textTransform: "uppercase",
   },
   heroTitle: {
     fontSize: 34,
-    fontFamily: "Inter_800ExtraBold",
     color: "#0F172A",
     letterSpacing: -0.5,
     marginBottom: 12,
   },
   heroSubtitle: {
     fontSize: 15,
-    fontFamily: "Inter_500Medium",
     color: "#64748B",
     lineHeight: 24,
   },
@@ -560,7 +555,6 @@ const styles = StyleSheet.create({
   },
   metricLabelGray: {
     fontSize: 10,
-    fontFamily: "Inter_800ExtraBold",
     color: "#94A3B8",
     textTransform: "uppercase",
     letterSpacing: 1,
@@ -568,7 +562,6 @@ const styles = StyleSheet.create({
   },
   metricValueGray: {
     fontSize: 28,
-    fontFamily: "Inter_800ExtraBold",
     color: "#0F172A",
   },
   metricCardIndigo: {
@@ -581,7 +574,6 @@ const styles = StyleSheet.create({
   },
   metricLabelIndigo: {
     fontSize: 10,
-    fontFamily: "Inter_800ExtraBold",
     color: "#818CF8",
     textTransform: "uppercase",
     letterSpacing: 1,
@@ -589,7 +581,6 @@ const styles = StyleSheet.create({
   },
   metricValueIndigo: {
     fontSize: 28,
-    fontFamily: "Inter_800ExtraBold",
     color: "#4338CA",
   },
   filterContainer: {
@@ -616,7 +607,6 @@ const styles = StyleSheet.create({
   },
   filterButtonText: {
     fontSize: 11,
-    fontFamily: "Inter_700Bold",
     textTransform: "uppercase",
     letterSpacing: 0.5,
   },
@@ -638,7 +628,6 @@ const styles = StyleSheet.create({
     flex: 1,
     marginLeft: 12,
     fontSize: 14,
-    fontFamily: "Inter_500Medium",
     color: "#0F172A",
   },
   sortRow: {
@@ -653,7 +642,6 @@ const styles = StyleSheet.create({
   },
   sortLabelText: {
     fontSize: 10,
-    fontFamily: "Inter_800ExtraBold",
     color: "#94A3B8",
     textTransform: "uppercase",
     letterSpacing: 1,
@@ -665,7 +653,6 @@ const styles = StyleSheet.create({
   },
   sortButtonText: {
     fontSize: 10,
-    fontFamily: "Inter_800ExtraBold",
     textTransform: "uppercase",
     letterSpacing: 1,
   },
@@ -683,7 +670,6 @@ const styles = StyleSheet.create({
   warningText: {
     flex: 1,
     fontSize: 11,
-    fontFamily: "Inter_500Medium",
     color: "#4338CA",
     lineHeight: 18,
   },
@@ -696,7 +682,6 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 16,
     fontSize: 10,
-    fontFamily: "Inter_800ExtraBold",
     color: "#94A3B8",
     textTransform: "uppercase",
     letterSpacing: 1,
@@ -709,13 +694,11 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 20,
-    fontFamily: "Inter_800ExtraBold",
     color: "#0F172A",
     marginBottom: 8,
   },
   emptySubtitle: {
     fontSize: 14,
-    fontFamily: "Inter_500Medium",
     color: "#64748B",
     textAlign: "center",
     lineHeight: 22,
@@ -755,7 +738,6 @@ const styles = StyleSheet.create({
   },
   nodeTitle: {
     fontSize: 17,
-    fontFamily: "Inter_700Bold",
     color: "#0F172A",
     marginBottom: 4,
   },
@@ -772,7 +754,6 @@ const styles = StyleSheet.create({
   },
   metaBadgeText: {
     fontSize: 11,
-    fontFamily: "Inter_600SemiBold",
     color: "#64748B",
     textTransform: "uppercase",
     letterSpacing: 0.5,
@@ -804,7 +785,6 @@ const styles = StyleSheet.create({
   },
   formatBadgeTextContent: {
     fontSize: 10,
-    fontFamily: "Inter_800ExtraBold",
     textTransform: "uppercase",
     letterSpacing: 0.5,
   },
@@ -821,7 +801,6 @@ const styles = StyleSheet.create({
   },
   sizeBadgeText: {
     fontSize: 10,
-    fontFamily: "Inter_700Bold",
     color: "#475569",
   },
   legacyBadge: {
@@ -834,7 +813,6 @@ const styles = StyleSheet.create({
   },
   legacyBadgeText: {
     fontSize: 10,
-    fontFamily: "Inter_800ExtraBold",
     color: "#D97706",
     textTransform: "uppercase",
     letterSpacing: 0.5,
@@ -865,7 +843,6 @@ const styles = StyleSheet.create({
   },
   actionBtnText: {
     fontSize: 13,
-    fontFamily: "Inter_600SemiBold",
     color: "#334155",
   },
   trashBtn: {
@@ -890,7 +867,6 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 18,
-    fontFamily: "Inter_700Bold",
     color: "#0F172A",
     marginBottom: 4,
   },
@@ -916,7 +892,6 @@ const styles = StyleSheet.create({
   },
   pdfPlaceholderText: {
     fontSize: 14,
-    fontFamily: "Inter_500Medium",
     color: "#4338CA",
     marginBottom: 20,
   },
@@ -928,7 +903,6 @@ const styles = StyleSheet.create({
   },
   openPdfBtnText: {
     fontSize: 13,
-    fontFamily: "Inter_700Bold",
     color: "#FFFFFF",
   },
 });

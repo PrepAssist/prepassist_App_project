@@ -140,7 +140,6 @@ export function Button({
           <Text
             style={{
               color: fg,
-              fontFamily: "Inter_600SemiBold",
               fontSize: fontSizes[size],
               letterSpacing: -0.1,
             }}
@@ -215,7 +214,6 @@ export function GradientButton({
             <Text
               style={{
                 color: "#fff",
-                fontFamily: "Inter_700Bold",
                 fontSize: fontSizes[size],
                 letterSpacing: -0.1,
               }}
@@ -263,7 +261,6 @@ export function Pill({
       <Text
         style={{
           color: color ?? colors.secondaryForeground,
-          fontFamily: "Inter_600SemiBold",
           fontSize: 11,
           letterSpacing: 0.2,
           textTransform: "uppercase",
@@ -293,7 +290,6 @@ export function SectionHeader({
         <Text
           style={{
             color: colors.foreground,
-            fontFamily: "Inter_700Bold",
             fontSize: 18,
             letterSpacing: -0.3,
           }}
@@ -304,7 +300,6 @@ export function SectionHeader({
           <Text
             style={{
               color: colors.mutedForeground,
-              fontFamily: "Inter_500Medium",
               fontSize: 12,
               marginTop: 1,
             }}
@@ -318,7 +313,6 @@ export function SectionHeader({
           <Text
             style={{
               color: colors.primary,
-              fontFamily: "Inter_600SemiBold",
               fontSize: 13,
             }}
           >
@@ -362,7 +356,6 @@ export function EmptyState({
       <Text
         style={{
           color: colors.foreground,
-          fontFamily: "Inter_700Bold",
           fontSize: 17,
           marginBottom: 6,
           textAlign: "center",
@@ -373,7 +366,6 @@ export function EmptyState({
       <Text
         style={{
           color: colors.mutedForeground,
-          fontFamily: "Inter_400Regular",
           fontSize: 14,
           textAlign: "center",
           lineHeight: 20,
@@ -404,7 +396,6 @@ export function ScreenHeader({
         <Text
           style={{
             color: colors.foreground,
-            fontFamily: "Inter_800ExtraBold",
             fontSize: 30,
             letterSpacing: -1,
           }}
@@ -415,7 +406,6 @@ export function ScreenHeader({
           <Text
             style={{
               color: colors.mutedForeground,
-              fontFamily: "Inter_400Regular",
               fontSize: 14,
               marginTop: 4,
             }}
