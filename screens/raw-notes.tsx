@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import {  PDFDocument } from "pdf-lib";
 import {
   View,
   Text,
@@ -186,7 +185,7 @@ export default function RawNotesStaging() {
             if (ocrRes) extractedText = ocrRes;
           } else if (
             activeFile.mimeType === "application/pdf" || activeFile.name.endsWith(".pdf") ||
-            activeFile.mimeType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" || 
+            activeFile.mimeType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
             activeFile.mimeType === "application/msword" ||
             activeFile.name.endsWith(".docx") || activeFile.name.endsWith(".doc")
           ) {
@@ -194,7 +193,7 @@ export default function RawNotesStaging() {
             setFeedingStatus("Extracting Document AI (This might take a minute)...");
             try {
               const jobId = `job_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-              
+
               const unsubscribe = onSnapshot(doc(db, "extraction_jobs", jobId), (docSnap) => {
                 if (docSnap.exists()) {
                   const data = docSnap.data();
@@ -205,7 +204,7 @@ export default function RawNotesStaging() {
 
               const res = await notesExtractDocument({ ...activeFile, jobId });
               unsubscribe();
-              
+
               extractedText = res.text || "AI Extraction complete but no text generated.";
             } catch (err: any) {
               throw new Error(err.message || "Failed to parse document");
@@ -262,20 +261,20 @@ export default function RawNotesStaging() {
   if (!hasAccess) {
     return (
       <View style={[styles.container, { paddingTop: insets.top, justifyContent: 'center', alignItems: 'center', padding: 20 }]}>
-        
+
         <View style={{ backgroundColor: '#ffffff', padding: 30, borderRadius: 24, alignItems: 'center', width: '100%', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 8, elevation: 3, borderWidth: 1, borderColor: '#e2e8f0' }}>
           <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: '#f8fafc', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
-             <Feather name="lock" size={28} color="#64748b" />
+            <Feather name="lock" size={28} color="#64748b" />
           </View>
           <Text style={{ fontSize: 24, fontWeight: '800', color: '#1e293b', marginBottom: 12, textAlign: 'center' }}>Cloud Vault Locked</Text>
           <Text style={{ fontSize: 16, color: '#64748b', textAlign: 'center', marginBottom: 24, lineHeight: 22 }}>
             Free tier accounts do not receive Cloud Vault access. Unlock the Vault to extract PDFs and store your notes natively in the cloud.
           </Text>
-          <TouchableOpacity 
-             onPress={() => navigation.navigate('Upgrade')}
-             style={{ backgroundColor: '#4f46e5', paddingVertical: 14, paddingHorizontal: 24, borderRadius: 12, width: '100%', alignItems: 'center' }}
+          <TouchableOpacity
+            onPress={() => navigation.navigate('Upgrade')}
+            style={{ backgroundColor: '#4f46e5', paddingVertical: 14, paddingHorizontal: 24, borderRadius: 12, width: '100%', alignItems: 'center' }}
           >
-             <Text style={{ color: '#ffffff', fontWeight: '700', fontSize: 16 }}>Unlock for ₹199</Text>
+            <Text style={{ color: '#ffffff', fontWeight: '700', fontSize: 16 }}>Unlock for ₹199</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -284,7 +283,7 @@ export default function RawNotesStaging() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      
+
 
       <View style={styles.header}>
         <Text style={styles.headerTitle}>
@@ -502,9 +501,9 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#FDFCFB" },
   header: { flexDirection: "row", alignItems: "center", paddingHorizontal: 20, paddingBottom: 16 },
   backBtn: { marginRight: 12 },
-  headerTitle: { fontSize: 28, color: "#2A2A2A" },
+  headerTitle: { fontSize: 28, fontFamily: "Inter_900Black", color: "#2A2A2A" },
   scroll: { paddingHorizontal: 20, paddingBottom: 40 },
-  subtitle: { fontSize: 13, color: "rgba(139,90,43,0.8)", marginBottom: 24, lineHeight: 20 },
+  subtitle: { fontSize: 13, fontFamily: "Inter_500Medium", color: "rgba(139,90,43,0.8)", marginBottom: 24, lineHeight: 20 },
   uploadBox: {
     backgroundColor: "rgba(243,239,233,0.4)",
     borderWidth: 2,
@@ -530,8 +529,8 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05,
     shadowRadius: 4,
   },
-  uploadTitle: { fontSize: 18, color: "#2A2A2A", marginBottom: 8 },
-  uploadSubtitle: { fontSize: 13, color: "#8B5A2B", textAlign: "center", marginBottom: 24 },
+  uploadTitle: { fontSize: 18, fontFamily: "Inter_900Black", color: "#2A2A2A", marginBottom: 8 },
+  uploadSubtitle: { fontSize: 13, fontFamily: "Inter_500Medium", color: "#8B5A2B", textAlign: "center", marginBottom: 24 },
   uploadBtnRow: { flexDirection: "row", gap: 12, marginBottom: 12 },
   browseBtn: {
     flexDirection: "row",
@@ -544,7 +543,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 12,
   },
-  browseBtnText: { fontSize: 14, color: "#2A2A2A" },
+  browseBtnText: { fontSize: 14, fontFamily: "Inter_700Bold", color: "#2A2A2A" },
   textNoteBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -554,12 +553,12 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 12,
   },
-  textNoteBtnText: { fontSize: 14, color: "#fff" },
+  textNoteBtnText: { fontSize: 14, fontFamily: "Inter_700Bold", color: "#fff" },
   stagedSection: { gap: 16 },
   stagedHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderBottomWidth: 1, borderBottomColor: "#E5E0D8", paddingBottom: 12 },
   stagedTitleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  stagedTitle: { fontSize: 18, color: "#2A2A2A" },
-  clearAllText: { fontSize: 11, color: "#A89F91" },
+  stagedTitle: { fontSize: 18, fontFamily: "Inter_900Black", color: "#2A2A2A" },
+  clearAllText: { fontSize: 11, fontFamily: "Inter_800ExtraBold", color: "#A89F91" },
   fileCard: {
     backgroundColor: "#fff",
     borderWidth: 1,
@@ -570,8 +569,8 @@ const styles = StyleSheet.create({
   fileCardTop: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 16 },
   fileInfoRow: { flexDirection: "row", alignItems: "flex-start", gap: 12, flex: 1, paddingRight: 16 },
   fileIconBox: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  fileName: { fontSize: 15, color: "#2A2A2A" },
-  fileSize: { fontSize: 11, color: "rgba(139,90,43,0.6)", marginTop: 4 },
+  fileName: { fontSize: 15, fontFamily: "Inter_700Bold", color: "#2A2A2A" },
+  fileSize: { fontSize: 11, fontFamily: "Inter_600SemiBold", color: "rgba(139,90,43,0.6)", marginTop: 4 },
   feedBtn: {
     backgroundColor: "#EEF9F0",
     borderWidth: 1,
@@ -583,7 +582,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
   },
-  feedBtnText: { fontSize: 14, color: "#2E4A35" },
+  feedBtnText: { fontSize: 14, fontFamily: "Inter_700Bold", color: "#2E4A35" },
   modalOverlay: {
     position: "absolute",
     top: 0, left: 0, right: 0, bottom: 0,
@@ -611,9 +610,9 @@ const styles = StyleSheet.create({
     backgroundColor: "#FDFCFB",
   },
   modalTitleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  modalTitleText: { fontSize: 18, color: "#2A2A2A" },
+  modalTitleText: { fontSize: 18, fontFamily: "Inter_900Black", color: "#2A2A2A" },
   modalBody: { padding: 24 },
-  inputLabel: { fontSize: 11, color: "#8B5A2B", marginBottom: 8, marginTop: 16, letterSpacing: 1 },
+  inputLabel: { fontSize: 11, fontFamily: "Inter_900Black", color: "#8B5A2B", marginBottom: 8, marginTop: 16, letterSpacing: 1 },
   textInput: {
     backgroundColor: "#F3EFE9",
     borderWidth: 1,
@@ -622,17 +621,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
     fontSize: 15,
+    fontFamily: "Inter_600SemiBold",
     color: "#2A2A2A",
   },
-  textArea: { minHeight: 120, maxHeight: 250, },
+  textArea: { minHeight: 120, maxHeight: 250, fontFamily: "Inter_500Medium" },
   modalActions: { flexDirection: "row", gap: 12, marginTop: 24 },
   cancelBtn: { flex: 1, backgroundColor: "#F3EFE9", paddingVertical: 16, borderRadius: 16, alignItems: "center" },
-  cancelBtnText: { fontSize: 14, color: "#A89F91" },
+  cancelBtnText: { fontSize: 14, fontFamily: "Inter_700Bold", color: "#A89F91" },
   actionBtn: { flex: 2, paddingVertical: 16, borderRadius: 16, alignItems: "center" },
-  actionBtnText: { fontSize: 14, color: "#fff" },
+  actionBtnText: { fontSize: 14, fontFamily: "Inter_700Bold", color: "#fff" },
   activeFileBadge: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "#FDF4ED", borderWidth: 1, borderColor: "rgba(249,115,22,0.2)", borderRadius: 12, padding: 16, marginBottom: 8 },
-  activeFileName: { fontSize: 14, color: "#8B5A2B", flex: 1 },
-  helperText: { fontSize: 10, color: "#A89F91", marginTop: 6 },
+  activeFileName: { fontSize: 14, fontFamily: "Inter_700Bold", color: "#8B5A2B", flex: 1 },
+  helperText: { fontSize: 10, fontFamily: "Inter_600SemiBold", color: "#A89F91", marginTop: 6 },
   subjectScroll: { flexDirection: "row", marginTop: 8 },
   subjectPill: {
     borderWidth: 1,
@@ -647,10 +647,10 @@ const styles = StyleSheet.create({
     backgroundColor: "#F97316",
     borderColor: "#F97316",
   },
-  subjectPillText: { fontSize: 13, color: "#2A2A2A" },
+  subjectPillText: { fontSize: 13, fontFamily: "Inter_600SemiBold", color: "#2A2A2A" },
   subjectPillTextActive: { color: "#fff" },
   successBox: { padding: 48, alignItems: "center", justifyContent: "center" },
   successIconBox: { width: 80, height: 80, borderRadius: 40, backgroundColor: "#EEF9F0", borderWidth: 4, borderColor: "#D1E8D5", alignItems: "center", justifyContent: "center", marginBottom: 24 },
-  successTitle: { fontSize: 24, color: "#2E4A35", marginBottom: 8, textAlign: "center" },
-  successSubtitle: { fontSize: 14, color: "#4E7658", textAlign: "center" },
+  successTitle: { fontSize: 24, fontFamily: "Inter_900Black", color: "#2E4A35", marginBottom: 8, textAlign: "center" },
+  successSubtitle: { fontSize: 14, fontFamily: "Inter_600SemiBold", color: "#4E7658", textAlign: "center" },
 });

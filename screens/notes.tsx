@@ -7,7 +7,6 @@ const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLi
 import * as ImagePicker from 'react-native-image-picker';
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Markdown from "react-native-markdown-display";
-import { PDFDocument } from "pdf-lib";
 import {
   ActivityIndicator,
   Alert,
@@ -62,29 +61,35 @@ function buildMarkdownStyles(colors: {
       color: "#1e293b",
       fontSize: 15,
       lineHeight: 24,
-      },
+      fontFamily: "Inter_400Regular",
+    },
     heading1: {
       fontSize: 20,
+      fontFamily: "Inter_700Bold",
       color: "#1e293b",
       marginTop: 16,
       marginBottom: 6,
     },
     heading2: {
       fontSize: 17,
+      fontFamily: "Inter_700Bold",
       color: "#1e293b",
       marginTop: 14,
       marginBottom: 4,
     },
     heading3: {
       fontSize: 15,
+      fontFamily: "Inter_600SemiBold",
       color: "#1e293b",
       marginTop: 12,
       marginBottom: 3,
     },
     strong: {
+      fontFamily: "Inter_700Bold",
       color: "#1e293b",
     },
     em: {
+      fontFamily: "Inter_400Regular",
       fontStyle: "italic" as const,
     },
     bullet_list: { marginBottom: 6 },
@@ -106,6 +111,7 @@ function buildMarkdownStyles(colors: {
       color: "#4f46e5",
       borderRadius: 4,
       paddingHorizontal: 5,
+      fontFamily: "Inter_500Medium",
       fontSize: 13,
     },
     fence: {
@@ -118,6 +124,7 @@ function buildMarkdownStyles(colors: {
       backgroundColor: colors.muted,
       borderRadius: 8,
       padding: 12,
+      fontFamily: "Inter_400Regular",
       fontSize: 13,
       color: "#1e293b",
     },
@@ -138,6 +145,7 @@ function buildMarkdownStyles(colors: {
     table: { borderWidth: 1, borderColor: "#e2e8f0", borderRadius: 6 },
     th: {
       backgroundColor: colors.muted,
+      fontFamily: "Inter_700Bold",
       padding: 8,
     },
     td: { padding: 8, borderTopWidth: 1, borderTopColor: "#e2e8f0" },
@@ -158,27 +166,27 @@ function subjectColor(subject: string): string {
   return (
     SUBJECT_ACCENT[subject] ||
     "#" +
-      (
-        parseInt(
-          subject.split("").reduce((a, c) => a + c.charCodeAt(0), 0).toString(),
-          10,
-        ) % 0xffffff
-      )
-        .toString(16)
-        .padStart(6, "0")
+    (
+      parseInt(
+        subject.split("").reduce((a, c) => a + c.charCodeAt(0), 0).toString(),
+        10,
+      ) % 0xffffff
+    )
+      .toString(16)
+      .padStart(6, "0")
   );
 }
 
 export function getMarkdownContent(content: string): string {
   if (!content) return "";
-  
+
   // If it doesn't have common HTML tags, return as is.
   if (!/<[a-z][\s\S]*>/i.test(content)) {
     return content;
   }
 
   let md = content;
-  
+
   // Replace Headers
   md = md.replace(/<h1[^>]*>([\s\S]*?)<\/h1>/gi, '# $1\n\n');
   md = md.replace(/<h2[^>]*>([\s\S]*?)<\/h2>/gi, '## $1\n\n');
@@ -229,11 +237,11 @@ export function getMarkdownContent(content: string): string {
 
 export function getHtmlFromMarkdown(md: string): string {
   if (!md) return "";
-  
+
   let html = md;
   // Escape HTML
   html = html.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  
+
   // Headers
   html = html.replace(/^###### (.*$)/gim, '<h6>$1</h6>');
   html = html.replace(/^##### (.*$)/gim, '<h5>$1</h5>');
@@ -241,29 +249,29 @@ export function getHtmlFromMarkdown(md: string): string {
   html = html.replace(/^### (.*$)/gim, '<h3>$1</h3>');
   html = html.replace(/^## (.*$)/gim, '<h2>$1</h2>');
   html = html.replace(/^# (.*$)/gim, '<h1>$1</h1>');
-  
+
   // Bold
   html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-  
+
   // Italic
   html = html.replace(/\*(.*?)\*/g, '<em>$1</em>');
-  
+
   // Code inline
   html = html.replace(/`(.*?)`/g, '<code>$1</code>');
-  
+
   // Lists
   html = html.replace(/^\s*[-*+]\s+(.*)$/gim, '<li>$1</li>');
   // Wrap sequential <li> tags in <ul>
   html = html.replace(/(<li>[\s\S]*?<\/li>)/gim, '<ul>$1</ul>');
   // Clean up adjacent <ul> tags
   html = html.replace(/<\/ul>\s*<ul>/gim, '');
-  
+
   // Paragraphs (wrap anything not already in a block tag)
   html = html.replace(/^(?!<(h[1-6]|ul|li|p)>)(.*$)/gim, '<p>$1</p>');
-  
+
   // Clean empty paragraphs
   html = html.replace(/<p>\s*<\/p>/gim, '');
-  
+
   return html;
 }
 
@@ -310,32 +318,32 @@ export default function NotesScreen() {
   // Build pending note updates directly from real-time trackerNotes
   useEffect(() => {
     if (!user) { setNoteUpdatesMap({}); return; }
-    
+
     const map: Record<string, NoteUpdate[]> = {};
     for (const note of trackerNotes) {
       if (note.hasUpdates && note.updatesList && note.updatesList.length > 0) {
         const ignoredSet = new Set(note.ignoredUpdateIds || []);
-        
+
         note.updatesList.forEach((u: any) => {
           if (!ignoredSet.has(u.id)) {
             if (!map[note.id]) map[note.id] = [];
             map[note.id].push({
-               id: u.id,
-               note_id: note.id,
-               title: u.title || "Update",
-               source: u.source || "Global Vault",
-               date: u.date || new Date().toISOString(),
-               excerpt: u.excerpt || "",
-               content: u.content || "",
-               imageUrl: u.imageUrl || undefined,
-               status: "pending",
-               created_at: new Date().toISOString()
+              id: u.id,
+              note_id: note.id,
+              title: u.title || "Update",
+              source: u.source || "Global Vault",
+              date: u.date || new Date().toISOString(),
+              excerpt: u.excerpt || "",
+              content: u.content || "",
+              imageUrl: u.imageUrl || undefined,
+              status: "pending",
+              created_at: new Date().toISOString()
             });
           }
         });
       }
     }
-    
+
     setNoteUpdatesMap(map);
   }, [user, trackerNotes]);
 
@@ -399,8 +407,8 @@ export default function NotesScreen() {
         a.isStarred === b.isStarred
           ? b.createdAt - a.createdAt
           : b.isStarred
-          ? 1
-          : -1,
+            ? 1
+            : -1,
       );
     return sorted;
   };
@@ -416,12 +424,12 @@ export default function NotesScreen() {
 
   const getSubjectUpdatesCount = (subject: string) => {
     return notesForSubject(subject).reduce((acc, n) => {
-       // @ts-ignore
-       const viewedAt = profile?.subjectViewedAt?.[subject] || 0;
-       if (n.hasUpdates && (n.lastSyncedAt || n.createdAt || 0) > viewedAt) {
-          return acc + 1;
-       }
-       return acc;
+      // @ts-ignore
+      const viewedAt = profile?.subjectViewedAt?.[subject] || 0;
+      if (n.hasUpdates && (n.lastSyncedAt || n.createdAt || 0) > viewedAt) {
+        return acc + 1;
+      }
+      return acc;
     }, 0);
   };
 
@@ -519,17 +527,17 @@ export default function NotesScreen() {
   const handleMergeAllUpdates = async (note: TrackerNote) => {
     setUpdatesLoading(true);
     try {
-       const updatesToMerge = pendingUpdatesForModal.map(u => ({
-           id: u.id.replace("fb_", ""),
-           title: u.title,
-           content: u.content,
-           source: u.source,
-           date: u.created_at
-       }));
+      const updatesToMerge = pendingUpdatesForModal.map(u => ({
+        id: u.id.replace("fb_", ""),
+        title: u.title,
+        content: u.content,
+        source: u.source,
+        date: u.created_at
+      }));
 
-       const updatesString = updatesToMerge.map((u, i) => `Update ${i+1} (${u.date} - ${u.source}): ${u.title}\n${u.content}`).join('\n\n');
+      const updatesString = updatesToMerge.map((u, i) => `Update ${i + 1} (${u.date} - ${u.source}): ${u.title}\n${u.content}`).join('\n\n');
 
-       const prompt = `You are a hyper-intelligent UPSC Civil Services exam mentor specializing exclusively in synthesizing robust conceptual structures.
+      const prompt = `You are a hyper-intelligent UPSC Civil Services exam mentor specializing exclusively in synthesizing robust conceptual structures.
 
 Your objective is to seamlessly MERGE and SUMMARIZE new global current affairs updates strictly into the user's existing core Notes, explicitly retaining all foundational information securely.
 
@@ -548,75 +556,75 @@ INSTRUCTIONS:
 6. Explicitly retain the student's original foundational information; do not summarize the original notes away.
 7. OUTPUT STRICTLY THE RAW MARKDOWN TEXT. NO INTRODUCTIONS, NO CODE BLOCKS, NO CONVERSATIONAL CHATTER. DO NOT add any 'Sources Integrated' or footer section at the end.`;
 
-       const result = await aiMergeNotesAPI(note.content, updatesToMerge);
-       let mergedText = result.mergedText || "";
-       
-       // Strip accidental outer code block wrappers if any
-       mergedText = mergedText.replace(/^```[a-z]*\n/i, "").replace(/\n```$/, "").trim();
+      const result = await aiMergeNotesAPI(note.content, updatesToMerge);
+      let mergedText = result.mergedText || "";
 
-       // mergedText is already HTML (returned by the Python Extractor via markdown.markdown())
-       // Do NOT run getHtmlFromMarkdown() here — it would escape the HTML tags and destroy the content
-       const finalHtml = mergedText;
+      // Strip accidental outer code block wrappers if any
+      mergedText = mergedText.replace(/^```[a-z]*\n/i, "").replace(/\n```$/, "").trim();
 
-       const mergedItems = updatesToMerge.map(u => ({
-           title: u.title,
-           source: u.source,
-           date: u.date,
-           excerpt: u.content,
-           content: u.content,
-           imageUrl: "" 
-       }));
+      // mergedText is already HTML (returned by the Python Extractor via markdown.markdown())
+      // Do NOT run getHtmlFromMarkdown() here — it would escape the HTML tags and destroy the content
+      const finalHtml = mergedText;
 
-       const previousSources = note.mergedSources || [];
-       const allMergedSources = [...previousSources, ...mergedItems];
+      const mergedItems = updatesToMerge.map(u => ({
+        title: u.title,
+        source: u.source,
+        date: u.date,
+        excerpt: u.content,
+        content: u.content,
+        imageUrl: ""
+      }));
 
-       const now = Date.now();
-       
-       updateTrackerNote(note.id, { content: finalHtml, lastSyncedAt: now, mergedSources: allMergedSources, hasUpdates: false, updatesList: [] });
-       
-       if (user) {
-           const incomingIds = pendingUpdatesForModal.map(u => u.id).filter(Boolean);
-           const newIgnored = Array.from(new Set([...(note.ignoredUpdateIds || []), ...incomingIds]));
-           updateCloudNote(note.id, { 
-               content: finalHtml, 
-               mergedSources: allMergedSources, 
-               hasUpdates: false, 
-               updatesList: [],
-               ignoredUpdateIds: newIgnored
-           });
-       }
+      const previousSources = note.mergedSources || [];
+      const allMergedSources = [...previousSources, ...mergedItems];
 
-       setNoteUpdatesMap(prev => ({ ...prev, [note.id]: [] }));
-       setShowUpdatesModal(false);
+      const now = Date.now();
+
+      updateTrackerNote(note.id, { content: finalHtml, lastSyncedAt: now, mergedSources: allMergedSources, hasUpdates: false, updatesList: [] });
+
+      if (user) {
+        const incomingIds = pendingUpdatesForModal.map(u => u.id).filter(Boolean);
+        const newIgnored = Array.from(new Set([...(note.ignoredUpdateIds || []), ...incomingIds]));
+        updateCloudNote(note.id, {
+          content: finalHtml,
+          mergedSources: allMergedSources,
+          hasUpdates: false,
+          updatesList: [],
+          ignoredUpdateIds: newIgnored
+        });
+      }
+
+      setNoteUpdatesMap(prev => ({ ...prev, [note.id]: [] }));
+      setShowUpdatesModal(false);
     } catch (e) {
-       console.warn("Merge All Failed:", e);
-       Alert.alert("Merge Failed", "Could not process AI merge. Please try again.");
+      console.warn("Merge All Failed:", e);
+      Alert.alert("Merge Failed", "Could not process AI merge. Please try again.");
     } finally {
-       setUpdatesLoading(false);
+      setUpdatesLoading(false);
     }
   };
 
   const handleIgnoreAllUpdates = async (note: TrackerNote) => {
     setUpdatesLoading(true);
     try {
-       const incomingIds = pendingUpdatesForModal.map(u => u.id);
-       const newIgnored = Array.from(new Set([...(note.ignoredUpdateIds || []), ...incomingIds]));
+      const incomingIds = pendingUpdatesForModal.map(u => u.id);
+      const newIgnored = Array.from(new Set([...(note.ignoredUpdateIds || []), ...incomingIds]));
 
-       updateTrackerNote(note.id, { hasUpdates: false, updatesList: [] });
-       if (user) {
-           updateCloudNote(note.id, { 
-               hasUpdates: false, 
-               updatesList: [],
-               ignoredUpdateIds: newIgnored
-           });
-       }
+      updateTrackerNote(note.id, { hasUpdates: false, updatesList: [] });
+      if (user) {
+        updateCloudNote(note.id, {
+          hasUpdates: false,
+          updatesList: [],
+          ignoredUpdateIds: newIgnored
+        });
+      }
 
-       setNoteUpdatesMap(prev => ({ ...prev, [note.id]: [] }));
-       setShowUpdatesModal(false);
+      setNoteUpdatesMap(prev => ({ ...prev, [note.id]: [] }));
+      setShowUpdatesModal(false);
     } catch (e) {
-       console.warn("Ignore All Failed:", e);
+      console.warn("Ignore All Failed:", e);
     } finally {
-       setUpdatesLoading(false);
+      setUpdatesLoading(false);
     }
   };
 
@@ -625,7 +633,7 @@ INSTRUCTIONS:
     const merged = note.content
       ? `${note.content}\n\n---\n\n${update.content}`
       : update.content;
-      
+
     const newMergedSource = {
       title: update.title,
       source: update.source,
@@ -634,26 +642,26 @@ INSTRUCTIONS:
       content: update.content,
       imageUrl: ""
     };
-    
+
     const previousSources = note.mergedSources || [];
     const allMergedSources = [...previousSources, newMergedSource];
-    
+
     const incomingId = update.id;
     const newIgnored = incomingId ? Array.from(new Set([...(note.ignoredUpdateIds || []), incomingId])) : (note.ignoredUpdateIds || []);
     const remainingUpdates = pendingUpdatesForModal.filter(u => u.id !== update.id);
     const hasUpdates = remainingUpdates.length > 0;
-    
+
     const now = Date.now();
     updateTrackerNote(note.id, { content: merged, lastSyncedAt: now, mergedSources: allMergedSources, hasUpdates, updatesList: remainingUpdates });
-    
+
     if (user) {
-       updateCloudNote(note.id, { 
-           content: merged, 
-           mergedSources: allMergedSources, 
-           hasUpdates, 
-           updatesList: remainingUpdates,
-           ignoredUpdateIds: newIgnored
-       });
+      updateCloudNote(note.id, {
+        content: merged,
+        mergedSources: allMergedSources,
+        hasUpdates,
+        updatesList: remainingUpdates,
+        ignoredUpdateIds: newIgnored
+      });
     }
 
     setNoteUpdatesMap((prev) => {
@@ -665,20 +673,20 @@ INSTRUCTIONS:
 
   const handleIgnoreUpdate = async (update: NoteUpdate, note: TrackerNote) => {
     setUpdatesLoading(true);
-    
+
     const incomingId = update.id;
     const newIgnored = Array.from(new Set([...(note.ignoredUpdateIds || []), incomingId]));
     const remainingUpdates = pendingUpdatesForModal.filter(u => u.id !== update.id);
     const hasUpdates = remainingUpdates.length > 0;
 
     updateTrackerNote(note.id, { hasUpdates, updatesList: remainingUpdates });
-    
+
     if (user) {
-       updateCloudNote(note.id, { 
-           hasUpdates, 
-           updatesList: remainingUpdates,
-           ignoredUpdateIds: newIgnored
-       });
+      updateCloudNote(note.id, {
+        hasUpdates,
+        updatesList: remainingUpdates,
+        ignoredUpdateIds: newIgnored
+      });
     }
 
     setNoteUpdatesMap((prev) => {
@@ -754,7 +762,7 @@ INSTRUCTIONS:
       const jobId = `job_${Date.now()}_${Math.random().toString(36).substring(7)}`;
       const noteId = `temp_${Date.now()}`;
       const title = addUrl.trim().split('/').pop() || addUrl.trim();
-      
+
       const newNote = {
         id: noteId,
         userId: user?.uid || "",
@@ -767,7 +775,7 @@ INSTRUCTIONS:
         jobId: jobId,
         createdAt: Date.now()
       };
-      
+
       await saveCloudVaultNote(newNote as any);
       setShowAddModal(false);
       resetAddModal();
@@ -790,26 +798,26 @@ INSTRUCTIONS:
       if (DocumentPicker.isCancel(err)) return;
       return;
     }
-    
+
     // 100 MB Limit check natively in mobile app
     if (asset.size && asset.size > 100 * 1024 * 1024) {
       Alert.alert("File Too Large", "Please select a document smaller than 100 MB.");
       return;
     }
-    
+
     try {
       if (!user) throw new Error("User not authenticated.");
-      
+
       const storageLimitBytes = calculateStorageLimit(profile, user.email);
       const usedStorageBytes = profile?.storageUsedBytes || 0;
-      
+
       if (user.email !== "business8281@gmail.com" && (usedStorageBytes + (asset.size || 0)) > storageLimitBytes) {
         Alert.alert("Storage Limit Exceeded", "You have exceeded your Cloud Vault storage capacity. Please upgrade your subscription to upload more documents.");
         return;
       }
-      
+
       const jobId = `job_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-      
+
       setExtractingProgressValue(5);
       setExtractingProgress("Uploading to AI Engine...");
       setIsExtracting(true);
@@ -826,7 +834,7 @@ INSTRUCTIONS:
           setExtractingProgress(data.status);
         }
       });
-      
+
       let extractedText = "";
       try {
         const result = await notesExtractDocument({ ...asset, jobId });
@@ -837,13 +845,13 @@ INSTRUCTIONS:
 
       setAddContent(extractedText);
       if (!addTitle.trim()) {
-         let defaultTitle = asset.name || "Extracted Note";
-         if (defaultTitle.toLowerCase().endsWith(".pdf") || defaultTitle.toLowerCase().endsWith(".doc") || defaultTitle.toLowerCase().endsWith(".docx")) {
-             defaultTitle = defaultTitle.split(".").slice(0, -1).join(".");
-         }
-         setAddTitle(defaultTitle);
+        let defaultTitle = asset.name || "Extracted Note";
+        if (defaultTitle.toLowerCase().endsWith(".pdf") || defaultTitle.toLowerCase().endsWith(".doc") || defaultTitle.toLowerCase().endsWith(".docx")) {
+          defaultTitle = defaultTitle.split(".").slice(0, -1).join(".");
+        }
+        setAddTitle(defaultTitle);
       }
-      
+
     } catch (e: any) {
       Alert.alert("Extraction failed", e?.message ?? "Could not extract document.");
     } finally {
@@ -865,23 +873,23 @@ INSTRUCTIONS:
       if (DocumentPicker.isCancel(err)) return;
       return;
     }
-    
+
     // 100 MB Limit check natively in mobile app
     if (asset.size && asset.size > 100 * 1024 * 1024) {
       Alert.alert("File Too Large", "Please select a document smaller than 100 MB.");
       return;
     }
-    
+
     try {
       if (!user) throw new Error("User not authenticated.");
-      
+
       // Generate a real job_id so the backend can write Firestore progress
       const jobId = `split_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-      
+
       setExtractingProgressValue(5);
       setExtractingProgress("Uploading to AI Engine...");
       setIsExtractingMulti(true);
-      
+
       // Subscribe to real backend progress via Firestore
       const jobRef = doc(db, "extraction_jobs", jobId);
       const unsubProgress = onSnapshot(jobRef, (snap) => {
@@ -907,12 +915,12 @@ INSTRUCTIONS:
           type: asset.mimeType || 'application/pdf',
         } as any);
         formData.append("job_id", jobId);
-        
+
         const combinedSubjects = [...allSubjects.core, ...allSubjects.optional];
         formData.append("allowed_subjects", combinedSubjects.join(", "));
 
         const apiUrl = process.env.EXPO_PUBLIC_EXTRACTOR_API_URL || API_BASE_URL;
-        
+
         // 4-minute hard timeout
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 4 * 60 * 1000);
@@ -920,9 +928,9 @@ INSTRUCTIONS:
         let response: Response;
         try {
           response = await fetch(`${apiUrl}/api/extract/advanced/pdf-split`, {
-             method: "POST",
-             body: formData,
-             signal: controller.signal,
+            method: "POST",
+            body: formData,
+            signal: controller.signal,
           });
         } finally {
           clearTimeout(timeoutId);
@@ -931,20 +939,20 @@ INSTRUCTIONS:
 
         const resText = await response.text();
         if (!response.ok) {
-           let errMsg = "AI PDF Extraction failed.";
-           try {
-              const errData = JSON.parse(resText);
-              errMsg = errData.detail || errMsg;
-           } catch (e) {
-              errMsg = `${errMsg} ${resText.slice(0, 150)}`;
-           }
-           throw new Error(errMsg);
+          let errMsg = "AI PDF Extraction failed.";
+          try {
+            const errData = JSON.parse(resText);
+            errMsg = errData.detail || errMsg;
+          } catch (e) {
+            errMsg = `${errMsg} ${resText.slice(0, 150)}`;
+          }
+          throw new Error(errMsg);
         }
 
         try {
-           data = JSON.parse(resText);
+          data = JSON.parse(resText);
         } catch (e) {
-           throw new Error(`JSON Parse error: ${resText.slice(0, 150)}`);
+          throw new Error(`JSON Parse error: ${resText.slice(0, 150)}`);
         }
 
         if (data && data.chunks && Object.keys(data.chunks).length > 0) {
@@ -957,35 +965,35 @@ INSTRUCTIONS:
 
       setExtractingProgressValue(95);
       setExtractingProgress("Saving chunks to your vault...");
-      
+
       const chunks = data.chunks || {};
 
       if (!chunks || Object.keys(chunks).length === 0) {
-         throw new Error("AI could not extract any Core Subject information from this document.");
+        throw new Error("AI could not extract any Core Subject information from this document.");
       }
-      
+
       for (const subject of Object.keys(chunks)) {
-         const content = chunks[subject];
-         const title = `[Extracted] ${asset.name.split('.')[0]} - ${subject}`;
-         
-         const noteId = `temp_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-         const notePayload = {
-            id: noteId,
-            userId: user.uid,
-            title,
-            subject,
-            categoryType: 'core' as const,
-            type: 'text' as const,
-            content,
-            fileUrl: "",
-            fileSizeBytes: asset.size || 0,
-            sourceUrl: "",
-            tags: [],
-            createdAt: Date.now()
-         };
-         await saveCloudVaultNote(notePayload as any);
+        const content = chunks[subject];
+        const title = `[Extracted] ${asset.name.split('.')[0]} - ${subject}`;
+
+        const noteId = `temp_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+        const notePayload = {
+          id: noteId,
+          userId: user.uid,
+          title,
+          subject,
+          categoryType: 'core' as const,
+          type: 'text' as const,
+          content,
+          fileUrl: "",
+          fileSizeBytes: asset.size || 0,
+          sourceUrl: "",
+          tags: [],
+          createdAt: Date.now()
+        };
+        await saveCloudVaultNote(notePayload as any);
       }
-      
+
       setExtractingProgressValue(100);
       setExtractingProgress("Done!");
       setExtractedSubjectsAlert(Object.keys(chunks));
@@ -1058,20 +1066,20 @@ INSTRUCTIONS:
   if (!hasAccess) {
     return (
       <View style={[s.safeArea, { paddingTop: insets.top, backgroundColor: "#f8fafc", justifyContent: 'center', alignItems: 'center', padding: 20 }]}>
-        
+
         <View style={{ backgroundColor: "#ffffff", padding: 30, borderRadius: 24, alignItems: 'center', width: '100%', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 8, elevation: 3, borderWidth: 1, borderColor: "#e2e8f0" }}>
           <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: "#f8fafc", alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
-             <Feather name="lock" size={28} color={"#64748b"} />
+            <Feather name="lock" size={28} color={"#64748b"} />
           </View>
           <Text style={{ fontSize: 24, fontWeight: '800', color: "#1e293b", marginBottom: 12, textAlign: 'center' }}>Cloud Vault Locked</Text>
           <Text style={{ fontSize: 16, color: "#64748b", textAlign: 'center', marginBottom: 24, lineHeight: 22 }}>
             Free tier accounts do not receive Cloud Vault access. Unlock the Vault to extract PDFs and store your notes natively in the cloud.
           </Text>
-          <TouchableOpacity 
-             onPress={() => navigation.navigate('Upgrade')}
-             style={{ backgroundColor: "#4f46e5", paddingVertical: 14, paddingHorizontal: 24, borderRadius: 12, width: '100%', alignItems: 'center' }}
+          <TouchableOpacity
+            onPress={() => navigation.navigate('Upgrade')}
+            style={{ backgroundColor: "#4f46e5", paddingVertical: 14, paddingHorizontal: 24, borderRadius: 12, width: '100%', alignItems: 'center' }}
           >
-             <Text style={{ color: "#ffffff", fontWeight: '700', fontSize: 16 }}>Unlock for ₹199</Text>
+            <Text style={{ color: "#ffffff", fontWeight: '700', fontSize: 16 }}>Unlock for ₹199</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -1080,7 +1088,7 @@ INSTRUCTIONS:
 
   return (
     <View style={[s.safeArea, { paddingTop: insets.top }]}>
-      
+
       {/* Header */}
       <View style={s.header}>
         {activeSubject ? (
@@ -1102,12 +1110,12 @@ INSTRUCTIONS:
             hitSlop={4}
           >
             {isExtractingMulti ? (
-               <ActivityIndicator color="#fff" size="small" />
+              <ActivityIndicator color="#fff" size="small" />
             ) : (
-               <>
-                  <Feather name="file-text" size={14} color="#fff" />
-                  <Text style={s.extractPdfBtnText}>Split PDF</Text>
-               </>
+              <>
+                <Feather name="file-text" size={14} color="#fff" />
+                <Text style={s.extractPdfBtnText}>Split PDF</Text>
+              </>
             )}
           </TouchableOpacity>
         ) : (
@@ -1145,7 +1153,7 @@ INSTRUCTIONS:
 
       {isExtractingMulti && (
         <View style={s.multiExtractProgress}>
-           <ExtractionLoader statusText={extractingProgress} progress={extractingProgressValue} color={"#4f46e5"} size={24} />
+          <ExtractionLoader statusText={extractingProgress} progress={extractingProgressValue} color={"#4f46e5"} size={24} />
         </View>
       )}
 
@@ -1230,25 +1238,25 @@ INSTRUCTIONS:
                     setActiveSubject(subject);
                     setSearchQuery("");
                     if (user?.uid) {
-                        await setDoc(doc(db, "users", user.uid), {
-                            subjectViewedAt: {
-                                [subject]: Date.now()
-                            }
-                        }, { merge: true });
+                      await setDoc(doc(db, "users", user.uid), {
+                        subjectViewedAt: {
+                          [subject]: Date.now()
+                        }
+                      }, { merge: true });
                     }
                   }}
                   onLongPress={
                     customSubjects.includes(subject)
                       ? () => {
-                          Alert.alert("Remove folder?", `Remove "${subject}"?`, [
-                            { text: "Cancel", style: "cancel" },
-                            {
-                              text: "Remove",
-                              style: "destructive",
-                              onPress: () => removeCustomSubject(subject),
-                            },
-                          ]);
-                        }
+                        Alert.alert("Remove folder?", `Remove "${subject}"?`, [
+                          { text: "Cancel", style: "cancel" },
+                          {
+                            text: "Remove",
+                            style: "destructive",
+                            onPress: () => removeCustomSubject(subject),
+                          },
+                        ]);
+                      }
                       : undefined
                   }
                 />
@@ -1281,11 +1289,11 @@ INSTRUCTIONS:
                       setActiveSubject(subject);
                       setSearchQuery("");
                       if (user?.uid) {
-                          await setDoc(doc(db, "users", user.uid), {
-                              subjectViewedAt: {
-                                  [subject]: Date.now()
-                              }
-                          }, { merge: true });
+                        await setDoc(doc(db, "users", user.uid), {
+                          subjectViewedAt: {
+                            [subject]: Date.now()
+                          }
+                        }, { merge: true });
                       }
                     }}
                     onLongPress={() => {
@@ -1769,7 +1777,7 @@ INSTRUCTIONS:
                             const isOpen = expandedSources[key] !== false;
                             const isFullOpen = expandedSourcesFull[key] !== false;
                             const hasFullContent = src.content && src.content !== src.excerpt;
-                            
+
                             const isVault = (src.title || "").toLowerCase().includes("vault") || (src.source || "").toLowerCase().includes("vault") || (src.source || "").toLowerCase().includes("raw notes");
 
                             return (
@@ -1808,7 +1816,7 @@ INSTRUCTIONS:
                                         {getMarkdownContent(isFullOpen ? (src.content || src.excerpt || "No content available.") : (src.excerpt || src.content || "No content available."))}
                                       </Markdown>
                                       {hasFullContent && (
-                                        <TouchableOpacity 
+                                        <TouchableOpacity
                                           style={s.mergedSourceReadMoreBtn}
                                           onPress={() => setExpandedSourcesFull(prev => ({ ...prev, [key]: !isFullOpen }))}
                                         >
@@ -1930,12 +1938,12 @@ INSTRUCTIONS:
         <SafeAreaView style={[s.modal, { backgroundColor: "#f8fafc" }]}>
           <View style={s.modalHeader}>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 18, color: "#1e293b" }}>
+              <Text style={{ fontSize: 18, fontFamily: "Inter_700Bold", color: "#1e293b" }}>
                 Note Updates
               </Text>
               {updatesModalNote && (
                 <Text
-                  style={{ fontSize: 12, color: colors.mutedForeground, marginTop: 4 }}
+                  style={{ fontSize: 12, fontFamily: "Inter_400Regular", color: colors.mutedForeground, marginTop: 4 }}
                   numberOfLines={1}
                 >
                   {updatesModalNote.title}
@@ -2147,6 +2155,7 @@ INSTRUCTIONS:
 
             <Text style={{
               fontSize: 13,
+              fontFamily: "Inter_500Medium",
               color: "#8B5A2B",
               textAlign: "center",
               marginBottom: 24,
@@ -2177,6 +2186,7 @@ INSTRUCTIONS:
                   <Text style={{
                     color: "#F97316",
                     fontSize: 10,
+                    fontFamily: "Inter_700Bold",
                     textTransform: "uppercase",
                     letterSpacing: 0.8
                   }}>
@@ -2199,6 +2209,7 @@ INSTRUCTIONS:
               <Text style={{
                 color: "#fff",
                 fontSize: 13,
+                fontFamily: "Inter_700Bold",
                 textTransform: "uppercase",
                 letterSpacing: 1
               }}>
@@ -2250,7 +2261,7 @@ function SubjectCard({
       )}
       {updatesCount > 0 && (
         <View style={{ position: 'absolute', top: 12, right: 12, backgroundColor: '#fdf4ed', borderColor: '#f97316' + '30', borderWidth: 1, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 10 }}>
-           <Text style={{ fontSize: 10, fontWeight: 'bold', color: '#f97316' }}>{updatesCount}</Text>
+          <Text style={{ fontSize: 10, fontWeight: 'bold', color: '#f97316' }}>{updatesCount}</Text>
         </View>
       )}
     </Pressable>
@@ -2260,7 +2271,7 @@ function SubjectCard({
 function ExtractionProgress({ jobId, colors }: { jobId: string, colors: ReturnType<typeof useColors> }) {
   const [progress, setProgress] = useState(0);
   const [status, setStatus] = useState("Initializing...");
-  
+
   useEffect(() => {
     if (!jobId) return;
     const unsubscribe = onSnapshot(doc(db, "extraction_jobs", jobId), (docSnap) => {
@@ -2347,11 +2358,11 @@ function NoteCard({
             📷 Image attached
           </Text>
         ) : null}
-        
+
         {note.isExtracting && note.jobId && (
           <ExtractionProgress jobId={note.jobId} colors={colors} />
         )}
-        
+
         <View style={s.noteCardBottom}>
           {note.tags.slice(0, 3).map((tag) => (
             <View key={tag} style={[s.tag, { backgroundColor: accent + "18" }]}>
@@ -2426,6 +2437,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     headerTitle: {
       flex: 1,
       fontSize: 22,
+      fontFamily: "Inter_700Bold",
       color: "#1e293b",
     },
     addFab: {
@@ -2447,6 +2459,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     extractPdfBtnText: {
       color: '#fff',
+      fontFamily: 'Inter_700Bold',
       fontSize: 13,
     },
     multiExtractProgress: {
@@ -2472,7 +2485,8 @@ function styles(colors: ReturnType<typeof useColors>) {
     syncBannerText: {
       flex: 1,
       fontSize: 12,
-      },
+      fontFamily: "Inter_500Medium",
+    },
     searchRow: {
       flexDirection: "row",
       alignItems: "center",
@@ -2487,6 +2501,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     searchInput: {
       flex: 1,
       fontSize: 14,
+      fontFamily: "Inter_400Regular",
       color: "#1e293b",
     },
     sortRow: {
@@ -2504,12 +2519,14 @@ function styles(colors: ReturnType<typeof useColors>) {
     sortChipActive: { backgroundColor: "#4f46e5" },
     sortChipText: {
       fontSize: 12,
+      fontFamily: "Inter_600SemiBold",
       color: colors.mutedForeground,
     },
     sortChipTextActive: { color: "#fff" },
     scroll: { paddingHorizontal: 20, paddingBottom: 40 },
     sectionLabel: {
       fontSize: 13,
+      fontFamily: "Inter_700Bold",
       color: colors.mutedForeground,
       textTransform: "uppercase",
       letterSpacing: 0.8,
@@ -2542,11 +2559,13 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     subjectName: {
       fontSize: 14,
+      fontFamily: "Inter_600SemiBold",
       marginBottom: 4,
     },
     subjectCount: {
       fontSize: 12,
-      },
+      fontFamily: "Inter_500Medium",
+    },
     subjectDot: {
       position: "absolute",
       top: 12,
@@ -2562,11 +2581,13 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     emptyText: {
       fontSize: 16,
+      fontFamily: "Inter_600SemiBold",
       color: colors.mutedForeground,
       textAlign: "center",
     },
     emptyHint: {
       fontSize: 13,
+      fontFamily: "Inter_400Regular",
       color: colors.mutedForeground,
     },
     noteCard: {
@@ -2588,11 +2609,13 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     noteTitle: {
       fontSize: 15,
+      fontFamily: "Inter_600SemiBold",
       flex: 1,
       marginRight: 8,
     },
     noteSnippet: {
       fontSize: 13,
+      fontFamily: "Inter_400Regular",
       lineHeight: 18,
       marginBottom: 8,
     },
@@ -2604,7 +2627,8 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     noteDate: {
       fontSize: 11,
-      },
+      fontFamily: "Inter_400Regular",
+    },
     noteUpdatesRow: {
       flexDirection: "row",
       alignItems: "center",
@@ -2626,12 +2650,15 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     noteUpdatesBadgeText: {
       fontSize: 11,
-      },
+      fontFamily: "Inter_500Medium",
+    },
     seeUpdatesText: {
       fontSize: 11,
-      },
+      fontFamily: "Inter_600SemiBold",
+    },
     lastSyncedText: {
       fontSize: 10,
+      fontFamily: "Inter_400Regular",
       marginTop: 4,
     },
     tag: {
@@ -2641,7 +2668,8 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     tagText: {
       fontSize: 11,
-      },
+      fontFamily: "Inter_500Medium",
+    },
     tagRow: {
       flexDirection: "row",
       flexWrap: "wrap",
@@ -2669,10 +2697,12 @@ function styles(colors: ReturnType<typeof useColors>) {
     updateTitle: {
       flex: 1,
       fontSize: 14,
-      },
+      fontFamily: "Inter_600SemiBold",
+    },
     updateDate: {
       fontSize: 11,
-      },
+      fontFamily: "Inter_400Regular",
+    },
     updateSourceRow: {
       flexDirection: "row",
       alignItems: "center",
@@ -2684,6 +2714,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     updateSourceText: {
       fontSize: 11,
+      fontFamily: "Inter_500Medium",
       color: "#10B981",
     },
     updateContentBox: {
@@ -2705,7 +2736,8 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     updateActionText: {
       fontSize: 13,
-      },
+      fontFamily: "Inter_500Medium",
+    },
     ignoreAllBtn: {
       flex: 1,
       borderWidth: 1,
@@ -2716,7 +2748,8 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     ignoreAllBtnText: {
       fontSize: 14,
-      },
+      fontFamily: "Inter_600SemiBold",
+    },
     mergeAllBtn: {
       flex: 2,
       flexDirection: "row",
@@ -2734,6 +2767,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     mergeAllBtnText: {
       fontSize: 14,
+      fontFamily: "Inter_700Bold",
       color: "#fff",
       textTransform: "uppercase",
       letterSpacing: 0.5,
@@ -2749,10 +2783,12 @@ function styles(colors: ReturnType<typeof useColors>) {
     modalHeaderActions: { flexDirection: "row", alignItems: "center" },
     modalTitle: {
       fontSize: 18,
+      fontFamily: "Inter_700Bold",
       flex: 1,
     },
     modalTitleInput: {
       fontSize: 18,
+      fontFamily: "Inter_700Bold",
       flex: 1,
       borderBottomWidth: 1,
       borderBottomColor: "#4F39F6",
@@ -2762,7 +2798,8 @@ function styles(colors: ReturnType<typeof useColors>) {
       paddingHorizontal: 20,
       paddingTop: 8,
       fontSize: 13,
-      },
+      fontFamily: "Inter_400Regular",
+    },
     modalScroll: { padding: 20 },
     modalFooter: {
       padding: 20,
@@ -2770,6 +2807,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     fieldLabel: {
       fontSize: 12,
+      fontFamily: "Inter_700Bold",
       color: "#94A3B8",
       textTransform: "uppercase",
       letterSpacing: 0.6,
@@ -2782,6 +2820,7 @@ function styles(colors: ReturnType<typeof useColors>) {
       paddingHorizontal: 14,
       paddingVertical: 11,
       fontSize: 15,
+      fontFamily: "Inter_400Regular",
       backgroundColor: "transparent",
     },
     fieldTextarea: { minHeight: 140, paddingTop: 12 },
@@ -2796,7 +2835,7 @@ function styles(colors: ReturnType<typeof useColors>) {
       borderRadius: 10,
       paddingVertical: 12,
     },
-    imageBtnText: { fontSize: 14, },
+    imageBtnText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
     imagePreviewWrap: { position: "relative" },
     imagePreview: { width: "100%", height: 180, borderRadius: 10 },
     removeImgBtn: {
@@ -2816,7 +2855,8 @@ function styles(colors: ReturnType<typeof useColors>) {
     saveBtnText: {
       color: "#fff",
       fontSize: 15,
-      },
+      fontFamily: "Inter_700Bold",
+    },
     optionalGrid: { gap: 8 },
     optionalItem: {
       flexDirection: "row",
@@ -2827,7 +2867,7 @@ function styles(colors: ReturnType<typeof useColors>) {
       paddingHorizontal: 14,
       paddingVertical: 12,
     },
-    optionalItemText: { fontSize: 14, },
+    optionalItemText: { fontSize: 14, fontFamily: "Inter_500Medium" },
     customRow: { flexDirection: "row", gap: 10, alignItems: "center" },
     customAddBtn: {
       borderRadius: 10,
@@ -2836,7 +2876,7 @@ function styles(colors: ReturnType<typeof useColors>) {
       alignItems: "center",
       justifyContent: "center",
     },
-    customAddBtnText: { color: "#fff", fontSize: 14, },
+    customAddBtnText: { color: "#fff", fontSize: 14, fontFamily: "Inter_700Bold" },
     noteMeta: {
       flexDirection: "row",
       alignItems: "center",
@@ -2850,7 +2890,7 @@ function styles(colors: ReturnType<typeof useColors>) {
       paddingVertical: 4,
       borderRadius: 8,
     },
-    subjectPillText: { fontSize: 12, },
+    subjectPillText: { fontSize: 12, fontFamily: "Inter_700Bold" },
     viewImage: {
       width: "100%",
       height: 200,
@@ -2859,6 +2899,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     noteContent: {
       fontSize: 15,
+      fontFamily: "Inter_400Regular",
       lineHeight: 24,
     },
     contentLabelRow: {
@@ -2881,7 +2922,8 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     previewToggleText: {
       fontSize: 12,
-      },
+      fontFamily: "Inter_600SemiBold",
+    },
     previewBox: {
       borderWidth: 1,
       borderRadius: 10,
@@ -2909,13 +2951,15 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     modeTabText: {
       fontSize: 12,
-      },
+      fontFamily: "Inter_600SemiBold",
+    },
     sourceBlock: {
       marginBottom: 4,
       gap: 10,
     },
     sourceHint: {
       fontSize: 13,
+      fontFamily: "Inter_400Regular",
       lineHeight: 18,
       marginBottom: 4,
     },
@@ -2931,7 +2975,8 @@ function styles(colors: ReturnType<typeof useColors>) {
       paddingHorizontal: 14,
       paddingVertical: 11,
       fontSize: 14,
-      },
+      fontFamily: "Inter_400Regular",
+    },
     urlBtn: {
       width: 44,
       height: 44,
@@ -2951,7 +2996,8 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     uploadBtnText: {
       fontSize: 15,
-      },
+      fontFamily: "Inter_600SemiBold",
+    },
     extractingRow: {
       flexDirection: "row",
       alignItems: "center",
@@ -2960,6 +3006,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     extractingText: {
       fontSize: 13,
+      fontFamily: "Inter_400Regular",
       flexShrink: 1,
     },
     mergedSourcesContainer: {
@@ -2980,6 +3027,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     mergedSourcesTitle: {
       fontSize: 11,
+      fontFamily: "Inter_800ExtraBold",
       color: "#059669",
       letterSpacing: 0.5,
     },
@@ -3007,6 +3055,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     mergedSourceNumberText: {
       fontSize: 12,
+      fontFamily: "Inter_800ExtraBold",
       color: "#059669",
     },
     mergedSourceInfo: {
@@ -3014,11 +3063,13 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     mergedSourceCardTitle: {
       fontSize: 14,
+      fontFamily: "Inter_700Bold",
       color: "#1e293b",
       marginBottom: 4,
     },
     mergedSourceCardMeta: {
       fontSize: 12,
+      fontFamily: "Inter_500Medium",
       color: colors.mutedForeground,
     },
     mergedSourceContent: {
@@ -3042,6 +3093,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     mergedSourceTagText: {
       fontSize: 9,
+      fontFamily: "Inter_800ExtraBold",
       letterSpacing: 0.5,
     },
     mergedSourceDateBox: {
@@ -3050,6 +3102,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     mergedSourceDateText: {
       fontSize: 10,
+      fontFamily: "Inter_600SemiBold",
       color: colors.mutedForeground,
     },
     mergedSourceTextBox: {
@@ -3067,6 +3120,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     mergedSourceReadMoreText: {
       fontSize: 12,
+      fontFamily: "Inter_700Bold",
       color: "#059669",
     },
     mergedSourceImage: {
@@ -3096,6 +3150,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     mergedSourceStagedText: {
       fontSize: 14,
+      fontFamily: "Inter_700Bold",
       color: "#C2410C",
     },
     mergedSourceFooterBox: {
@@ -3112,6 +3167,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     mergedSourceSourceText: {
       fontSize: 10,
+      fontFamily: "Inter_700Bold",
       color: colors.mutedForeground,
       textTransform: "uppercase",
       letterSpacing: 0.5,

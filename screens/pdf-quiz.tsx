@@ -6,7 +6,6 @@ import ReactNativeHapticFeedback from "react-native-haptic-feedback";
 const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") };
 import { useNavigation } from '@react-navigation/native';
 import React, { useEffect, useRef, useState } from "react";
-import { PDFDocument } from "pdf-lib";
 import {
   ActivityIndicator,
   Alert,
@@ -138,7 +137,7 @@ export default function PdfQuizScreen() {
 
       if (!questions || !questions.length) {
         setQuizProgressText("Uploading document to AI Engine...");
-        
+
         // Generate job_id and subscribe to real backend progress via Firestore
         const jobId = `quiz_${Date.now()}_${Math.random().toString(36).substring(7)}`;
         const jobRef = doc(db, "extraction_jobs", jobId);
@@ -157,29 +156,29 @@ export default function PdfQuizScreen() {
           unsubProgress();
         }
         const rawQuestions = response.results || [];
-        
+
         questions = rawQuestions.map((q: any) => {
-          const mappedOptions = Array.isArray(q.options) 
-             ? q.options.map((o: any) => o.text || String(o)) 
-             : [];
-             
+          const mappedOptions = Array.isArray(q.options)
+            ? q.options.map((o: any) => o.text || String(o))
+            : [];
+
           let correctIndex = 0;
           if (q.correctOptionId) {
-              const idx = Array.isArray(q.options) ? q.options.findIndex((o: any) => o.id === q.correctOptionId) : -1;
-              if (idx !== -1) {
-                  correctIndex = idx;
-              } else if (typeof q.correctOptionId === 'string' && q.correctOptionId.length === 1) {
-                  correctIndex = q.correctOptionId.charCodeAt(0) - 97;
-              }
+            const idx = Array.isArray(q.options) ? q.options.findIndex((o: any) => o.id === q.correctOptionId) : -1;
+            if (idx !== -1) {
+              correctIndex = idx;
+            } else if (typeof q.correctOptionId === 'string' && q.correctOptionId.length === 1) {
+              correctIndex = q.correctOptionId.charCodeAt(0) - 97;
+            }
           }
-          
+
           return {
-             id: Math.random().toString(36).substring(7),
-             prompt: q.questionText || q.prompt || "Question",
-             options: mappedOptions,
-             correctIndex: Math.max(0, correctIndex),
-             explanation: q.explanation || "No explanation provided.",
-             subtopic: q.subtopic || "Generated"
+            id: Math.random().toString(36).substring(7),
+            prompt: q.questionText || q.prompt || "Question",
+            options: mappedOptions,
+            correctIndex: Math.max(0, correctIndex),
+            explanation: q.explanation || "No explanation provided.",
+            subtopic: q.subtopic || "Generated"
           };
         });
 
@@ -263,6 +262,7 @@ export default function PdfQuizScreen() {
           <Text
             style={{
               color: colors.foreground,
+              fontFamily: "Inter_800ExtraBold",
               fontSize: 20,
               letterSpacing: -0.5,
             }}
@@ -272,6 +272,7 @@ export default function PdfQuizScreen() {
           <Text
             style={{
               color: colors.mutedForeground,
+              fontFamily: "Inter_400Regular",
               fontSize: 12,
               marginTop: 1,
             }}
@@ -310,6 +311,7 @@ export default function PdfQuizScreen() {
             <Text
               style={{
                 color: colors.foreground,
+                fontFamily: "Inter_800ExtraBold",
                 fontSize: 22,
                 letterSpacing: -0.5,
                 marginBottom: 8,
@@ -322,10 +324,10 @@ export default function PdfQuizScreen() {
             {/* Real progress bar */}
             <View style={{ width: "90%", marginBottom: 6 }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 4 }}>
-                <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>
+                <Text style={{ color: colors.mutedForeground, fontFamily: "Inter_500Medium", fontSize: 12 }}>
                   {quizProgressText || "Initialising..."}
                 </Text>
-                <Text style={{ color: colors.primary, fontSize: 12 }}>
+                <Text style={{ color: colors.primary, fontFamily: "Inter_700Bold", fontSize: 12 }}>
                   {quizProgress}%
                 </Text>
               </View>
@@ -361,6 +363,7 @@ export default function PdfQuizScreen() {
                   <Text
                     style={{
                       color: colors.primary,
+                      fontFamily: "Inter_700Bold",
                       fontSize: 10,
                       letterSpacing: 0.5,
                       textTransform: "uppercase",
@@ -372,6 +375,7 @@ export default function PdfQuizScreen() {
                   <Text
                     style={{
                       color: colors.foreground,
+                      fontFamily: "Inter_500Medium",
                       fontSize: 14,
                       lineHeight: 21,
                     }}
@@ -385,6 +389,7 @@ export default function PdfQuizScreen() {
             <Text
               style={{
                 color: colors.mutedForeground,
+                fontFamily: "Inter_400Regular",
                 fontSize: 12,
                 marginTop: 20,
                 textAlign: "center",
@@ -416,6 +421,7 @@ export default function PdfQuizScreen() {
                   <Text
                     style={{
                       color: colors.foreground,
+                      fontFamily: "Inter_700Bold",
                       fontSize: 14,
                       marginBottom: 5,
                     }}
@@ -425,6 +431,7 @@ export default function PdfQuizScreen() {
                   <Text
                     style={{
                       color: colors.mutedForeground,
+                      fontFamily: "Inter_400Regular",
                       fontSize: 13,
                       lineHeight: 19,
                     }}
@@ -441,6 +448,7 @@ export default function PdfQuizScreen() {
             <Text
               style={{
                 color: colors.mutedForeground,
+                fontFamily: "Inter_600SemiBold",
                 fontSize: 11,
                 letterSpacing: 0.6,
                 marginBottom: 8,
@@ -491,6 +499,7 @@ export default function PdfQuizScreen() {
                     <Text
                       style={{
                         color: colors.foreground,
+                        fontFamily: "Inter_700Bold",
                         fontSize: 15,
                         textAlign: "center",
                         maxWidth: 260,
@@ -510,6 +519,7 @@ export default function PdfQuizScreen() {
                     <Text
                       style={{
                         color: colors.foreground,
+                        fontFamily: "Inter_700Bold",
                         fontSize: 16,
                         textAlign: "center",
                       }}
@@ -519,6 +529,7 @@ export default function PdfQuizScreen() {
                     <Text
                       style={{
                         color: colors.mutedForeground,
+                        fontFamily: "Inter_500Medium",
                         fontSize: 13,
                         textAlign: "center",
                         lineHeight: 18,
@@ -547,6 +558,7 @@ export default function PdfQuizScreen() {
               <Text
                 style={{
                   color: colors.mutedForeground,
+                  fontFamily: "Inter_700Bold",
                   fontSize: 11,
                   letterSpacing: 0.5,
                   textTransform: "uppercase",
@@ -576,6 +588,7 @@ export default function PdfQuizScreen() {
                     <Text
                       style={{
                         color: colors.primary,
+                        fontFamily: "Inter_700Bold",
                         fontSize: 10,
                       }}
                     >
@@ -585,6 +598,7 @@ export default function PdfQuizScreen() {
                   <Text
                     style={{
                       color: colors.mutedForeground,
+                      fontFamily: "Inter_500Medium",
                       fontSize: 13,
                       flex: 1,
                       lineHeight: 19,
