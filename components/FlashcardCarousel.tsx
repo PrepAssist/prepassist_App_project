@@ -371,7 +371,7 @@ const s = StyleSheet.create({
     alignItems: "center",
     gap: 3,
     flexShrink: 0,
-    marginRight: 4,
+    marginRight: 16,
   },
   tapHintText: {
     color: "rgba(255,255,255,0.85)",
