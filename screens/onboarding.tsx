@@ -60,8 +60,8 @@ export default function OnboardingScreen() {
 
   const slides: Slide[] = [
     {
-      title: "AI Prelims Engine",
-      description: "Evaluate your Prelims preparation with instant score diagnostics, detailed subject analysis, and target focus guidelines.",
+      title: "Interactive Prelims Practice",
+      description: "Test your preparation with exam-grade prelims questions, detailed explanations, and real-time performance analytics.",
       visual: () => (
         <LinearGradient
           colors={["#EEF2F6", "#E0E7FF"]}
@@ -71,8 +71,8 @@ export default function OnboardingScreen() {
         >
           <View style={[s.cardMock, { borderColor: colors.border, backgroundColor: colors.card }]}>
             <View style={s.cardHeaderRow}>
-              <Text style={[s.cardMockTag, { backgroundColor: "#EEF2F6", color: colors.foreground }]}>POLITY CORE DRILL</Text>
-              <Text style={[s.cardMockTag, { backgroundColor: "#DCFCE7", color: "#166534" }]}>EVALUATION COMPLETE</Text>
+              <Text style={[s.cardMockTag, { backgroundColor: "#EEF2F6", color: colors.foreground }]}>POLITY DRILL</Text>
+              <Text style={[s.cardMockTag, { backgroundColor: "#DCFCE7", color: "#166534" }]}>PASSED</Text>
             </View>
             <View style={s.cardScoreRow}>
               <View>
@@ -100,9 +100,9 @@ export default function OnboardingScreen() {
             </View>
             
             <View style={[s.aiSuggestionBox, { backgroundColor: colors.primary + "10" }]}>
-              <Feather name="cpu" size={14} color={colors.primary} />
-              <Text style={[s.aiSuggestionText, { color: colors.foreground }]}>
-                Focus: <Text style={{ }}>Directive Principles (Part IV)</Text>
+              <Feather name="cpu" size={12} color={colors.primary} />
+              <Text style={[s.aiSuggestionText, { color: colors.foreground }]} numberOfLines={1}>
+                Focus: <Text style={{ fontWeight: "600" }}>Directive Principles (Part IV)</Text>
               </Text>
             </View>
           </View>
@@ -121,7 +121,7 @@ export default function OnboardingScreen() {
         >
           <View style={[s.cardMock, { borderColor: colors.border, backgroundColor: colors.card }]}>
             <View style={s.cardHeaderRow}>
-              <Text style={[s.cardMockTag, { backgroundColor: "#F3E8FF", color: "#6B21A8" }]}>GS PAPER II • MAINS ESSAY</Text>
+              <Text style={[s.cardMockTag, { backgroundColor: "#F3E8FF", color: "#6B21A8" }]}>GS II • MAINS</Text>
               <View style={s.ratingBadge}>
                 <Feather name="star" size={10} color="#F59E0B" />
                 <Text style={s.ratingText}>68/100</Text>
@@ -137,7 +137,7 @@ export default function OnboardingScreen() {
               <View style={[s.manuscriptLine, { width: "80%" }]} />
               <View style={[s.feedbackCallout, { borderColor: "#F59E0B" }]}>
                 <Feather name="alert-circle" size={10} color="#D97706" />
-                <Text style={s.feedbackCalloutText}>✗ Add landmark case laws on Article 356.</Text>
+                <Text style={s.feedbackCalloutText} numberOfLines={1}>✗ Add landmark case laws on Article 356.</Text>
               </View>
             </View>
           </View>
@@ -158,24 +158,24 @@ export default function OnboardingScreen() {
             <View style={s.cardHeaderRow}>
               <Text style={[s.cardMockTag, { backgroundColor: "#E0F2FE", color: "#0369A1" }]}>UPSC STUDY FOLDER</Text>
               <View style={s.syncIndicator}>
-                <Feather name="cloud-drizzle" size={12} color="#166534" />
+                <Feather name="cloud-drizzle" size={10} color="#166534" />
                 <Text style={s.syncText}>SYNCED</Text>
               </View>
             </View>
             
             <View style={s.notesListMock}>
               <View style={s.notesItemMock}>
-                <Feather name="file-text" size={14} color={colors.primary} />
-                <Text style={[s.notesItemTitle, { color: colors.foreground }]}>Laxmikanth Notes.pdf</Text>
-                <Feather name="check" size={14} color="#166534" />
+                <Feather name="file-text" size={12} color={colors.primary} />
+                <Text style={[s.notesItemTitle, { color: colors.foreground }]} numberOfLines={1}>Laxmikanth Notes.pdf</Text>
+                <Feather name="check" size={12} color="#166534" />
               </View>
               
               <View style={s.arrowDivider}>
-                <Feather name="arrow-down" size={14} color={colors.primary} />
+                <Feather name="arrow-down" size={12} color={colors.primary} />
               </View>
 
               <TouchableOpacity style={[s.quizGenBtn, { backgroundColor: colors.primary }]} disabled>
-                <Feather name="zap" size={12} color="#fff" />
+                <Feather name="zap" size={10} color="#fff" />
                 <Text style={s.quizGenBtnText}>Generate Custom Quiz</Text>
               </TouchableOpacity>
             </View>
