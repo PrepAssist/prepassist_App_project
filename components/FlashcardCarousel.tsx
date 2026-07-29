@@ -352,6 +352,7 @@ const s = StyleSheet.create({
     width: "100%",
     gap: 6,
     marginBottom: 6,
+    paddingRight: 10,
   },
   topicBadge: {
     backgroundColor: "rgba(255,255,255,0.22)",
