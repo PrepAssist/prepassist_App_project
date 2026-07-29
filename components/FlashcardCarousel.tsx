@@ -333,11 +333,10 @@ const s = StyleSheet.create({
     flex: 1,
     width: "100%",
     height: "100%",
-    padding: 14,
-    paddingHorizontal: 16,
+    padding: 16,
     borderRadius: 20,
     justifyContent: "flex-start",
-    gap: 10,
+    gap: 12,
     overflow: "hidden",
   },
   backFace: {
