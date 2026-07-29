@@ -149,42 +149,62 @@ export async function extractQuizAPI_RN(fileUri: string, fileName: string, langu
 
     const safeUri = await prepareFileForUpload(fileUri);
 
-    const formData = new FormData();
-    formData.append("file", {
-        uri: safeUri,
-        name: fileName,
-        type: "application/pdf"
-    } as any);
-    formData.append("language", language);
-    if (jobId) {
-        formData.append("job_id", jobId);
-    }
-
-    const response = await fetch(`${API_BASE_URL}/quiz/process-pdf`, {
-        method: "POST",
-        headers: {
-            "Authorization": `Bearer ${token}`
-        },
-        body: formData
-    });
-
-    const resText = await response.text();
-    if (!response.ok) {
-        let errMsg = "Quiz extraction failed";
-        try {
-            const errorJson = JSON.parse(resText);
-            errMsg = errorJson.detail || errMsg;
-        } catch (e) {
-            errMsg = `${errMsg}: ${resText.slice(0, 150)}`;
-        }
-        throw new Error(errMsg);
-    }
-
+    // 1. First Attempt: Standard FormData multipart upload
     try {
-        return JSON.parse(resText);
-    } catch (e) {
-        throw new Error(`JSON Parse error: ${resText.slice(0, 150)}`);
+        const formData = new FormData();
+        formData.append("file", {
+            uri: safeUri,
+            name: fileName,
+            type: "application/pdf"
+        } as any);
+        formData.append("language", language);
+        if (jobId) {
+            formData.append("job_id", jobId);
+        }
+
+        const response = await fetch(`${API_BASE_URL}/quiz/process-pdf`, {
+            method: "POST",
+            headers: {
+                "Authorization": `Bearer ${token}`
+            },
+            body: formData
+        });
+
+        const resText = await response.text();
+        if (response.ok) {
+            const parsed = JSON.parse(resText);
+            if (Array.isArray(parsed.results) && parsed.results.length > 0) {
+                return parsed;
+            }
+        }
+    } catch (formDataError) {
+        console.warn("extractQuizAPI_RN: FormData upload attempt failed/errored, falling back to Base64 JSON payload:", formDataError);
     }
+
+    // 2. Second Attempt (Fallback for Physical Android Devices): Read PDF as Base64 and send via JSON payload
+    try {
+        let cleanPath = safeUri;
+        if (cleanPath.startsWith("file://")) {
+            cleanPath = cleanPath.substring(7);
+        }
+        cleanPath = decodeURIComponent(cleanPath);
+
+        let pdfBase64 = "";
+        if (await FileSystem.exists(cleanPath)) {
+            pdfBase64 = await FileSystem.readFile(cleanPath, "base64");
+        } else if (fileUri.startsWith("content://") || fileUri.startsWith("file://")) {
+            const rawClean = fileUri.replace("file://", "");
+            pdfBase64 = await FileSystem.readFile(rawClean, "base64");
+        }
+
+        if (pdfBase64) {
+            return await extractQuizJSON_RN(pdfBase64, language);
+        }
+    } catch (b64Error) {
+        console.warn("extractQuizAPI_RN: Base64 fallback attempt failed:", b64Error);
+    }
+
+    throw new Error("Failed to extract questions from the PDF. Please try another PDF file.");
 }
 
 export async function extractQuizJSON_RN(pdfBase64: string, language: string = "English") {
