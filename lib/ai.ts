@@ -411,12 +411,15 @@ export async function notesExtractDocument(fileInfo: { uri: string; name?: strin
         formData.append("note_id", fileInfo.noteId);
       }
 
+      const token = await user.getIdToken();
       let apiUrl = `${API_BASE_URL}${endpoint}`;
 
       const res = await fetch(apiUrl, {
         method: "POST",
+        headers: {
+          "Authorization": `Bearer ${token}`
+        },
         body: formData,
-        // Let the browser/React Native automatically set the multipart boundary headers
       });
 
       if (!res.ok) {
