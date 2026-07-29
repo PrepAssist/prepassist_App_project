@@ -54,7 +54,7 @@ const QUICK_ACTIONS = [
     subtitle: "Generate dynamic MCQs",
     icon: "zap" as const,
     color: "#F59E0B",
-    route: "Quiz" as const,
+    route: "QuestionBank" as const,
   },
   {
     id: "pdf-quiz",
