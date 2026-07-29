@@ -82,7 +82,9 @@ export const saveCloudNote = async (note: CloudNote): Promise<string> => {
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error("We couldn't save your notes to the cloud. Please check your internet connection and try again.");
+      console.error("Save Note Server Error Response:", res.status, err);
+      const errMsg = typeof err.detail === 'string' ? err.detail : (err.error || err.message || "We couldn't save your notes to the cloud. Please check your internet connection and try again.");
+      throw new Error(errMsg);
     }
 
     const data = await res.json();
