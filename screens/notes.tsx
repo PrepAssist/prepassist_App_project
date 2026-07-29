@@ -920,7 +920,6 @@ INSTRUCTIONS:
         const combinedSubjects = [...allSubjects.core, ...allSubjects.optional];
         formData.append("allowed_subjects", combinedSubjects.join(", "));
 
-        const token = await user.getIdToken();
         const apiUrl = process.env.EXPO_PUBLIC_EXTRACTOR_API_URL || API_BASE_URL;
 
         // 4-minute hard timeout
@@ -931,9 +930,6 @@ INSTRUCTIONS:
         try {
           response = await fetch(`${apiUrl}/api/extract/advanced/pdf-split`, {
             method: "POST",
-            headers: {
-              "Authorization": `Bearer ${token}`
-            },
             body: formData,
             signal: controller.signal,
           });

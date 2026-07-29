@@ -20,8 +20,8 @@ async function callApi<T>(path: string, body: unknown): Promise<T> {
 
   const res = await fetch(`${API_BASE}${path}`, {
     method: "POST",
-    headers: { 
-      "Content-Type": "application/json", 
+    headers: {
+      "Content-Type": "application/json",
       Accept: "application/json",
       Authorization: `Bearer ${token}`
     },
@@ -31,7 +31,7 @@ async function callApi<T>(path: string, body: unknown): Promise<T> {
     let detail = "";
     try {
       detail = await res.text();
-    } catch {}
+    } catch { }
     throw new Error("We encountered a server error. Please try again later.");
   }
   return (await res.json()) as T;
@@ -178,15 +178,15 @@ export async function evaluateMains(params: {
   answerText?: string;
 }): Promise<MainsResult> {
   const result = await evaluateMainsAPI({
-      imageBase64: params.imageBase64 ? `data:${params.mimeType || 'image/jpeg'};base64,${params.imageBase64}` : undefined,
-      answerText: params.answerText,
-      questionContext: params.question,
-      wordLimit: params.paper === "Essay" ? 1000 : 250,
-      includeNotes: true,
-      includeCurrentAffairs: true
+    imageBase64: params.imageBase64 ? `data:${params.mimeType || 'image/jpeg'};base64,${params.imageBase64}` : undefined,
+    answerText: params.answerText,
+    questionContext: params.question,
+    wordLimit: params.paper === "Essay" ? 1000 : 250,
+    includeNotes: true,
+    includeCurrentAffairs: true
   });
-  
-  const evaluation = result; 
+
+  const evaluation = result;
 
   const scores: MainsScores = {
     structure: evaluation.rubricScores?.structure || 0,
@@ -195,18 +195,18 @@ export async function evaluateMains(params: {
     presentation: evaluation.rubricScores?.presentation || 0,
     valueAddition: evaluation.rubricScores?.valueAddition || 0,
   };
-  
+
   const isEssay = params.paper === "Essay";
   const maxScore = isEssay ? 125 : 15;
   const apiTotal = Number(evaluation.score);
   const total = Math.round((apiTotal / 100) * maxScore * 10) / 10;
-  
+
   const feedback: string[] = [];
   if (evaluation.examinerRemark) feedback.push(`Examiner remark: ${evaluation.examinerRemark}`);
   if (evaluation.detailedFeedback) {
-      Object.entries(evaluation.detailedFeedback).forEach(([k, v]) => {
-          feedback.push(`${k}: ${v}`);
-      });
+    Object.entries(evaluation.detailedFeedback).forEach(([k, v]) => {
+      feedback.push(`${k}: ${v}`);
+    });
   }
   if (Array.isArray(evaluation.strengths))
     for (const s of evaluation.strengths) feedback.push(`Strength: ${s}`);
@@ -335,7 +335,7 @@ export async function extractQuizFromPdf(
   maxQuestions: number = 100,
 ): Promise<QuizQuestion[]> {
   let results;
-  
+
   if (fileInfo.uri && !fileInfo.uri.startsWith("data:")) {
     const user = auth.currentUser;
     const token = user ? await user.getIdToken() : "";
@@ -394,16 +394,16 @@ export async function notesExtractDocument(fileInfo: { uri: string; name?: strin
       const isDocx = fileInfo.name?.toLowerCase().endsWith(".docx") || fileInfo.name?.toLowerCase().endsWith(".doc") || fileInfo.mimeType?.includes("wordprocessingml");
       const fileKey = isDocx ? "document" : "pdf";
       const endpoint = isDocx ? "/api/extract/advanced/docx" : "/api/extract/advanced/pdf";
-      
+
       const safeUri = await prepareFileForUpload(fileInfo.uri);
-      
+
       const formData = new FormData();
       formData.append(fileKey, {
         uri: safeUri,
         name: fileInfo.name || (isDocx ? "document.docx" : "document.pdf"),
         type: fileInfo.mimeType || (isDocx ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : "application/pdf")
       } as any);
-      
+
       if (fileInfo.jobId) {
         formData.append("job_id", fileInfo.jobId);
       }
@@ -411,15 +411,12 @@ export async function notesExtractDocument(fileInfo: { uri: string; name?: strin
         formData.append("note_id", fileInfo.noteId);
       }
 
-      const token = await user.getIdToken();
       let apiUrl = `${API_BASE_URL}${endpoint}`;
 
       const res = await fetch(apiUrl, {
         method: "POST",
-        headers: {
-          "Authorization": `Bearer ${token}`
-        },
         body: formData,
+        // Let the browser/React Native automatically set the multipart boundary headers
       });
 
       if (!res.ok) {
@@ -429,7 +426,7 @@ export async function notesExtractDocument(fileInfo: { uri: string; name?: strin
 
       const result = await res.json();
       let extractedText = result.text || "";
-      
+
       if (extractedText && extractedText.length > 400_000) {
         extractedText = extractedText.substring(0, 400_000);
       }
