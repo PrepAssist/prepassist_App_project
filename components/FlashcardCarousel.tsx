@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
+  Dimensions,
   FlatList,
   Modal,
   Pressable,
@@ -20,8 +21,9 @@ import { SectionHeader } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
 import { fetchFlashcards, Flashcard } from "@/lib/flashcards";
 
-const CARD_W = 295;
-const CARD_H = 180;
+const { width: SCREEN_WIDTH } = Dimensions.get("window");
+const CARD_W = Math.max(280, Math.min(SCREEN_WIDTH - 64, 315));
+const CARD_H = 185;
 
 type Language = "English" | "Hindi";
 
@@ -331,7 +333,8 @@ const s = StyleSheet.create({
     flex: 1,
     width: "100%",
     height: "100%",
-    padding: 16,
+    padding: 14,
+    paddingHorizontal: 16,
     borderRadius: 20,
     justifyContent: "space-between",
     overflow: "hidden",
@@ -345,6 +348,7 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    width: "100%",
     gap: 6,
     marginBottom: 6,
   },
@@ -375,12 +379,16 @@ const s = StyleSheet.create({
     color: "#fff",
     fontSize: 14,
     lineHeight: 20,
+    width: "100%",
+    alignSelf: "stretch",
     marginTop: 4,
   },
   backText: {
     color: "#1E293B",
     fontSize: 13,
     lineHeight: 18,
+    width: "100%",
+    alignSelf: "stretch",
   },
   backAccent: {
     height: 3,
