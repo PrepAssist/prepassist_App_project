@@ -94,7 +94,7 @@ function FlipCard({ card, onExpand }: { card: Flashcard; onExpand: (card: Flashc
             </View>
 
             {/* Question */}
-            <Text style={s.frontText} numberOfLines={4}>
+            <Text style={s.frontText} numberOfLines={3}>
               {card.frontText}
             </Text>
           </LinearGradient>
@@ -328,8 +328,9 @@ const s = StyleSheet.create({
   },
   faceGradient: {
     flex: 1,
-    padding: 16,
+    padding: 14,
     justifyContent: "space-between",
+    overflow: "hidden",
   },
   backFace: {
     backgroundColor: "#fff",
@@ -340,37 +341,42 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 6,
+    marginBottom: 6,
   },
   topicBadge: {
     backgroundColor: "rgba(255,255,255,0.22)",
     borderRadius: 20,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    flexShrink: 1,
   },
   topicText: {
     color: "#fff",
-    fontSize: 11,
-    letterSpacing: 0.4,
+    fontSize: 10,
+    letterSpacing: 0.3,
     textTransform: "uppercase",
   },
   tapHint: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: 3,
+    flexShrink: 0,
   },
   tapHintText: {
-    color: "rgba(255,255,255,0.7)",
-    fontSize: 11,
-    },
+    color: "rgba(255,255,255,0.8)",
+    fontSize: 10,
+  },
   frontText: {
     color: "#fff",
-    fontSize: 15,
-    lineHeight: 22,
+    fontSize: 14,
+    lineHeight: 20,
+    marginTop: 4,
   },
   backText: {
     color: "#1E293B",
     fontSize: 13,
-    lineHeight: 20,
+    lineHeight: 18,
   },
   backAccent: {
     height: 3,
