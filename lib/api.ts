@@ -32,8 +32,18 @@ export async function prepareFileForUpload(fileUri: string): Promise<string> {
             await FileSystem.unlink(safePath).catch(() => {});
         }
         
-        await FileSystem.copyFile(sourcePath, safePath);
-        return `file://${safePath}`;
+        try {
+            await FileSystem.copyFile(sourcePath, safePath);
+        } catch (copyErr) {
+            // Android Scoped Storage content:// fallback: read content URI as Base64 & write to cache file
+            const b64 = await FileSystem.readFile(fileUri, 'base64');
+            await FileSystem.writeFile(safePath, b64, 'base64');
+        }
+
+        if (await FileSystem.exists(safePath)) {
+            return `file://${safePath}`;
+        }
+        return fileUri;
     } catch (e) {
         console.warn("prepareFileForUpload fallback warning:", e);
         return fileUri.startsWith("file://") || fileUri.startsWith("content://") ? fileUri : `file://${fileUri}`;
