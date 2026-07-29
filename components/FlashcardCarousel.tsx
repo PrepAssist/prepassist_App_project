@@ -86,12 +86,12 @@ function FlipCard({ card, onExpand }: { card: Flashcard; onExpand: (card: Flashc
           >
             {/* Topic + hint */}
             <View style={s.faceTop}>
-              <View style={s.tapHint}>
-                <Feather name="refresh-cw" size={11} color="rgba(255,255,255,0.8)" />
-                <Text style={s.tapHintText}>Tap to reveal</Text>
-              </View>
               <View style={s.topicBadge}>
                 <Text style={s.topicText} numberOfLines={1}>{card.topic}</Text>
+              </View>
+              <View style={s.tapHint}>
+                <Feather name="refresh-cw" size={10} color="rgba(255,255,255,0.75)" />
+                <Text style={s.tapHintText}>Tap to reveal</Text>
               </View>
             </View>
 
@@ -122,12 +122,12 @@ function FlipCard({ card, onExpand }: { card: Flashcard; onExpand: (card: Flashc
           <Pressable onPress={flip} style={{ flex: 1, width: "100%", height: "100%", zIndex: 1 }}>
             {/* Back header */}
             <View style={s.faceTop}>
-              <View style={s.tapHint}>
-                <Feather name="refresh-cw" size={11} color="#94A3B8" />
-                <Text style={[s.tapHintText, { color: "#94A3B8" }]}>Question</Text>
-              </View>
               <View style={[s.topicBadge, { backgroundColor: g1 + "30", borderColor: g1 + "60", borderWidth: 1 }]}>
                 <Text style={[s.topicText, { color: g1 }]} numberOfLines={1}>{card.topic}</Text>
+              </View>
+              <View style={s.tapHint}>
+                <Feather name="refresh-cw" size={10} color="#94A3B8" />
+                <Text style={[s.tapHintText, { color: "#94A3B8" }]}>Question</Text>
               </View>
             </View>
 
@@ -371,10 +371,11 @@ const s = StyleSheet.create({
     alignItems: "center",
     gap: 3,
     flexShrink: 0,
+    marginRight: 4,
   },
   tapHintText: {
-    color: "rgba(255,255,255,0.8)",
-    fontSize: 10,
+    color: "rgba(255,255,255,0.85)",
+    fontSize: 9.5,
   },
   frontText: {
     color: "#fff",
