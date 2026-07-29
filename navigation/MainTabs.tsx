@@ -2,18 +2,15 @@ import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useColors } from '@/hooks/useColors';
 import Feather from 'react-native-vector-icons/Feather';
-import { Platform, View } from 'react-native';
+import { Platform } from 'react-native';
 
 // Import tab screens
 import TabHomeScreen from '../screens/(tabs)/index';
 import TabAdvanceScreen from '../screens/(tabs)/advance';
 import TabUnlimitedScreen from '../screens/(tabs)/unlimited';
-import TabQuizScreen from '../screens/(tabs)/quiz';
+import CurrentAffairsScreen from '../screens/current-affairs';
 import TabMoreScreen from '../screens/(tabs)/more';
 
-const tabScreensMap: Record<string, any> = {
-  TabHomeScreen, TabAdvanceScreen, TabUnlimitedScreen, TabQuizScreen, TabMoreScreen
-};
 const Tab = createBottomTabNavigator();
 
 export default function MainTabs() {
@@ -38,7 +35,7 @@ export default function MainTabs() {
         },
         tabBarLabelStyle: {
           fontFamily: 'Outfit-Medium',
-          fontSize: 12,
+          fontSize: 11,
           marginTop: 2,
         },
       }}
@@ -53,15 +50,6 @@ export default function MainTabs() {
         }}
       />
       <Tab.Screen
-        name="Menu"
-        component={TabAdvanceScreen}
-        options={{
-          tabBarIcon: ({ color, size }) => (
-            <Feather name="grid" size={24} color={color} />
-          ),
-        }}
-      />
-      <Tab.Screen
         name="Prelims"
         component={TabUnlimitedScreen}
         options={{
@@ -71,11 +59,21 @@ export default function MainTabs() {
         }}
       />
       <Tab.Screen
-        name="Quiz"
-        component={TabQuizScreen}
+        name="Menu"
+        component={TabAdvanceScreen}
         options={{
           tabBarIcon: ({ color, size }) => (
-            <Feather name="help-circle" size={24} color={color} />
+            <Feather name="grid" size={24} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="CurrentAffairs"
+        component={CurrentAffairsScreen}
+        options={{
+          tabBarLabel: "Current Affairs",
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="globe" size={24} color={color} />
           ),
         }}
       />
