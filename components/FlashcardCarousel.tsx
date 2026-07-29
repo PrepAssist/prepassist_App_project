@@ -22,8 +22,8 @@ import { useColors } from "@/hooks/useColors";
 import { fetchFlashcards, Flashcard } from "@/lib/flashcards";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
-const CARD_W = Math.max(280, Math.min(SCREEN_WIDTH - 64, 315));
-const CARD_H = 185;
+const CARD_W = Math.max(300, Math.min(SCREEN_WIDTH - 48, 330));
+const CARD_H = 190;
 
 type Language = "English" | "Hindi";
 
@@ -91,7 +91,7 @@ function FlipCard({ card, onExpand }: { card: Flashcard; onExpand: (card: Flashc
               </View>
               <View style={s.tapHint}>
                 <Feather name="refresh-cw" size={11} color="rgba(255,255,255,0.7)" />
-                <Text style={s.tapHintText}>Tap to reveal</Text>
+                <Text style={s.tapHintText} numberOfLines={1}>Tap to flip</Text>
               </View>
             </View>
 
@@ -127,7 +127,7 @@ function FlipCard({ card, onExpand }: { card: Flashcard; onExpand: (card: Flashc
               </View>
               <View style={s.tapHint}>
                 <Feather name="refresh-cw" size={11} color="#94A3B8" />
-                <Text style={[s.tapHintText, { color: "#94A3B8" }]}>Question</Text>
+                <Text style={[s.tapHintText, { color: "#94A3B8" }]} numberOfLines={1}>Question</Text>
               </View>
             </View>
 
