@@ -77,7 +77,7 @@ function FlipCard({ card, onExpand }: { card: Flashcard; onExpand: (card: Flashc
           },
         ]}
       >
-        <Pressable onPress={flip} style={{ flex: 1, width: "100%", height: "100%", borderRadius: 20, overflow: "hidden" }}>
+        <Pressable onPress={flip} style={{ flex: 1, width: "100%", height: "100%" }}>
           <LinearGradient
             colors={[g1, g2]}
             start={{ x: 0, y: 0 }}
@@ -107,6 +107,7 @@ function FlipCard({ card, onExpand }: { card: Flashcard; onExpand: (card: Flashc
       <Animated.View
         style={[
           s.face,
+          s.backFace,
           {
             transform: [{ perspective: 1200 }, { rotateY: backRotate }],
             backfaceVisibility: "hidden",
@@ -117,8 +118,8 @@ function FlipCard({ card, onExpand }: { card: Flashcard; onExpand: (card: Flashc
           },
         ]}
       >
-        <View style={[s.faceGradient, s.backFace]}>
-          <Pressable onPress={flip} style={{ flex: 1, width: "100%", height: "100%", zIndex: 1, borderRadius: 20, overflow: "hidden" }}>
+        <View style={s.faceGradient}>
+          <Pressable onPress={flip} style={{ flex: 1, width: "100%", height: "100%", zIndex: 1 }}>
             {/* Back header */}
             <View style={s.faceTop}>
               <View style={[s.topicBadge, { backgroundColor: g1 + "30", borderColor: g1 + "60", borderWidth: 1 }]}>
