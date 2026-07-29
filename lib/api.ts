@@ -2,7 +2,7 @@ import { auth } from "./firebase";
 import { Platform } from "react-native";
 import * as FileSystem from 'react-native-fs';
 
-export let API_BASE_URL = "https://prepassist-extractor-848376794933.europe-west1.run.app";
+export let API_BASE_URL = "https://prepassist-extractor-848376794933.europe-west1.run.app".replace(/\/+$/, '');
 
 export async function prepareFileForUpload(fileUri: string): Promise<string> {
     if (!fileUri) return fileUri;
