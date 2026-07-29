@@ -336,7 +336,8 @@ const s = StyleSheet.create({
     padding: 14,
     paddingHorizontal: 16,
     borderRadius: 20,
-    justifyContent: "space-between",
+    justifyContent: "flex-start",
+    gap: 10,
     overflow: "hidden",
   },
   backFace: {
