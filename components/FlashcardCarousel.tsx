@@ -382,16 +382,14 @@ const s = StyleSheet.create({
     color: "#fff",
     fontSize: 14,
     lineHeight: 20,
-    width: "100%",
-    alignSelf: "stretch",
     marginTop: 4,
+    paddingRight: 14,
   },
   backText: {
     color: "#1E293B",
     fontSize: 13,
     lineHeight: 18,
-    width: "100%",
-    alignSelf: "stretch",
+    paddingRight: 14,
   },
   backAccent: {
     height: 3,
