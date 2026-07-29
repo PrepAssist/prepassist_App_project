@@ -20,8 +20,8 @@ import { SectionHeader } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
 import { fetchFlashcards, Flashcard } from "@/lib/flashcards";
 
-const CARD_W = 272;
-const CARD_H = 168;
+const CARD_W = 295;
+const CARD_H = 180;
 
 type Language = "English" | "Hindi";
 
@@ -328,7 +328,9 @@ const s = StyleSheet.create({
   },
   faceGradient: {
     flex: 1,
-    padding: 14,
+    width: "100%",
+    height: "100%",
+    padding: 16,
     justifyContent: "space-between",
     overflow: "hidden",
   },
