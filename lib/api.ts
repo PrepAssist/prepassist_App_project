@@ -16,36 +16,41 @@ export async function prepareFileForUpload(fileUri: string): Promise<string> {
         }
         const decodedPath = decodeURIComponent(rawPath);
         
-        let sourcePath = "";
+        // 1. Direct file path on disk: copy directly
         if (await FileSystem.exists(decodedPath)) {
-            sourcePath = decodedPath;
-        } else if (await FileSystem.exists(rawPath)) {
-            sourcePath = rawPath;
-        } else if (fileUri.startsWith("content://")) {
-            sourcePath = fileUri;
-        } else {
-            console.warn("prepareFileForUpload: source file does not exist on disk:", rawPath);
-            return fileUri.startsWith("file://") || fileUri.startsWith("content://") ? fileUri : `file://${fileUri}`;
-        }
-        
-        if (await FileSystem.exists(safePath)) {
             await FileSystem.unlink(safePath).catch(() => {});
-        }
-        
-        try {
-            await FileSystem.copyFile(sourcePath, safePath);
-        } catch (copyErr) {
-            // Android Scoped Storage content:// fallback: read content URI as Base64 & write to cache file
-            const b64 = await FileSystem.readFile(fileUri, 'base64');
-            await FileSystem.writeFile(safePath, b64, 'base64');
-        }
-
-        if (await FileSystem.exists(safePath)) {
+            await FileSystem.copyFile(decodedPath, safePath);
             return `file://${safePath}`;
         }
+        if (await FileSystem.exists(rawPath)) {
+            await FileSystem.unlink(safePath).catch(() => {});
+            await FileSystem.copyFile(rawPath, safePath);
+            return `file://${safePath}`;
+        }
+
+        // 2. Physical Android content:// URI handling via ContentResolver -> Base64 -> Real Disk File
+        const b64 = await FileSystem.readFile(fileUri, 'base64');
+        if (b64) {
+            await FileSystem.unlink(safePath).catch(() => {});
+            await FileSystem.writeFile(safePath, b64, 'base64');
+            return `file://${safePath}`;
+        }
+        
         return fileUri;
     } catch (e) {
         console.warn("prepareFileForUpload fallback warning:", e);
+        try {
+            const cleanFileName = `safe_fallback_${Date.now()}.pdf`;
+            const safePath = `${FileSystem.CachesDirectoryPath}/${cleanFileName}`;
+            const b64 = await FileSystem.readFile(fileUri, 'base64');
+            if (b64) {
+                await FileSystem.unlink(safePath).catch(() => {});
+                await FileSystem.writeFile(safePath, b64, 'base64');
+                return `file://${safePath}`;
+            }
+        } catch (err2) {
+            console.warn("prepareFileForUpload base64 fallback failed:", err2);
+        }
         return fileUri.startsWith("file://") || fileUri.startsWith("content://") ? fileUri : `file://${fileUri}`;
     }
 }
