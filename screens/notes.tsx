@@ -35,6 +35,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import { useNotesSync, type NoteUpdate } from "@/hooks/useNotesSync";
 import cacheManager from "@/lib/cacheManager";
+import { prepareFileForUpload, API_BASE_URL, aiMergeNotesAPI } from "@/lib/api";
 import {
   notesExtractOcr,
   notesExtractDocument,
@@ -47,7 +48,6 @@ import { db, storage } from "@/lib/firebase";
 import { calculateStorageLimit } from "@/lib/credits";
 import { doc, onSnapshot, setDoc } from "firebase/firestore";
 import { ref, uploadBytesResumable } from "firebase/storage";
-import { aiMergeNotesAPI, API_BASE_URL } from "@/lib/api";
 import ExtractionLoader from "@/components/ExtractionLoader";
 function buildMarkdownStyles(colors: {
   foreground: string;
@@ -908,9 +908,10 @@ INSTRUCTIONS:
       let data = await cacheManager.get<any>(splitCacheKey);
 
       if (!data) {
+        const safeUri = await prepareFileForUpload(asset.uri);
         const formData = new FormData();
         formData.append("pdf", {
-          uri: asset.uri,
+          uri: safeUri,
           name: asset.name,
           type: asset.mimeType || 'application/pdf',
         } as any);
