@@ -80,14 +80,14 @@ export default function AIMentorScreen() {
       
       const baseUrl = process.env.EXPO_PUBLIC_EXTRACTOR_API_URL || API_BASE_URL;
       
-      const res = await fetch(`${baseUrl}/api/ask`, {
+      const res = await fetch(`${baseUrl}/api/agent`, {
          method: "POST",
          headers: {
             "Content-Type": "application/json",
             "Authorization": `Bearer ${token}`
          },
          body: JSON.stringify({ 
-            question: payloadText
+            messages: currentHistory
          })
       });
 
@@ -98,7 +98,7 @@ export default function AIMentorScreen() {
          }
          throw new Error(data.detail || data.error || "Network matrix failure.");
       }
-      const textOutput = data.answer || data.text;
+      const textOutput = data.text || data.answer;
       
       if (!textOutput) throw new Error("AI Returned Null Output Mapping");
       
