@@ -33,6 +33,15 @@ const QUICK_ACTIONS = [
     route: "CurrentAffairs" as const,
   },
   {
+    id: "courses",
+    title: "Courses & Lectures",
+    subtitle: "GS syllabus & video learning program",
+    icon: "book" as const,
+    color: "#F59E0B",
+    route: "Courses" as const,
+  },
+
+  {
     id: "evaluate",
     title: "AI Mains Evaluation",
     subtitle: "Capture handwritten essays & get graded",

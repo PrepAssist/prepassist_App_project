@@ -15,6 +15,7 @@ import CalendarScreen from '../screens/calendar';
 import CloudVaultScreen from '../screens/cloud-vault';
 import CreditLedgerScreen from '../screens/credit-ledger';
 import CurrentAffairsScreen from '../screens/current-affairs';
+import CoursesScreen from '../screens/courses';
 import EvaluateMainsScreen from '../screens/evaluate-mains';
 import MainsBankScreen from '../screens/mains-bank';
 import MindmapsScreen from '../screens/mindmaps';
@@ -45,7 +46,7 @@ import { usePushNotifications } from '../hooks/usePushNotifications';
 const screensMap: Record<string, any> = {
   IndexScreen, LoginScreen, OnboardingScreen, VerifyEmailScreen, AccountScreen,
   AiMentorScreen, ArticlesScreen, CalendarScreen, CloudVaultScreen, CreditLedgerScreen,
-  CurrentAffairsScreen, EvaluateMainsScreen, MainsBankScreen, MindmapsScreen, NotesScreen,
+  CurrentAffairsScreen, CoursesScreen, EvaluateMainsScreen, MainsBankScreen, MindmapsScreen, NotesScreen,
   PaymentSuccessScreen, PaymentsScreen, PdfQuizScreen, PricingScreen, PrivacyPolicyScreen,
   ProfileScreen, ProgressScreen, QuestionBankScreen, QuizSessionScreen, RagNotesScreen,
   RawNotesScreen, SettingsScreen, TelemetryScreen, TermsAndConditionsScreen, TransmissionsScreen,
@@ -75,6 +76,7 @@ export default function RootNavigator() {
       <Stack.Screen name="CloudVault" component={CloudVaultScreen} />
       <Stack.Screen name="CreditLedger" component={CreditLedgerScreen} />
       <Stack.Screen name="CurrentAffairs" component={CurrentAffairsScreen} />
+      <Stack.Screen name="Courses" component={CoursesScreen} />
       <Stack.Screen name="EvaluateMains" component={EvaluateMainsScreen} />
       <Stack.Screen name="MainsBank" component={MainsBankScreen} />
       <Stack.Screen name="Mindmaps" component={MindmapsScreen} />
