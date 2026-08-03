@@ -64,14 +64,14 @@ export default function CoursesScreen() {
       {/* Header */}
       <View style={[styles.header, { borderBottomColor: colors.border, backgroundColor: colors.card }]}>
         <TouchableOpacity 
-          style={styles.backButton} 
+          style={[styles.headerButton, { backgroundColor: colors.muted }]} 
           onPress={() => navigation.goBack()}
         >
-          <Feather name="arrow-left" size={24} color={colors.foreground} />
+          <Feather name="arrow-left" size={20} color={colors.foreground} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.foreground }]}>Learning Hub</Text>
         <TouchableOpacity 
-          style={styles.backButton} 
+          style={[styles.headerButton, { backgroundColor: colors.muted }]} 
           onPress={() => {
             if (token) {
               const temp = token;
@@ -80,7 +80,7 @@ export default function CoursesScreen() {
             }
           }}
         >
-          <Feather name="refresh-cw" size={20} color={colors.foreground} />
+          <Feather name="rotate-cw" size={16} color={colors.foreground} />
         </TouchableOpacity>
       </View>
 
@@ -161,8 +161,12 @@ const styles = StyleSheet.create({
     height: 56,
     borderBottomWidth: 1,
   },
-  backButton: {
-    padding: 8,
+  headerButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    justifyContent: "center",
+    alignItems: "center",
   },
   headerTitle: {
     fontSize: 18,

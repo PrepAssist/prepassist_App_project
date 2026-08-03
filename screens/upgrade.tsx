@@ -8,7 +8,7 @@ import ReactNativeHapticFeedback from "react-native-haptic-feedback";
 const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") };
 
 import { auth, db } from "@/lib/firebase";
-import { doc, updateDoc, setDoc, increment } from "firebase/firestore";
+import { doc, updateDoc, setDoc, increment, onSnapshot } from "firebase/firestore";
 import {
   initializeStoreKit,
   purchaseProduct,
@@ -33,8 +33,31 @@ const { width } = Dimensions.get("window");
 export default function UpgradeScreen() {
   const colors = useColors();
   const navigation = useNavigation<any>();
-  const [selectedPack, setSelectedPack] = useState(__DEV__ ? 1 : 40);
+  const [selectedPack, setSelectedPack] = useState(__DEV__ ? 1 : 80);
   const [loading, setLoading] = useState(false);
+  const [currentTier, setCurrentTier] = useState<string>("free");
+  const [userStorageLimit, setUserStorageLimit] = useState<number>(0);
+  const [hasCloudNotesState, setHasCloudNotesState] = useState<boolean>(false);
+
+  useEffect(() => {
+    const user = auth.currentUser;
+    if (!user) return;
+    
+    const unsubscribe = onSnapshot(doc(db, "users", user.uid), (docSnap) => {
+      if (docSnap.exists()) {
+        const data = docSnap.data();
+        setCurrentTier((data.tier || "free").toLowerCase());
+        setUserStorageLimit(data.storageLimitBytes || 0);
+        setHasCloudNotesState(!!data.hasCloudNotes);
+      }
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const baseLimit = currentTier === 'ultimate' ? (2 * 1024 * 1024 * 1024) : (currentTier === 'pro' ? (1024 * 1024 * 1024) : 0);
+  const totalLimit = baseLimit + userStorageLimit;
+  const maxLimit = currentTier === 'ultimate' ? (3 * 1024 * 1024 * 1024) : (currentTier === 'pro' ? (2 * 1024 * 1024 * 1024) : (1024 * 1024 * 1024));
+  const hasReachedMaxStorage = totalLimit >= maxLimit;
 
   useEffect(() => {
     if (Platform.OS !== "ios") return;
@@ -59,6 +82,10 @@ export default function UpgradeScreen() {
                 case IOS_PRODUCTS.CREDIT_40: return "40 AI Credits";
                 case IOS_PRODUCTS.CREDIT_100: return "100 AI Credits";
                 case IOS_PRODUCTS.CREDIT_260: return "260 AI Credits";
+                case IOS_PRODUCTS.CREDIT_80: return "80 AI Credits";
+                case IOS_PRODUCTS.CREDIT_170: return "170 AI Credits";
+                case IOS_PRODUCTS.CREDIT_280: return "280 AI Credits";
+                case IOS_PRODUCTS.CREDIT_399: return "399 AI Credits";
                 default: return "Credit Pack";
               }
             };
@@ -129,6 +156,12 @@ export default function UpgradeScreen() {
       return;
     }
 
+    if (tier === "Cloud Vault" && hasReachedMaxStorage) {
+      const displayMax = currentTier === 'ultimate' ? "3 GB" : (currentTier === 'pro' ? "2 GB" : "1 GB");
+      Alert.alert("Limit Reached", `You have reached the maximum storage limit (${displayMax}) for your plan. To add new notes, please clear up space in your Cloud Vault.`);
+      return;
+    }
+
     if (Platform.OS === "ios") {
       setLoading(true);
       try {
@@ -155,6 +188,14 @@ export default function UpgradeScreen() {
           productId = IOS_PRODUCTS.CREDIT_100;
         } else if (tier === "Top Up 260") {
           productId = IOS_PRODUCTS.CREDIT_260;
+        } else if (tier === "Top Up 80") {
+          productId = IOS_PRODUCTS.CREDIT_80;
+        } else if (tier === "Top Up 170") {
+          productId = IOS_PRODUCTS.CREDIT_170;
+        } else if (tier === "Top Up 280") {
+          productId = IOS_PRODUCTS.CREDIT_280;
+        } else if (tier === "Top Up 399") {
+          productId = IOS_PRODUCTS.CREDIT_399;
         }
 
         if (!productId) {
@@ -185,12 +226,12 @@ export default function UpgradeScreen() {
       creditsToAdd = 1;
     } else if (tier === "UPSC Pro") {
       amountPaise = 39900;
-      creditsToAdd = 200;
+      creditsToAdd = 100;
     } else if (tier === "Ultimate") {
       amountPaise = 69900;
-      creditsToAdd = 400;
+      creditsToAdd = 200;
     } else if (tier === "Cloud Vault") {
-      amountPaise = 19900;
+      amountPaise = 14900;
       creditsToAdd = 0;
     } else if (tier === "Top Up 1") {
       amountPaise = 1000;
@@ -204,6 +245,18 @@ export default function UpgradeScreen() {
     } else if (tier === "Top Up 260") {
       amountPaise = 49900;
       creditsToAdd = 260;
+    } else if (tier === "Top Up 80") {
+      amountPaise = 9900;
+      creditsToAdd = 80;
+    } else if (tier === "Top Up 170") {
+      amountPaise = 19900;
+      creditsToAdd = 170;
+    } else if (tier === "Top Up 280") {
+      amountPaise = 29900;
+      creditsToAdd = 280;
+    } else if (tier === "Top Up 399") {
+      amountPaise = 39900;
+      creditsToAdd = 399;
     }
 
     try {
@@ -283,9 +336,10 @@ export default function UpgradeScreen() {
 
   const topUpPricing: any = {
     1: { price: 10 },
-    40: { price: 99 },
-    100: { price: 199 },
-    260: { price: 499 }
+    80: { price: 99 },
+    170: { price: 199 },
+    280: { price: 299 },
+    399: { price: 399 }
   };
 
   const FeatureItem = ({ text, active = true }: any) => (
@@ -356,10 +410,10 @@ export default function UpgradeScreen() {
           <Text style={[styles.planPrice, { color: colors.foreground }]}>₹399<Text style={{ fontSize: 14, color: colors.mutedForeground }}> / month</Text></Text>
 
           <View style={styles.featuresList}>
-            <FeatureItem text="200 AI Credits natively" />
-            <FeatureItem text="Premium RAG DB Interface" />
+            <FeatureItem text="100 AI Credits natively" />
+            <FeatureItem text="1 GB AI Vector Database Storage" />
+            <FeatureItem text="Limited Recordings courses" />
             <FeatureItem text="Vision AI Mains Evaluator Access" />
-            <FeatureItem text="Priority Pipeline Extraction" />
           </View>
 
           <View style={{ alignItems: "center", marginBottom: 12 }}>
@@ -388,10 +442,10 @@ export default function UpgradeScreen() {
           <Text style={[styles.planPrice, { color: colors.foreground }]}>₹699<Text style={{ fontSize: 14, color: colors.mutedForeground }}> / month</Text></Text>
 
           <View style={styles.featuresList}>
-            <FeatureItem text="400 AI Credits natively" />
-            <FeatureItem text="2 GB Cloud Storage Vault natively" />
-            <FeatureItem text="Dedicated Mentorship Dashboard" />
-            <FeatureItem text="Early Access LLM Testing" />
+            <FeatureItem text="200 AI Credits natively" />
+            <FeatureItem text="2 GB AI Vector Database Storage" />
+            <FeatureItem text="Unlimited Recording courses" />
+            <FeatureItem text="Access to future Library" />
           </View>
 
           <View style={{ alignItems: "center", marginBottom: 12 }}>
@@ -421,11 +475,11 @@ export default function UpgradeScreen() {
             </View>
           </View>
           <Text style={[styles.planName, { color: colors.foreground }]}>Cloud Vault Monthly</Text>
-          <Text style={[styles.planDesc, { color: colors.mutedForeground }]}>Unlock the full power of native Document Tracking. Bypass the Free Tier restrictions and securely upload up to 1 GB Memory Size of encrypted PDFs directly into your Firebase Cloud Storage container.</Text>
-          <Text style={[styles.planPrice, { color: colors.foreground }]}>₹199<Text style={{ fontSize: 14, color: colors.mutedForeground }}> / month</Text></Text>
+          <Text style={[styles.planDesc, { color: colors.mutedForeground }]}>Unlock the full power of native Document Tracking. Bypass the Free Tier restrictions and securely upload an additional 1 GB of encrypted PDFs directly into your Firebase Cloud Storage container.</Text>
+          <Text style={[styles.planPrice, { color: colors.foreground }]}>₹149<Text style={{ fontSize: 14, color: colors.mutedForeground }}> / month</Text></Text>
 
           <View style={styles.featuresList}>
-            <FeatureItem text="1 GB Maximum Configurable Size" active={true} />
+            <FeatureItem text="+1 GB Storage per Unlock" active={true} />
             <FeatureItem text="Permanent File Lifetime" active={true} />
             <FeatureItem text="Zero Data Archiving" active={true} />
             <FeatureItem text="Memory-Weight Analytics" active={true} />
@@ -445,9 +499,22 @@ export default function UpgradeScreen() {
               </TouchableOpacity>
             </View>
           </View>
-          <TouchableOpacity style={[styles.btn, { backgroundColor: "#0ea5e9" }]} onPress={() => handleUpgrade("Cloud Vault")}>
-            <Text style={styles.btnText}>Unlock Cloud Vault</Text>
-          </TouchableOpacity>
+           {hasReachedMaxStorage ? (
+            <View style={{ marginTop: 12, alignItems: "center" }}>
+              <View style={{ backgroundColor: "rgba(239, 68, 68, 0.1)", borderColor: "rgba(239, 68, 68, 0.2)", borderWidth: 1, padding: 12, borderRadius: 12, marginBottom: 12, width: "100%" }}>
+                <Text style={{ color: "#EF4444", fontSize: 11, fontWeight: "bold", textAlign: "center", lineHeight: 16 }}>
+                  You have reached the maximum storage limit for your plan. To add new notes, please clear up space in your Cloud Vault.
+                </Text>
+              </View>
+              <TouchableOpacity disabled style={[styles.btn, { backgroundColor: colors.border }]} onPress={() => {}}>
+                <Text style={[styles.btnText, { color: colors.mutedForeground }]}>Limit Reached</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity style={[styles.btn, { backgroundColor: "#0ea5e9" }]} onPress={() => handleUpgrade("Cloud Vault")}>
+              <Text style={styles.btnText}>{hasCloudNotesState ? "Extend Cloud Vault (+1GB)" : "Unlock Cloud Vault"}</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* Instant Top Ups */}
@@ -456,7 +523,7 @@ export default function UpgradeScreen() {
           <Text style={[styles.topupDesc, { color: colors.mutedForeground }]}>Buy instant non-expiring AI Credit bundles for one-off extraction workloads.</Text>
 
           <View style={styles.topupTabs}>
-            {[1, 40, 100, 260]
+            {[1, 80, 170, 280, 399]
               .filter(amt => amt !== 1 || __DEV__)
               .map(amt => (
                 <TouchableOpacity

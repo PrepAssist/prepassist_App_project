@@ -125,6 +125,7 @@ export default function HomeScreen() {
   const [credits, setCredits] = React.useState<number>(0);
   const [dataVolumeBytes, setDataVolumeBytes] = React.useState<number>(0);
   const [userTier, setUserTier] = React.useState<string>("free");
+  const [userStorageLimit, setUserStorageLimit] = React.useState<number>(0);
   const [hasCloudNotes, setHasCloudNotes] = React.useState<boolean>(false);
 
   React.useEffect(() => {
@@ -133,7 +134,10 @@ export default function HomeScreen() {
 
     // Subscribe to Firebase Cloud Notes to calculate exact footprint
     const unsubStorage = subscribeCloudNotes(user.uid, (notes) => {
-      const total = notes.reduce((acc, note) => acc + (note.size || 0), 0);
+      const total = notes.reduce((acc, note: any) => {
+        const bytes = note.fileSizeBytes || note.size || (note.content ? note.content.length : 0) || 102400;
+        return acc + bytes;
+      }, 0);
       setDataVolumeBytes(total);
     });
     const unsub = onSnapshot(doc(db, "users", user.uid), (docSnap) => {
@@ -141,7 +145,8 @@ export default function HomeScreen() {
         const data = docSnap.data();
         setCredits(data.credits || 0);
         setUserTier(data.tier || "free");
-        setHasCloudNotes(!!data.hasCloudNotes || data.tier === "ultimate");
+        setUserStorageLimit(data.storageLimitBytes || 0);
+        setHasCloudNotes(!!data.hasCloudNotes || data.tier === "ultimate" || data.tier === "pro");
         if (data.fullName) {
           setUserName(data.fullName);
         }
@@ -318,7 +323,9 @@ export default function HomeScreen() {
             }}
           >
             {hasCloudNotes && (() => {
-              const limitBytes = userTier === "ultimate" ? 2147483648 : 1073741824;
+              const baseLimit = userTier === "ultimate" ? 2147483648 : 1073741824;
+              const limitBytes = baseLimit + userStorageLimit;
+              const maxGB = Math.max(1, Math.round(limitBytes / (1024 * 1024 * 1024)));
               const usageRatio = dataVolumeBytes / limitBytes;
 
               let themeColor = { bg: "#10B98110", border: "#10B98130", iconText: "#10B981", text: "#047857" }; // Green
@@ -354,7 +361,7 @@ export default function HomeScreen() {
                       fontSize: 11,
                     }}
                   >
-                    {dataVolumeBytes === 0 ? "0 KB" : formatBytes(dataVolumeBytes).replace(" Bytes", " KB")} / {userTier === "ultimate" ? "2 GB" : "1 GB"}
+                    {formatBytes(dataVolumeBytes)} / {maxGB} GB
                   </Text>
                 </Pressable>
               );

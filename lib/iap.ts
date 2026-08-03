@@ -20,6 +20,10 @@ export const IOS_PRODUCTS = {
   CREDIT_40: "com.prepassist.credits.40",
   CREDIT_100: "com.prepassist.credits.100",
   CREDIT_260: "com.prepassist.credits.260",
+  CREDIT_80: "com.prepassist.credits.80",
+  CREDIT_170: "com.prepassist.credits.170",
+  CREDIT_280: "com.prepassist.credits.280",
+  CREDIT_399: "com.prepassist.credits.399",
 };
 
 export const IOS_PRODUCT_IDS = Object.values(IOS_PRODUCTS);
@@ -28,7 +32,11 @@ export const IOS_CONSUMABLE_IDS = [
   IOS_PRODUCTS.CREDIT_1,
   IOS_PRODUCTS.CREDIT_40,
   IOS_PRODUCTS.CREDIT_100,
-  IOS_PRODUCTS.CREDIT_260
+  IOS_PRODUCTS.CREDIT_260,
+  IOS_PRODUCTS.CREDIT_80,
+  IOS_PRODUCTS.CREDIT_170,
+  IOS_PRODUCTS.CREDIT_280,
+  IOS_PRODUCTS.CREDIT_399
 ];
 
 export async function verifyPurchaseOnBackend(purchase: any) {
