@@ -16,7 +16,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Feather from 'react-native-vector-icons/Feather';
 import Markdown from "react-native-markdown-display";
 import ReactNativeHapticFeedback from "react-native-haptic-feedback";
-const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") };
+const Haptics = { 
+  impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), 
+  notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), 
+  selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") 
+};
 
 import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
@@ -48,14 +52,14 @@ export default function RAGNotesScreen() {
     if (!query.trim() || isGenerating) return;
 
     if (!user || !user.uid) {
-      Alert.alert("Authentication Required", "Please log in to use the Intelligence Engine.");
+      Alert.alert("Authentication Required", "Please log in to generate study notes.");
       return;
     }
 
     if (profile && profile.credits !== undefined && profile.credits < 4) {
       Alert.alert(
         "Insufficient AI Credits",
-        "RAG Synthesis requires 4 AI Credits. Please upgrade to Pro to continue.",
+        "Note Synthesis requires 4 AI Credits. Please upgrade to continue.",
         [
           { text: "Cancel", style: "cancel" },
           { text: "Upgrade", onPress: () => navigation.navigate("Pricing" as never) }
@@ -64,7 +68,7 @@ export default function RAGNotesScreen() {
       return;
     }
 
-    const userQ = query;
+    const userQ = query.trim();
     setMessages(prev => [...prev, { role: "user", content: userQ }]);
     setQuery("");
     setIsGenerating(true);
@@ -72,8 +76,8 @@ export default function RAGNotesScreen() {
     try {
       Haptics.impactAsync();
 
-      // Fetch cloud notes for RAG Context
-      const vaultNotes = await fetchCloudNotes(user.uid);
+      // Fetch cloud notes for local reference matching
+      const vaultNotes = await fetchCloudNotes(user.uid).catch(() => []);
       const allSearchableNotes = vaultNotes.filter(n => !n.content?.includes("AI Extraction Offline"));
       const chunks = allSearchableNotes.map(n => n.title + "\n" + (n.content || ""));
       const bestChunks = bm25Retrieve(chunks, userQ, 4);
@@ -97,11 +101,11 @@ export default function RAGNotesScreen() {
       Haptics.notificationAsync();
 
     } catch (err: any) {
-      Alert.alert("Error", err.message || "Failed to generate RAG notes.");
-      setMessages(prev => [...prev, { role: "assistant", content: `[RAG System Error: ${err.message}]` }]);
+      Alert.alert("Error", err.message || "Failed to generate study notes.");
+      setMessages(prev => [...prev, { role: "assistant", content: `[Generation Error: ${err.message}]` }]);
     } finally {
       setIsGenerating(false);
-      setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 200);
+      setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 250);
     }
   };
 
@@ -110,19 +114,20 @@ export default function RAGNotesScreen() {
     setIsSeeding(true);
     try {
       Haptics.impactAsync();
-      await notesSeedAPI(ingestText, "Manual User Input Natively");
+      await notesSeedAPI(ingestText.trim(), "Custom User Context");
       setIngestText("");
-      Alert.alert("Vector Embedded", "Committed and vectorized into your Neural Knowledge Vault successfully.");
+      Alert.alert("Success", "Knowledge added to your AI Knowledge Base successfully.");
       Haptics.notificationAsync();
     } catch (err: any) {
-      Alert.alert("Embedding Error", err.message || "Failed to embed vector data.");
+      Alert.alert("Error", err.message || "Failed to add custom knowledge.");
     } finally {
       setIsSeeding(false);
     }
   };
 
   const handleSaveToTracker = async (content: string, userQuery: string, sourceNotes: any[]) => {
-    const subject = CORE_SUBJECTS.find(s => userQuery.toLowerCase().includes(s.toLowerCase())) || "Polity";
+    const subject = selectedSubject || "Polity";
+    const titleText = `RAG: ${userQuery.substring(0, 32)}...`;
     
     const updatesList = sourceNotes.map(sn => ({
       id: sn.id || "src_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
@@ -135,102 +140,52 @@ export default function RAGNotesScreen() {
 
     const hasUpdates = updatesList.length > 0;
 
-    // Match Core Notes by ID, and Raw Notes by exact Title
-    const matchingNotesSet = new Map<string, any>();
-    
-    sourceNotes.forEach(sn => {
-      let matchedNote: any;
-      if (!sn.isStaged) {
-         // Core Note match
-         matchedNote = trackerNotes.find(n => n.cloudId === sn.id || n.id === sn.id);
-      } else {
-         // Raw Note match by Content Similarity (BM25)
-         const queryContent = (sn.title + " " + (sn.content || "")).substring(0, 2000);
-         const trackerChunks = trackerNotes.map(n => n.title + "\n" + (n.content || ""));
-         const bestMatchChunk = bm25Retrieve(trackerChunks, queryContent, 1)[0];
-         if (bestMatchChunk) {
-            matchedNote = trackerNotes.find(n => (n.title + "\n" + (n.content || "")) === bestMatchChunk);
-         }
-      }
-      
-      if (matchedNote) {
-         matchingNotesSet.set(matchedNote.id, matchedNote);
-      }
+    // Save locally
+    addTrackerNote({
+      title: titleText,
+      subject: subject,
+      content: content,
+      tags: ["RAG", "AI Note"],
+      isStarred: true,
+      hasUpdates,
+      updatesList
     });
 
-    const matchingNotes = Array.from(matchingNotesSet.values());
-
-    if (matchingNotes.length > 0) {
-      // Append the Raw Notes + the AI Synthesis as updates to all matched Core Notes
-      const aiSynthesisUpdate = {
-        id: "src_" + Date.now().toString(36),
-        title: `AI Synthesis: ${userQuery}`,
-        source: "RAG Pipeline",
-        date: new Date().toISOString(),
-        excerpt: content ? (content.substring(0, 300) + "...") : "No content",
-        content: content
-      };
-      
-      matchingNotes.forEach(matchingNote => {
-        const newUpdates = [...(matchingNote.updatesList || []), aiSynthesisUpdate, ...updatesList.filter(u => u.source === "Raw Uploads Match")];
-        
-        updateTrackerNote(matchingNote.id, {
-          hasUpdates: newUpdates.length > 0,
-          updatesList: newUpdates
-        });
-        
-        if (matchingNote.cloudId) {
-          updateDoc(doc(db, "cloud_notes", matchingNote.cloudId), {
-             hasUpdates: newUpdates.length > 0,
-             updatesList: newUpdates
-          }).catch(err => console.error("Failed to update cloud note:", err));
-        }
-      });
-      // 1. Save locally to Mobile Notes Tracker UI
-      addTrackerNote({
-        title: `RAG: ${userQuery.substring(0, 30)}...`,
+    // Save to Cloud Vault
+    if (user) {
+      saveCloudNote({
+        userId: user.uid,
+        title: titleText,
         subject: subject,
+        categoryType: 'core',
+        type: 'text',
         content: content,
-        tags: ["RAG", "AI Synthesis"],
-        isStarred: true,
+        tags: ["RAG", "AI Note"],
+        isStaged: false,
         hasUpdates,
         updatesList
-      });
-
-      // 2. Feed it back into the Cloud Matrix (Firestore) to trigger recursive Vectorization
-      if (user) {
-         saveCloudNote({
-            userId: user.uid,
-            title: `RAG: ${userQuery.substring(0, 30)}...`,
-            subject: subject,
-            categoryType: 'core',
-            type: 'text',
-            content: content,
-            tags: ["RAG", "AI Synthesis"],
-            isStaged: false,
-            hasUpdates,
-            updatesList
-         }).catch(console.warn);
-      }
+      }).catch(console.warn);
     }
     
     Haptics.notificationAsync();
-    Alert.alert("Matrix Mapped", "Successfully saved to your Core Study Notes Tracker & Neural Vector DB.");
+    Alert.alert("Saved", "Successfully saved note to your Notes Tracker.");
   };
 
   return (
     <View style={[s.root, { backgroundColor: colors.background, paddingTop: insets.top }]}>
       
-      
       {/* Header */}
       <View style={[s.header, { borderBottomColor: colors.border, backgroundColor: colors.card }]}>
         <View style={s.headerTitleRow}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={s.backBtn}>
+            <Feather name="arrow-left" size={20} color={colors.foreground} />
+          </TouchableOpacity>
           <View style={[s.iconBox, { backgroundColor: colors.primary }]}>
-            <Feather name="database" size={20} color="#fff" />
+            <Feather name="book-open" size={20} color="#fff" />
           </View>
-          <View>
-            <Text style={[s.title, { color: colors.foreground }]}>Retrieval-Augmented Logic</Text>
-            <Text style={[s.sub, { color: colors.mutedForeground }]}>Multi-Source Synthesis</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={[s.title, { color: colors.foreground }]}>RAG Study Notes AI</Text>
+            <Text style={[s.sub, { color: colors.mutedForeground }]}>Smart Knowledge Base Synthesis</Text>
           </View>
         </View>
       </View>
@@ -238,22 +193,29 @@ export default function RAGNotesScreen() {
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
+        keyboardVerticalOffset={Platform.OS === "ios" ? insets.top + 50 : 0}
       >
         <ScrollView
           ref={scrollViewRef}
           contentContainerStyle={s.scrollContent}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
           {/* Instructions Box */}
           <View style={[s.instructionsCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[s.instTitle, { color: colors.foreground }]}>Intelligent Synthesis Engine</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+              <Feather name="cpu" size={16} color={colors.primary} />
+              <Text style={[s.instTitle, { color: colors.foreground }]}>Knowledge Synthesis Engine</Text>
+            </View>
             <Text style={[s.instDesc, { color: colors.mutedForeground }]}>
               Cross-references your Knowledge Vault and verified reference materials to generate comprehensive UPSC study notes.
             </Text>
 
             {/* Subject Selector */}
-            <View style={{ marginTop: 12 }}>
-              <Text style={{ fontSize: 11, color: colors.mutedForeground, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>Target Subject Context</Text>
+            <View style={{ marginTop: 8 }}>
+              <Text style={{ fontSize: 11, color: colors.mutedForeground, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>
+                Select Subject Context
+              </Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                 {CORE_SUBJECTS.map(subj => {
                   const isSelected = selectedSubject === subj;
@@ -262,15 +224,20 @@ export default function RAGNotesScreen() {
                       key={subj}
                       style={{
                         paddingHorizontal: 14,
-                        paddingVertical: 6,
-                        borderRadius: 16,
+                        paddingVertical: 7,
+                        borderRadius: 18,
                         borderWidth: 1,
                         backgroundColor: isSelected ? colors.primary : colors.background,
                         borderColor: isSelected ? colors.primary : colors.border
                       }}
-                      onPress={() => setSelectedSubject(subj)}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        setSelectedSubject(subj);
+                      }}
                     >
-                      <Text style={{ fontSize: 12, color: isSelected ? "#fff" : colors.foreground, fontWeight: isSelected ? "700" : "500" }}>{subj}</Text>
+                      <Text style={{ fontSize: 12, color: isSelected ? "#fff" : colors.foreground, fontWeight: isSelected ? "700" : "500" }}>
+                        {subj}
+                      </Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -289,19 +256,19 @@ export default function RAGNotesScreen() {
                       style={[
                         s.bubble,
                         isUser
-                          ? [s.bubbleUser, { backgroundColor: colors.foreground }]
+                          ? [s.bubbleUser, { backgroundColor: colors.primary }]
                           : [s.bubbleModel, { backgroundColor: colors.card, borderColor: colors.border }],
                       ]}
                     >
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8, borderBottomWidth: 1, borderBottomColor: isUser ? 'rgba(255,255,255,0.1)' : colors.border, paddingBottom: 6 }}>
-                        <Feather name={isUser ? "user" : "zap"} size={12} color={isUser ? colors.background : colors.primary} />
-                        <Text style={{ fontSize: 10, color: isUser ? colors.background : colors.primary, textTransform: 'uppercase', letterSpacing: 1 }}>
-                          {isUser ? "User Sequence" : "Multi-Source Output"}
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8, borderBottomWidth: 1, borderBottomColor: isUser ? 'rgba(255,255,255,0.2)' : colors.border, paddingBottom: 6 }}>
+                        <Feather name={isUser ? "user" : "zap"} size={12} color={isUser ? "#fff" : colors.primary} />
+                        <Text style={{ fontSize: 10, color: isUser ? "#fff" : colors.primary, textTransform: 'uppercase', letterSpacing: 1, fontWeight: '700' }}>
+                          {isUser ? "Your Query" : "AI Study Note"}
                         </Text>
                       </View>
                       
                       {isUser ? (
-                        <Text style={[s.bubbleTextUser, { color: colors.background }]}>
+                        <Text style={[s.bubbleTextUser, { color: "#fff" }]}>
                           {m.content}
                         </Text>
                       ) : (
@@ -309,15 +276,17 @@ export default function RAGNotesScreen() {
                           <Markdown
                             style={{
                               body: { color: colors.foreground, fontSize: 15, lineHeight: 22 },
-                              heading3: { fontSize: 18, marginTop: 10, marginBottom: 5 },
+                              heading1: { fontSize: 20, color: colors.foreground, marginTop: 12, marginBottom: 6 },
+                              heading2: { fontSize: 18, color: colors.foreground, marginTop: 10, marginBottom: 6 },
+                              heading3: { fontSize: 16, color: colors.foreground, marginTop: 8, marginBottom: 4 },
                             }}
                           >
                             {m.content}
                           </Markdown>
                           
                           {m.sources && m.sources.length > 0 && (
-                            <View style={{ marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.border }}>
-                              <Text style={{ fontSize: 11, color: colors.primary, textTransform: "uppercase", marginBottom: 8 }}>Sources Integrated</Text>
+                            <View style={{ marginTop: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border }}>
+                              <Text style={{ fontSize: 11, color: colors.primary, textTransform: "uppercase", fontWeight: "700", marginBottom: 8 }}>Sources Integrated</Text>
                               <View style={s.sourceList}>
                                 {m.sources.map((src, i) => (
                                   <View key={i} style={[s.sourceItem, { backgroundColor: colors.background, borderColor: colors.border }]}>
@@ -339,7 +308,7 @@ export default function RAGNotesScreen() {
                              handleSaveToTracker(m.content, userQ, m.sourceNotes || []);
                           }}
                         >
-                          <Feather name="book-open" size={14} color="#10B981" />
+                          <Feather name="plus-circle" size={14} color="#10B981" />
                           <Text style={[s.saveBtnText, { color: colors.foreground }]}>Save to Notes Tracker</Text>
                         </TouchableOpacity>
                       )}
@@ -353,8 +322,8 @@ export default function RAGNotesScreen() {
                   <View style={[s.bubble, s.bubbleModel, { backgroundColor: colors.card, borderColor: colors.border }]}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                       <ActivityIndicator size="small" color={colors.primary} />
-                      <Text style={{ color: colors.primary, fontSize: 13 }}>
-                        Scanning Semantic Database...
+                      <Text style={{ color: colors.primary, fontSize: 13, fontWeight: "600" }}>
+                        Synthesizing Study Notes...
                       </Text>
                     </View>
                   </View>
@@ -363,49 +332,55 @@ export default function RAGNotesScreen() {
             </View>
           )}
 
-          {/* Explicit Pre-Training Ingestion */}
+          {/* Add Custom Knowledge Card */}
           <View style={[s.ingestCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={[s.ingestHeader, { borderBottomColor: colors.border }]}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Feather name="upload-cloud" size={16} color={colors.primary} />
-                <Text style={[s.ingestTitle, { color: colors.foreground }]}>Explicit Pre-Training Ingestion</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Feather name="file-plus" size={16} color={colors.primary} />
+                <Text style={[s.ingestTitle, { color: colors.foreground }]}>Add Custom Knowledge</Text>
               </View>
               <View style={s.activeBadge}>
-                <Text style={s.activeBadgeText}>VECTOR ACTIVE</Text>
+                <Text style={s.activeBadgeText}>KNOWLEDGE BASE ACTIVE</Text>
               </View>
             </View>
             <View style={s.ingestBody}>
               <TextInput
                 style={[s.ingestInput, { backgroundColor: colors.background, color: colors.foreground, borderColor: colors.border }]}
-                placeholder="Paste raw unstructured text natively here to aggressively fuse it into the internal Vector Embeddings array globally..."
+                placeholder="Paste custom articles, notes, or research text here to add it to your AI Knowledge Base..."
                 placeholderTextColor={colors.mutedForeground}
                 multiline
                 value={ingestText}
                 onChangeText={setIngestText}
+                onFocus={() => {
+                  setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 300);
+                }}
               />
               <TouchableOpacity 
-                style={[s.ingestBtn, { backgroundColor: ingestText.trim() ? colors.foreground : colors.mutedForeground }]} 
+                style={[s.ingestBtn, { backgroundColor: ingestText.trim() ? colors.primary : colors.mutedForeground }]} 
                 onPress={handleSeed}
                 disabled={isSeeding || !ingestText.trim()}
               >
-                {isSeeding ? <ActivityIndicator size="small" color={colors.background} /> : <Feather name="key" size={14} color={colors.background} />}
-                <Text style={[s.ingestBtnText, { color: colors.background }]}>Commit to Neural Vector</Text>
+                {isSeeding ? <ActivityIndicator size="small" color="#fff" /> : <Feather name="plus" size={15} color="#fff" />}
+                <Text style={s.ingestBtnText}>Add to Knowledge Base</Text>
               </TouchableOpacity>
             </View>
           </View>
         </ScrollView>
 
-        {/* Bottom Generation Input */}
-        <View style={[s.inputContainer, { backgroundColor: colors.card, borderTopColor: colors.border }]}>
-          <View style={[s.inputRow, { backgroundColor: colors.muted }]}>
+        {/* Bottom Generation Input Bar */}
+        <View style={[s.inputContainer, { backgroundColor: colors.card, borderTopColor: colors.border, paddingBottom: Math.max(insets.bottom, 12) }]}>
+          <View style={[s.inputRow, { backgroundColor: colors.background, borderColor: colors.border, borderWidth: 1 }]}>
             <TextInput
               style={[s.input, { color: colors.foreground }]}
-              placeholder="Enter Complex Query (e.g., Federalism)..."
+              placeholder="Ask AI to generate study notes (e.g., Federalism)..."
               placeholderTextColor={colors.mutedForeground}
               value={query}
               onChangeText={setQuery}
               multiline
               maxLength={1000}
+              onFocus={() => {
+                setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 300);
+              }}
             />
             <TouchableOpacity
               style={[
@@ -415,11 +390,11 @@ export default function RAGNotesScreen() {
               onPress={handleGenerate}
               disabled={!query.trim() || isGenerating}
             >
-              <Feather name="zap" size={16} color="#fff" />
+              <Feather name="arrow-up" size={18} color="#fff" />
             </TouchableOpacity>
           </View>
           <Text style={[s.creditText, { color: colors.mutedForeground }]}>
-            COSTS EXACTLY <Text style={{ color: "#F59E0B" }}>4 AI CREDITS</Text> PER EXECUTION.
+            Uses <Text style={{ color: "#F59E0B", fontWeight: "700" }}>4 AI Credits</Text> per generation.
           </Text>
         </View>
       </KeyboardAvoidingView>
@@ -430,7 +405,7 @@ export default function RAGNotesScreen() {
 const s = StyleSheet.create({
   root: { flex: 1 },
   header: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
   },
@@ -439,15 +414,18 @@ const s = StyleSheet.create({
     alignItems: "center",
     gap: 12,
   },
+  backBtn: {
+    padding: 4,
+  },
   iconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
   },
-  title: { fontSize: 18, },
-  sub: { fontSize: 11, letterSpacing: 0.5, textTransform: "uppercase" },
+  title: { fontSize: 17, fontWeight: "700" },
+  sub: { fontSize: 11, letterSpacing: 0.3, textTransform: "uppercase" },
   
   scrollContent: {
     padding: 16,
@@ -460,19 +438,18 @@ const s = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
   },
-  instTitle: { fontSize: 16, marginBottom: 6 },
-  instDesc: { fontSize: 13, lineHeight: 20, marginBottom: 16 },
+  instTitle: { fontSize: 15, fontWeight: "700" },
+  instDesc: { fontSize: 13, lineHeight: 20 },
   sourceList: { gap: 8 },
   sourceItem: {
-    padding: 12,
+    padding: 10,
     borderRadius: 8,
     borderWidth: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
   },
-  sourceLabel: { fontSize: 11, textTransform: "uppercase", letterSpacing: 1 },
-  sourceName: { fontSize: 14, },
+  sourceName: { fontSize: 13 },
 
   chatMatrix: {
     borderRadius: 16,
@@ -490,7 +467,7 @@ const s = StyleSheet.create({
     justifyContent: "flex-start",
   },
   bubble: {
-    maxWidth: "90%",
+    maxWidth: "92%",
     padding: 14,
     borderRadius: 16,
   },
@@ -504,6 +481,7 @@ const s = StyleSheet.create({
   bubbleTextUser: {
     fontSize: 15,
     lineHeight: 22,
+    fontWeight: "500",
   },
   saveBtn: {
     flexDirection: 'row',
@@ -518,7 +496,8 @@ const s = StyleSheet.create({
   },
   saveBtnText: {
     fontSize: 12,
-    },
+    fontWeight: "600",
+  },
 
   ingestCard: {
     borderRadius: 16,
@@ -529,21 +508,22 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     borderBottomWidth: 1,
   },
-  ingestTitle: { fontSize: 13, },
+  ingestTitle: { fontSize: 14, fontWeight: "700" },
   activeBadge: {
     backgroundColor: "rgba(16, 185, 129, 0.1)",
     borderColor: "rgba(16, 185, 129, 0.2)",
     borderWidth: 1,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
   },
-  activeBadgeText: { color: "#10B981", fontSize: 9, letterSpacing: 0.5 },
+  activeBadgeText: { color: "#10B981", fontSize: 9, fontWeight: "700", letterSpacing: 0.5 },
   ingestBody: {
-    padding: 12,
+    padding: 14,
     gap: 12,
   },
   ingestInput: {
@@ -552,6 +532,7 @@ const s = StyleSheet.create({
     borderWidth: 1,
     padding: 12,
     fontSize: 13,
+    textAlignVertical: "top",
   },
   ingestBtn: {
     flexDirection: 'row',
@@ -563,41 +544,40 @@ const s = StyleSheet.create({
     alignSelf: 'flex-end',
     paddingHorizontal: 16,
   },
-  ingestBtnText: { fontSize: 13, },
+  ingestBtnText: { fontSize: 13, color: "#fff", fontWeight: "700" },
 
   inputContainer: {
-    padding: 12,
+    paddingHorizontal: 14,
+    paddingTop: 10,
     borderTopWidth: 1,
   },
   inputRow: {
     flexDirection: "row",
-    alignItems: "flex-end",
+    alignItems: "center",
     borderRadius: 24,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    minHeight: 50,
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+    minHeight: 48,
   },
   input: {
     flex: 1,
-    fontSize: 15,
-    maxHeight: 100,
-    paddingTop: 8,
-    paddingBottom: 8,
+    fontSize: 14,
+    maxHeight: 90,
+    paddingVertical: 8,
   },
   sendBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: "center",
     justifyContent: "center",
-    marginLeft: 8,
-    marginBottom: 2,
+    marginLeft: 6,
   },
   creditText: {
     textAlign: "center",
     fontSize: 10,
-    marginTop: 12,
-    marginBottom: 4,
-    letterSpacing: 0.5,
+    marginTop: 8,
+    marginBottom: 2,
+    letterSpacing: 0.3,
   },
 });
