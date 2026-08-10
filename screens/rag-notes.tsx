@@ -21,10 +21,10 @@ const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLi
 import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import { useApp, CORE_SUBJECTS } from "@/contexts/AppContext";
+import { notesGenerateAPI, notesSeedAPI } from "@/lib/api";
 import { saveCloudNote, fetchCloudNotes } from "@/lib/cloud_notes";
 import { auth, db } from "@/lib/firebase";
 import { doc, updateDoc, increment } from "firebase/firestore";
-import { getFunctions, httpsCallable } from "firebase/functions";
 import { bm25Retrieve } from "@/lib/ai";
 
 export default function RAGNotesScreen() {
@@ -35,6 +35,7 @@ export default function RAGNotesScreen() {
   const { addTrackerNote, trackerNotes, updateTrackerNote } = useApp();
 
   const [query, setQuery] = useState("");
+  const [selectedSubject, setSelectedSubject] = useState<string>("Polity");
   const [messages, setMessages] = useState<{ role: "user" | "assistant"; content: string; sources?: string[]; sourceNotes?: any[] }[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
 
@@ -51,7 +52,7 @@ export default function RAGNotesScreen() {
       return;
     }
 
-    if (!profile || profile.credits < 4) {
+    if (profile && profile.credits !== undefined && profile.credits < 4) {
       Alert.alert(
         "Insufficient AI Credits",
         "RAG Synthesis requires 4 AI Credits. Please upgrade to Pro to continue.",
@@ -64,7 +65,7 @@ export default function RAGNotesScreen() {
     }
 
     const userQ = query;
-    setMessages([{ role: "user", content: userQ }]);
+    setMessages(prev => [...prev, { role: "user", content: userQ }]);
     setQuery("");
     setIsGenerating(true);
 
@@ -73,46 +74,23 @@ export default function RAGNotesScreen() {
 
       // Fetch cloud notes for RAG Context
       const vaultNotes = await fetchCloudNotes(user.uid);
-      
-      // Search everything: Raw Notes (isStaged: true) + Articles/Core Notes (isStaged: false)
       const allSearchableNotes = vaultNotes.filter(n => !n.content?.includes("AI Extraction Offline"));
-      
       const chunks = allSearchableNotes.map(n => n.title + "\n" + (n.content || ""));
-      const bestChunks = bm25Retrieve(chunks, userQ, 4); // Top 4 matches across everything
+      const bestChunks = bm25Retrieve(chunks, userQ, 4);
       const matchedVaultNotes = allSearchableNotes.filter(n => bestChunks.includes(n.title + "\n" + (n.content || "")));
-      
       const sourceTitles = matchedVaultNotes.map(n => n.title);
 
-      const rawTexts = matchedVaultNotes
-        .map(n => `Title: ${n.title}\nContent: ${n.content?.substring(0, 1500)}`)
-        .join("\n\n---\n\n");
-
-      const prompt = `You are a hyper-intelligent UPSC Civil Services exam mentor specializing in Retrieval-Augmented Generation.
-The user wants a comprehensive study note on the following topic: "${userQ}"
-
-### Source 1: User's Knowledge Vault (Raw Notes & Articles)
-${rawTexts ? rawTexts : "No vault uploads found."}
-
-### INSTRUCTIONS:
-1. Synthesize a highly structured, deeply analytical note on the topic.
-2. You MUST explicitly incorporate relevant facts, data, or arguments from the "User's Vault Uploads" provided above.
-3. Use a professional UPSC format (clear headings, bullet points, contemporary context).
-4. Do not mention that you are an AI or make conversational chat. Just output the final Markdown note.`;
-
-      const functions = getFunctions();
-      const ragNotesCall = httpsCallable(functions, 'ragNotesChat');
-      const result = await ragNotesCall({ prompt }) as any;
-      let resultText = result.data.resultText || "";
+      // Call Extractor LangChain RAG Generation API
+      const result = await notesGenerateAPI(userQ, selectedSubject, 5);
+      let resultText = result.markdownContext || result.resultText || result.text || "";
       
-      // Strip markdown code blocks if necessary
       resultText = resultText.replace(/^```[a-z]*\n/i, "").replace(/\n```$/, "").trim();
-      
       if (!resultText) throw new Error("AI Returned Null Output Mapping");
 
       if (auth.currentUser) {
         await updateDoc(doc(db, "users", auth.currentUser.uid), {
           credits: increment(-4)
-        });
+        }).catch(() => {});
       }
 
       setMessages(prev => [...prev, { role: "assistant", content: resultText, sources: sourceTitles, sourceNotes: matchedVaultNotes }]);
@@ -127,15 +105,20 @@ ${rawTexts ? rawTexts : "No vault uploads found."}
     }
   };
 
-  const handleSeed = () => {
-    if (!ingestText.trim()) return;
+  const handleSeed = async () => {
+    if (!ingestText.trim() || isSeeding) return;
     setIsSeeding(true);
-    setTimeout(() => {
-      setIsSeeding(false);
+    try {
+      Haptics.impactAsync();
+      await notesSeedAPI(ingestText, "Manual User Input Natively");
       setIngestText("");
-      Alert.alert("Embed Success", "Committed to Neural Vector successfully.");
+      Alert.alert("Vector Embedded", "Committed and vectorized into your Neural Knowledge Vault successfully.");
       Haptics.notificationAsync();
-    }, 1500);
+    } catch (err: any) {
+      Alert.alert("Embedding Error", err.message || "Failed to embed vector data.");
+    } finally {
+      setIsSeeding(false);
+    }
   };
 
   const handleSaveToTracker = async (content: string, userQuery: string, sourceNotes: any[]) => {
@@ -265,8 +248,34 @@ ${rawTexts ? rawTexts : "No vault uploads found."}
           <View style={[s.instructionsCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[s.instTitle, { color: colors.foreground }]}>Intelligent Synthesis Engine</Text>
             <Text style={[s.instDesc, { color: colors.mutedForeground }]}>
-              This engine dynamically cross-references your entire Knowledge Vault (Raw Notes, Articles, and Core Notes) to generate an exhaustive, comprehensive Note styled in the UPSC Civil Services format.
+              Cross-references your Knowledge Vault and verified reference materials to generate comprehensive UPSC study notes.
             </Text>
+
+            {/* Subject Selector */}
+            <View style={{ marginTop: 12 }}>
+              <Text style={{ fontSize: 11, color: colors.mutedForeground, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>Target Subject Context</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                {CORE_SUBJECTS.map(subj => {
+                  const isSelected = selectedSubject === subj;
+                  return (
+                    <TouchableOpacity
+                      key={subj}
+                      style={{
+                        paddingHorizontal: 14,
+                        paddingVertical: 6,
+                        borderRadius: 16,
+                        borderWidth: 1,
+                        backgroundColor: isSelected ? colors.primary : colors.background,
+                        borderColor: isSelected ? colors.primary : colors.border
+                      }}
+                      onPress={() => setSelectedSubject(subj)}
+                    >
+                      <Text style={{ fontSize: 12, color: isSelected ? "#fff" : colors.foreground, fontWeight: isSelected ? "700" : "500" }}>{subj}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
           </View>
 
           {/* RAG Chat Matrix */}

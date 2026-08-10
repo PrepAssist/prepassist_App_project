@@ -370,6 +370,46 @@ export async function aiMergeNotesAPI(existingContent: string, updates: any[]) {
     return response.json();
 }
 
+export async function notesGenerateAPI(topic: string, subject?: string, top_k: number = 5) {
+    const token = await auth.currentUser?.getIdToken();
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+
+    const response = await fetch(`${API_BASE_URL}/api/notes/generate`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ topic, subject, top_k })
+    });
+
+    if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        let detail = typeof error.detail === 'string' ? error.detail : (error.error || "RAG Generation Failed");
+        if (detail.length > 250) detail = detail.substring(0, 250) + "...";
+        throw new Error(detail);
+    }
+    return response.json();
+}
+
+export async function notesSeedAPI(content: string, source: string = "Manual User Input Natively") {
+    const token = await auth.currentUser?.getIdToken();
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+
+    const response = await fetch(`${API_BASE_URL}/api/notes/seed`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ content, source })
+    });
+
+    if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        let detail = typeof error.detail === 'string' ? error.detail : (error.error || "Vector Seeding Failed");
+        if (detail.length > 250) detail = detail.substring(0, 250) + "...";
+        throw new Error(detail);
+    }
+    return response.json();
+}
+
 export async function processNewspaperAPI(fileUrl: string, provider: string) {
     const token = await auth.currentUser?.getIdToken();
     if (!token) throw new Error("You must be logged in to process newspapers.");

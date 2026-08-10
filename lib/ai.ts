@@ -478,22 +478,14 @@ export async function processNewspaper(fileUrl: string, provider: string): Promi
   return await processNewspaperAPI(fileUrl, provider);
 }
 
-export async function notesGenerate(topic: string): Promise<{ text: string; title: string }> {
-  const token = await auth.currentUser?.getIdToken();
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-
+export async function notesGenerate(topic: string, subject?: string): Promise<{ text: string; title: string }> {
   try {
-    const res = await fetch(`${WEBSITE_BASE_URL}/api/notes/generate`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ topic })
-    });
-    if (!res.ok) throw new Error();
-    const result = await res.json();
-    return { text: result.markdownContext || result.text || "", title: result.title || topic };
+    const result = await notesGenerateAPI(topic, subject);
+    return { text: result.markdownContext || result.resultText || result.text || "", title: result.title || topic };
   } catch (err: any) {
-    throw new Error("We couldn't generate notes from this document. Please try again.");
+    let msg = err.message || "We couldn't generate notes from this document. Please try again.";
+    if (msg.length > 250) msg = msg.substring(0, 250) + "...";
+    throw new Error(msg);
   }
 }
 
