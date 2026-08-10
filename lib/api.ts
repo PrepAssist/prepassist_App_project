@@ -320,13 +320,18 @@ export async function extractQuizJSON_RN(pdfBase64: string, language: string = "
 
 export async function notesExtractUrlAPI(url: string, jobId?: string, noteId?: string) {
     const token = await auth.currentUser?.getIdToken();
-    const response = await fetch(`${API_BASE_URL}/api/url/url`, {
+    let formattedUrl = url.trim();
+    if (!formattedUrl.startsWith("http://") && !formattedUrl.startsWith("https://")) {
+        formattedUrl = `https://${formattedUrl}`;
+    }
+
+    const response = await fetch(`${API_BASE_URL}/api/extract/url`, {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
             "Authorization": `Bearer ${token}`
         },
-        body: JSON.stringify({ url, jobId, noteId })
+        body: JSON.stringify({ url: formattedUrl, jobId, noteId })
     });
 
     if (!response.ok) {
