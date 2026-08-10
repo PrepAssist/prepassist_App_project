@@ -349,7 +349,7 @@ export async function aiMergeNotesAPI(existingContent: string, updates: any[]) {
     const token = await auth.currentUser?.getIdToken();
     if (!token) throw new Error("You must be logged in to merge notes.");
 
-    const response = await fetch(`${WEBSITE_BASE_URL}/api/notes/merge-updates`, {
+    const response = await fetch(`${API_BASE_URL}/api/notes/merge-updates`, {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
