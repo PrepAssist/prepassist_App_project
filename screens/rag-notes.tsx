@@ -193,7 +193,6 @@ export default function RAGNotesScreen() {
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
-        keyboardVerticalOffset={Platform.OS === "ios" ? insets.top + 50 : 0}
       >
         <ScrollView
           ref={scrollViewRef}
