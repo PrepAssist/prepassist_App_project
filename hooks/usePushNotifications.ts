@@ -124,7 +124,7 @@ async function registerForPushNotificationsAsync() {
       if (e?.code === 'messaging/unregistered' || e?.message?.includes('unregistered')) {
         console.log('[Push] APNs token unavailable on iOS Simulator (requires physical iPhone with APNs profile).');
       } else {
-        console.log('Error getting push token:', e);
+        console.log('Error getting push token:', e?.message || String(e));
       }
     }
   } catch (err) {

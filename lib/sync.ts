@@ -175,11 +175,13 @@ export function subscribeUserNotes(userId: string, callback: (notes: TrackerNote
     snap.forEach((docSnap) => {
       const data = docSnap.data();
       if (data.isStaged) return; // Ignore Staged (Raw) Notes
+      let content = data.content || "";
+      if (typeof content === 'string' && content.length > 50000) content = content.substring(0, 50000);
       
       existing.push({
         id: docSnap.id,
         title: data.title || "Untitled",
-        content: data.content || "",
+        content,
         subject: data.subject || "Uncategorized",
         tags: data.tags || [],
         isStarred: data.is_starred || false,
@@ -237,12 +239,14 @@ export async function fetchUserArticles(userId: string): Promise<SavedArticle[]>
     const existing: SavedArticle[] = [];
     snap.docs.forEach((doc) => {
       const data = doc.data();
+      let content = data.content;
+      if (typeof content === 'string' && content.length > 50000) content = content.substring(0, 50000);
       existing.push({
         id: doc.id,
         title: data.title || data.domain || "Article",
         url: data.url || "",
         savedAt: data.dateAdded || Date.now(),
-        content: data.content,
+        content,
         extractedAt: data.extractedAt
       });
     });
@@ -259,12 +263,14 @@ export function subscribeUserArticles(userId: string, callback: (articles: Saved
     const existing: SavedArticle[] = [];
     snap.forEach((docSnap) => {
       const data = docSnap.data();
+      let content = data.content;
+      if (typeof content === 'string' && content.length > 50000) content = content.substring(0, 50000);
       existing.push({
         id: docSnap.id,
         title: data.title || data.domain || "Article",
         url: data.url || "",
         savedAt: data.dateAdded || Date.now(),
-        content: data.content,
+        content,
         extractedAt: data.extractedAt
       });
     });

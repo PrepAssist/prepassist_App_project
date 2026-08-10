@@ -100,8 +100,13 @@ export const fetchCloudNotes = async (userId: string): Promise<CloudNote[]> => {
     const q = query(collection(db, "cloud_notes"), where("userId", "==", userId));
     const snap = await getDocs(q);
     const existing: CloudNote[] = [];
-    snap.forEach((doc) => {
-      existing.push({ id: doc.id, ...doc.data() } as CloudNote);
+    snap.forEach((docSnap) => {
+      const data = docSnap.data();
+      let content = data.content;
+      if (typeof content === 'string' && content.length > 50000) {
+        content = content.substring(0, 50000);
+      }
+      existing.push({ id: docSnap.id, ...data, content } as CloudNote);
     });
     
     // Sort desc by createdAt natively
@@ -123,8 +128,13 @@ export const subscribeCloudNotes = (
   const q = query(collection(db, "cloud_notes"), where("userId", "==", userId));
   return onSnapshot(q, (snap) => {
     const existing: CloudNote[] = [];
-    snap.forEach((doc) => {
-      existing.push({ id: doc.id, ...doc.data() } as CloudNote);
+    snap.forEach((docSnap) => {
+      const data = docSnap.data();
+      let content = data.content;
+      if (typeof content === 'string' && content.length > 50000) {
+        content = content.substring(0, 50000);
+      }
+      existing.push({ id: docSnap.id, ...data, content } as CloudNote);
     });
     
     existing.sort((a, b) => {
