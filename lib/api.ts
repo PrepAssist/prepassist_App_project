@@ -336,7 +336,9 @@ export async function notesExtractUrlAPI(url: string, jobId?: string, noteId?: s
 
     if (!response.ok) {
         const error = await response.json().catch(() => ({}));
-        throw new Error(error.detail || "FastAPI URL Extraction Failed");
+        let detail = typeof error.detail === 'string' ? error.detail : JSON.stringify(error.detail || {});
+        if (detail.length > 250) detail = detail.substring(0, 250) + "...";
+        throw new Error(detail || "FastAPI URL Extraction Failed");
     }
     return response.json();
 }

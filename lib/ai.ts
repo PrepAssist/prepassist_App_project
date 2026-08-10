@@ -468,7 +468,9 @@ export async function notesExtractUrl(url: string, jobId?: string, noteId?: stri
     const result = await notesExtractUrlAPI(url, jobId, noteId);
     return { text: result.text, title: result.pageTitle };
   } catch (err: any) {
-    throw new Error("We couldn't read the content from this URL. Please verify the link.");
+    let msg = err.message || "We couldn't read the content from this URL. Please verify the link.";
+    if (msg.length > 250) msg = msg.substring(0, 250) + "...";
+    throw new Error(msg);
   }
 }
 
