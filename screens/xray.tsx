@@ -26,6 +26,34 @@ const Haptics = {
 };
 
 import { useColors } from "@/hooks/useColors";
+
+function formatPrelimsPractice(practice: any): string {
+    if (!practice) return "";
+    if (typeof practice === "string") return practice;
+    if (Array.isArray(practice)) {
+        return practice.map((mcq: any, idx: number) => {
+            if (typeof mcq === "string") return mcq;
+            const q = mcq.question || mcq.title || "";
+            const opts = mcq.options || {};
+            const optStr = typeof opts === "object" && opts !== null
+                ? Object.entries(opts).map(([k, v]) => `**(${k.toUpperCase()})** ${v}`).join("\n")
+                : String(opts);
+            const ans = mcq.answer ? `\n\n**Answer:** (${String(mcq.answer).toUpperCase()})` : "";
+            const exp = mcq.explanation ? `\n**Explanation:** ${mcq.explanation}` : "";
+            return `**Q${idx + 1}. ${q}**\n\n${optStr}${ans}${exp}`;
+        }).join("\n\n---\n\n");
+    }
+    return String(practice);
+}
+
+function formatReferences(refs: any): string {
+    if (!refs) return "";
+    if (typeof refs === "string") return refs;
+    if (Array.isArray(refs)) {
+        return refs.map((r: any) => `- ${r}`).join("\n");
+    }
+    return String(refs);
+}
 import { CircularProgress } from "@/components/ui";
 import { auth, db } from "@/lib/firebase";
 import { getStorage, ref, uploadBytes } from "firebase/storage";
@@ -82,15 +110,21 @@ export default function XRayScreen() {
       const result = await launchImageLibrary({
         mediaType: 'photo',
         selectionLimit: 1,
-        quality: 0.7,
+        quality: 0.3,
+        maxWidth: 1920,
+        maxHeight: 1920,
       });
 
       if (!result.didCancel && result.assets && result.assets.length > 0) {
         const asset = result.assets[0];
+        let finalName = asset.fileName || "scan.jpg";
+        if (!finalName.includes(".")) {
+            finalName = `${finalName}.jpg`;
+        }
         
         setSelectedFile({
           uri: asset.uri || '',
-          name: asset.fileName || "scan.jpg",
+          name: finalName,
           type: "image/jpeg",
         });
         Haptics.notificationAsync();
@@ -135,7 +169,7 @@ export default function XRayScreen() {
       }
 
       // Check File-Level X-Ray Cache
-      const fileCacheKey = `xray_file_analysis_${user.uid}_${selectedFile.name}_${subject || 'gen'}`;
+      const fileCacheKey = `xray_file_analysis_v4_${user.uid}_${selectedFile.name}_${subject || 'gen'}`;
       let apiResponse = await cacheManager.get<any>(fileCacheKey);
 
       if (apiResponse && apiResponse.deep_dive && apiResponse.deep_dive.includes("I couldn't find relevant information")) {
@@ -157,7 +191,7 @@ export default function XRayScreen() {
       }
       
       setParsedData(apiResponse);
-      setTextReadyData({ extractedSentences: [apiResponse.extracted_text] });
+      setTextReadyData({ extractedSentences: [apiResponse.extracted_text || apiResponse.sentenceExtracted] });
       setModalVisible(true);
       setIsUploading(false);
       Haptics.notificationAsync();
@@ -344,16 +378,16 @@ export default function XRayScreen() {
             {/* 3. Show Final Analysis once available */}
             {parsedData && (
               <View style={s.analysisContainer}>
-                 <Text style={[s.sectionTitle, { color: colors.foreground, marginTop: 24, marginBottom: 12 }]}>Deep Dive Analysis</Text>
+                 <Text style={[s.sectionTitle, { color: colors.foreground, marginTop: 24, marginBottom: 12 }]}>Analysis Results</Text>
                  <Markdown style={{ body: { color: colors.foreground, fontSize: 16, lineHeight: 24 } }}>
                    {parsedData.content || parsedData.analysis || 
                      [
-                       parsedData.deep_dive && `## 🔍 Deep Dive\n${parsedData.deep_dive}`,
-                       parsedData.current_affairs && `## 📰 Current Affairs\n${parsedData.current_affairs}`,
-                       parsedData.prelims_practice && `## 📝 Prelims Practice\n${parsedData.prelims_practice}`,
+                       parsedData.deep_dive && `## 🔍 Deep Depth\n${parsedData.deep_dive}`,
+                       parsedData.current_affairs && `## 📰 Context\n${parsedData.current_affairs}`,
+                       parsedData.prelims_practice && `## 📝 Prelims Practice MCQs\n${formatPrelimsPractice(parsedData.prelims_practice)}`,
                        parsedData.history && `## ⏳ ${getSubjectHistoryLabel()}\n${parsedData.history}`,
-                       parsedData.references && `## 📚 References\n${parsedData.references}`
-                     ].filter(Boolean).join('\n\n---\n\n') || "No analysis content found."}
+                       parsedData.references && `## 📚 References\n${formatReferences(parsedData.references)}`
+                     ].filter(Boolean).join('\n\n---\n\n') || "Analysis completed, but no detailed insights were returned by the engine."}
                  </Markdown>
               </View>
             )}

@@ -44,7 +44,7 @@ import {
   bm25Retrieve,
 } from "@/lib/ai";
 import { saveCloudNote as saveCloudVaultNote } from "@/lib/cloud_notes";
-import { db, storage } from "@/lib/firebase";
+import { auth, db, storage } from "@/lib/firebase";
 import { calculateStorageLimit } from "@/lib/credits";
 import { doc, onSnapshot, setDoc } from "firebase/firestore";
 import { ref, uploadBytesResumable } from "firebase/storage";
@@ -177,8 +177,143 @@ function subjectColor(subject: string): string {
   );
 }
 
+function parseObjectToMarkdown(val: any, depth = 1): string {
+  if (!val) return '';
+  if (typeof val === 'string') return val;
+
+  if (Array.isArray(val)) {
+    return val.map(item => {
+      if (typeof item === 'string') {
+        const cleanItem = item.replace(/^[-\*\u2022]\s*/, '').trim();
+        return `- ${cleanItem}`;
+      }
+      return parseObjectToMarkdown(item, depth);
+    }).join('\n');
+  }
+
+  if (typeof val === 'object') {
+    const lines: string[] = [];
+    for (const [key, value] of Object.entries(val)) {
+      if (key.toLowerCase() === 'notes' && Array.isArray(value)) {
+        lines.push(parseObjectToMarkdown(value, depth));
+        continue;
+      }
+
+      const prefix = '#'.repeat(Math.min(depth + 1, 4));
+      lines.push(`${prefix} ${key}`);
+
+      if (typeof value === 'string') {
+        lines.push(value);
+      } else if (Array.isArray(value) || typeof value === 'object') {
+        lines.push(parseObjectToMarkdown(value, depth + 1));
+      }
+    }
+    return lines.join('\n\n');
+  }
+
+  return String(val);
+}
+
+function parsePythonDictFallback(raw: string): string {
+  let clean = raw;
+  clean = clean.replace(/\{'([^']+)'\s*:\s*/g, '### $1\n\n');
+  clean = clean.replace(/,\s*'([^']+)'\s*:\s*/g, '\n\n### $1\n\n');
+  clean = clean.replace(/["']\s*,\s*["']/g, '\n- ');
+  clean = clean.replace(/[\{\}\[\]']/g, '');
+  return clean.trim();
+}
+
+function parsePythonLiteralToMarkdown(raw: string): string {
+  if (!raw || typeof raw !== 'string') return '';
+  let text = raw.trim();
+
+  // Pattern 1: Plain python stringified list: ['- item 1', '- item 2']
+  if (text.startsWith('[') && text.endsWith(']')) {
+    const items: string[] = [];
+    const strRegex = /(?:'([^'\\]*(?:\\.[^'\\]*)*)'|"([^"\\]*(?:\\.[^"\\]*)*)")/g;
+    let match;
+    while ((match = strRegex.exec(text)) !== null) {
+      const val = (match[1] !== undefined ? match[1] : match[2]).replace(/\\'/g, "'").replace(/\\"/g, '"');
+      const cleanVal = val.replace(/^[-\*\u2022]\s*/, '').trim();
+      if (cleanVal) items.push(`- ${cleanVal}`);
+    }
+    if (items.length > 0) return items.join('\n');
+  }
+
+  // Pattern 2: Python dictionary string: {'Header': 'Content' or ['Item'], ...}
+  if (text.startsWith('{') && text.endsWith('}')) {
+    const blocks: string[] = [];
+    const pairRegex = /(?:'([^'\\]*(?:\\.[^'\\]*)*)'|"([^"\\]*(?:\\.[^"\\]*)*)")\s*:\s*(?:'([^'\\]*(?:\\.[^'\\]*)*)'|"([^"\\]*(?:\\.[^"\\]*)*)"|(\[[^\]]*\]|\{[^\}]*\}))/g;
+    let match;
+    while ((match = pairRegex.exec(text)) !== null) {
+      const key = (match[1] !== undefined ? match[1] : match[2]).replace(/\\'/g, "'");
+      const valStr = match[3] !== undefined ? match[3] : (match[4] !== undefined ? match[4] : match[5]);
+      
+      if (!valStr) continue;
+
+      if (key.toLowerCase() !== 'notes' && key.toLowerCase() !== 'description') {
+        blocks.push(`### ${key}\n`);
+      }
+
+      if (valStr.startsWith('[') && valStr.endsWith(']')) {
+        const listItems: string[] = [];
+        const itemRegex = /(?:'([^'\\]*(?:\\.[^'\\]*)*)'|"([^"\\]*(?:\\.[^"\\]*)*)")/g;
+        let itemMatch;
+        while ((itemMatch = itemRegex.exec(valStr)) !== null) {
+          const itemVal = (itemMatch[1] !== undefined ? itemMatch[1] : itemMatch[2]).replace(/\\'/g, "'");
+          const cleanItem = itemVal.replace(/^[-\*\u2022]\s*/, '').trim();
+          if (cleanItem) listItems.push(`- ${cleanItem}`);
+        }
+        blocks.push(listItems.join('\n'));
+      } else if (valStr.startsWith('{') && valStr.endsWith('}')) {
+        blocks.push(parsePythonLiteralToMarkdown(valStr));
+      } else {
+        const cleanVal = valStr.replace(/\\'/g, "'").replace(/\\"/g, '"').trim();
+        blocks.push(cleanVal);
+      }
+    }
+
+    if (blocks.length > 0) return blocks.join('\n\n');
+  }
+
+  return parsePythonDictFallback(text);
+}
+
+export function cleanPythonDictOrJsonToMarkdown(raw: string): string {
+  if (!raw || typeof raw !== 'string') return '';
+  let trimmed = raw.trim();
+
+  if ((trimmed.startsWith('{') && trimmed.endsWith('}')) || (trimmed.startsWith('[') && trimmed.endsWith(']'))) {
+    try {
+      let jsonParsable = trimmed;
+      if (trimmed.includes("'")) {
+        jsonParsable = trimmed
+          .replace(/'/g, '"')
+          .replace(/True/g, 'true')
+          .replace(/False/g, 'false')
+          .replace(/None/g, 'null');
+      }
+      const parsed = JSON.parse(jsonParsable);
+      return parseObjectToMarkdown(parsed);
+    } catch (e) {
+      return parsePythonLiteralToMarkdown(trimmed);
+    }
+  }
+
+  return raw;
+}
+
 export function getMarkdownContent(content: string): string {
   if (!content) return "";
+
+  // Step 0a: Unescape literal \n and \t sequences that may be double‑escaped in stored JSON
+  content = content
+    .replace(/\\n/g, '\n')
+    .replace(/\\t/g, '  ')
+    .replace(/\\r/g, '');
+
+  // Step 0b. Clean Python dict or array strings before rendering
+  content = cleanPythonDictOrJsonToMarkdown(content);
 
   // If it doesn't have common HTML tags, return as is.
   if (!/<[a-z][\s\S]*>/i.test(content)) {
@@ -420,7 +555,11 @@ export default function NotesScreen() {
   }, [customSubjects, optionalSubject]);
 
   const notesForSubject = (subject: string) =>
-    trackerNotes.filter((n) => n.subject === subject);
+    trackerNotes.filter((n) => {
+      if (n.subject !== subject) return false;
+      const plainText = (n.content || "").replace(/<[^>]*>?/gm, '').replace(/[#*_-]/g, '').trim();
+      return plainText.length >= 300;
+    });
 
   const getSubjectUpdatesCount = (subject: string) => {
     return notesForSubject(subject).reduce((acc, n) => {
@@ -443,11 +582,16 @@ export default function NotesScreen() {
     const q = searchQuery.toLowerCase();
     return sortNotes(
       trackerNotes.filter(
-        (n) =>
-          n.title.toLowerCase().includes(q) ||
-          n.subject.toLowerCase().includes(q) ||
-          n.content.toLowerCase().includes(q) ||
-          n.tags.some((t) => t.toLowerCase().includes(q)),
+        (n) => {
+          const plainText = (n.content || "").replace(/<[^>]*>?/gm, '').replace(/[#*_-]/g, '').trim();
+          if (plainText.length < 300) return false;
+          return (
+            n.title.toLowerCase().includes(q) ||
+            n.subject.toLowerCase().includes(q) ||
+            n.content.toLowerCase().includes(q) ||
+            n.tags.some((t) => t.toLowerCase().includes(q))
+          );
+        }
       ),
     );
   }, [searchQuery, trackerNotes, sortOption]);
@@ -926,10 +1070,17 @@ INSTRUCTIONS:
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 4 * 60 * 1000);
 
+        const token = await auth.currentUser?.getIdToken();
+        const headers: Record<string, string> = {};
+        if (token) {
+          headers["Authorization"] = `Bearer ${token}`;
+        }
+
         let response: Response;
         try {
           response = await fetch(`${apiUrl}/api/extract/advanced/pdf-split`, {
             method: "POST",
+            headers,
             body: formData,
             signal: controller.signal,
           });

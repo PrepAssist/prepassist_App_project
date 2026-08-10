@@ -1,13 +1,20 @@
-import { auth } from "./firebase";
+import { auth, storage, db } from "./firebase";
+import { ref, uploadBytesResumable } from "firebase/storage";
+import { doc, onSnapshot } from "firebase/firestore";
 import { Platform } from "react-native";
 import * as FileSystem from 'react-native-fs';
 
-export let API_BASE_URL = "https://prepassist-extractor-848376794933.europe-west1.run.app".replace(/\/+$/, '');
+const LOCAL_HOST = Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1';
+export let API_BASE_URL = (__DEV__ ? `http://${LOCAL_HOST}:8000` : "https://prepassist-extractor-848376794933.europe-west1.run.app").replace(/\/+$/, '');
 
-export async function prepareFileForUpload(fileUri: string): Promise<string> {
+export async function prepareFileForUpload(fileUri: string, fileName?: string): Promise<string> {
     if (!fileUri) return fileUri;
     try {
-        const cleanFileName = `safe_upload_${Date.now()}_${Math.random().toString(36).substring(7)}.pdf`;
+        let extension = "pdf";
+        if (fileName && fileName.includes(".")) {
+            extension = fileName.split(".").pop()?.toLowerCase() || "pdf";
+        }
+        const cleanFileName = `safe_upload_${Date.now()}_${Math.random().toString(36).substring(7)}.${extension}`;
         const safePath = `${FileSystem.CachesDirectoryPath}/${cleanFileName}`;
         
         let rawPath = fileUri;
@@ -40,7 +47,11 @@ export async function prepareFileForUpload(fileUri: string): Promise<string> {
     } catch (e) {
         console.warn("prepareFileForUpload fallback warning:", e);
         try {
-            const cleanFileName = `safe_fallback_${Date.now()}.pdf`;
+            let extension = "pdf";
+            if (fileName && fileName.includes(".")) {
+                extension = fileName.split(".").pop()?.toLowerCase() || "pdf";
+            }
+            const cleanFileName = `safe_fallback_${Date.now()}.${extension}`;
             const safePath = `${FileSystem.CachesDirectoryPath}/${cleanFileName}`;
             const b64 = await FileSystem.readFile(fileUri, 'base64');
             if (b64) {
@@ -62,7 +73,7 @@ export async function uploadDocumentAPI(fileUri: string, fileName: string, mimeT
         throw new Error("You must be logged in to upload documents.");
     }
 
-    const safeUri = await prepareFileForUpload(fileUri);
+    const safeUri = await prepareFileForUpload(fileUri, fileName);
 
     const formData = new FormData();
     formData.append("file", {
@@ -88,39 +99,103 @@ export async function uploadDocumentAPI(fileUri: string, fileName: string, mimeT
 }
 
 export async function xrayProcessFileAPI(fileUri: string, fileName: string, mimeType: string, subject?: string) {
-    const token = await auth.currentUser?.getIdToken();
-    
-    if (!token) {
+    const user = auth.currentUser;
+    if (!user) {
         throw new Error("You must be logged in to use X-Ray.");
     }
+    
+    const userId = user.uid;
+    const jobId = `job_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+    
+    // Exact dashboard capitalization logic:
+    const safeSubject = subject || 'general';
+    const displaySubject = safeSubject.charAt(0).toUpperCase() + safeSubject.slice(1);
+    
+    const fileExt = fileName.split('.').pop() || 'jpg';
+    
+    // Fetch file blob
+    const response = await fetch(fileUri);
+    const blob = await response.blob();
 
-    const safeUri = await prepareFileForUpload(fileUri);
+    // Upload to Firebase Storage
+    const storageRef = ref(storage, `xray-uploads/${userId}/${displaySubject}/${jobId}.${fileExt}`);
+    const metadata = {
+        contentType: mimeType,
+    };
+    const uploadTask = uploadBytesResumable(storageRef, blob, metadata);
 
-    const formData = new FormData();
-    formData.append("file", {
-        uri: safeUri,
-        name: fileName,
-        type: mimeType
-    } as any);
-
-    if (subject) {
-        formData.append("subject", subject);
-    }
-
-    const response = await fetch(`${API_BASE_URL}/xray/process-file`, {
-        method: "POST",
-        headers: {
-            "Authorization": `Bearer ${token}`
-        },
-        body: formData
+    await new Promise((resolve, reject) => {
+        uploadTask.on('state_changed', null, error => reject(error), () => resolve(true));
     });
 
-    if (!response.ok) {
-        const error = await response.json().catch(() => ({}));
-        throw new Error(error.detail || "Python X-Ray Engine Failure");
+    // Wait for the Firebase Cloud Function to process and return results via Firestore
+    const data = await new Promise<any>((resolve, reject) => {
+        const unsubscribe = onSnapshot(doc(db, 'xray_jobs', jobId), (docSnap) => {
+            if (docSnap.exists()) {
+                const jobData = docSnap.data();
+                if (jobData.status === 'COMPLETE') {
+                    unsubscribe();
+                    resolve(jobData.results);
+                } else if (jobData.status === 'FAILED') {
+                    unsubscribe();
+                    reject(new Error(jobData.error || "Agent Engine failed in Cloud Function"));
+                }
+            }
+        });
+    });
+
+    // If Firebase successfully extracted text but failed to generate the deep dive (empty analysis),
+    // fallback to querying the Python FastAPI engine directly using the extracted text.
+    // We aggressively sanitize the sentence (strip newlines, quotes, special OCR symbols) and truncate to 150 chars
+    // so it perfectly matches the clean single-line format expected by the backend workflow.
+    if (data && data.sentenceExtracted && !data.deep_dive) {
+        try {
+            const token = await auth.currentUser?.getIdToken();
+            const sanitizedSentence = data.sentenceExtracted
+                .replace(/[\r\n]+/g, ' ')
+                .replace(/[^\w\s.,?!-]/g, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+            
+            const targetText = sanitizedSentence.length > 150 
+                ? sanitizedSentence.substring(0, 150) + "..." 
+                : sanitizedSentence;
+
+            const queryResponse = await fetch(`${API_BASE_URL}/xray/query`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${token}`
+                },
+                body: JSON.stringify({ 
+                    sentence: targetText 
+                })
+            });
+
+            if (queryResponse.ok) {
+                const queryData = await queryResponse.json();
+                return {
+                    ...data,
+                    ...queryData,
+                    sentenceExtracted: data.sentenceExtracted
+                };
+            } else {
+                const errText = await queryResponse.text();
+                return {
+                    ...data,
+                    deep_dive: `FastAPI Fallback Error (${queryResponse.status}): ${errText}`
+                };
+            }
+        } catch (fallbackErr: any) {
+            console.warn("Fallback to FastAPI /xray/query failed:", fallbackErr);
+            return {
+                ...data,
+                deep_dive: `FastAPI Network Error: ${fallbackErr.message}`
+            };
+        }
     }
 
-    return response.json();
+    return data;
 }
 
 export async function evaluateMainsAPI(payload: {
@@ -162,7 +237,7 @@ export async function extractQuizAPI_RN(fileUri: string, fileName: string, langu
     const token = await auth.currentUser?.getIdToken();
     if (!token) throw new Error("You must be logged in to extract a quiz.");
 
-    const safeUri = await prepareFileForUpload(fileUri);
+    const safeUri = await prepareFileForUpload(fileUri, fileName);
 
     // 1. First Attempt: Standard FormData multipart upload
     try {
@@ -245,7 +320,7 @@ export async function extractQuizJSON_RN(pdfBase64: string, language: string = "
 
 export async function notesExtractUrlAPI(url: string, jobId?: string, noteId?: string) {
     const token = await auth.currentUser?.getIdToken();
-    const response = await fetch(`${API_BASE_URL}/api/extract/url`, {
+    const response = await fetch(`${API_BASE_URL}/api/url/url`, {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
@@ -261,11 +336,13 @@ export async function notesExtractUrlAPI(url: string, jobId?: string, noteId?: s
     return response.json();
 }
 
+export const WEBSITE_BASE_URL = (process.env.EXPO_PUBLIC_WEBSITE_URL || "https://prepassist.in").replace(/\/+$/, '');
+
 export async function aiMergeNotesAPI(existingContent: string, updates: any[]) {
     const token = await auth.currentUser?.getIdToken();
     if (!token) throw new Error("You must be logged in to merge notes.");
 
-    const response = await fetch(`${API_BASE_URL}/api/notes/merge-updates`, {
+    const response = await fetch(`${WEBSITE_BASE_URL}/api/notes/merge-updates`, {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
@@ -304,6 +381,31 @@ export async function processNewspaperAPI(fileUrl: string, provider: string) {
         try {
             const error = await response.json();
             errorMsg = typeof error.detail === "string" ? error.detail : (error.detail ? JSON.stringify(error.detail) : error.error || errorMsg);
+        } catch (e) {}
+        throw new Error(errorMsg);
+    }
+
+    return response.json();
+}
+
+export async function langchainRAGAPI(query: string, subject?: string, topK: number = 5) {
+    const token = await auth.currentUser?.getIdToken();
+    if (!token) throw new Error("You must be logged in to execute RAG queries.");
+
+    const response = await fetch(`${API_BASE_URL}/api/rag/query`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify({ query, subject, top_k: topK })
+    });
+
+    if (!response.ok) {
+        let errorMsg = "RAG query failed";
+        try {
+            const error = await response.json();
+            errorMsg = error.detail || error.error || errorMsg;
         } catch (e) {}
         throw new Error(errorMsg);
     }

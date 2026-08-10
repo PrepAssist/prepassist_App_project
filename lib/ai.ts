@@ -3,7 +3,7 @@ import { Platform } from "react-native";
 import * as LegacyFileSystem from 'react-native-fs';
 import { auth } from "./firebase";
 import { getFunctions, httpsCallable } from "firebase/functions";
-import { evaluateMainsAPI, extractQuizAPI_RN, extractQuizJSON_RN, notesExtractUrlAPI, processNewspaperAPI, API_BASE_URL, prepareFileForUpload } from "./api";
+import { evaluateMainsAPI, extractQuizAPI_RN, extractQuizJSON_RN, notesExtractUrlAPI, processNewspaperAPI, API_BASE_URL, prepareFileForUpload, WEBSITE_BASE_URL } from "./api";
 
 import type { QuizQuestion } from "@/contexts/AppContext";
 
@@ -270,6 +270,8 @@ export function sampleChunksForQuiz(
 export async function generateQuiz(params: {
   topic?: string;
   count?: number;
+  difficulty?: string;
+  language?: string;
   documentTitle?: string;
   documentPassages?: string[];
 }): Promise<QuizQuestion[]> {
@@ -290,9 +292,9 @@ export async function generateQuiz(params: {
       },
       body: JSON.stringify({
         topic: topicText,
-        difficulty: "Medium",
+        difficulty: params.difficulty || "Medium",
         numQuestions: params.count || 5,
-        language: "English",
+        language: params.language || "English",
         job_id: jobId
       })
     });
@@ -375,11 +377,19 @@ export async function extractQuizFromPdf(
 import { uploadNoteStorage } from "./cloud_notes";
 
 export async function notesExtractOcr(base64Image: string): Promise<string> {
-  const functions = getFunctions();
-  const extractOcrCall = httpsCallable(functions, 'notesExtractOcr');
+  const token = await auth.currentUser?.getIdToken();
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
   try {
-    const result = await extractOcrCall({ base64Image }) as any;
-    return result.data.text ?? "";
+    const res = await fetch(`${WEBSITE_BASE_URL}/api/notes/extract-ocr`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ base64Image })
+    });
+    if (!res.ok) throw new Error();
+    const result = await res.json();
+    return result.text || result.extractedText || result.markdownContext || result.ocrText || "";
   } catch (err: any) {
     throw new Error("We couldn't read the text from this image. Please try a clearer image.");
   }
@@ -467,11 +477,19 @@ export async function processNewspaper(fileUrl: string, provider: string): Promi
 }
 
 export async function notesGenerate(topic: string): Promise<{ text: string; title: string }> {
-  const functions = getFunctions();
-  const generateNotesCall = httpsCallable(functions, 'notesGenerate');
+  const token = await auth.currentUser?.getIdToken();
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
   try {
-    const result = await generateNotesCall({ topic }) as any;
-    return { text: result.data.text, title: result.data.title };
+    const res = await fetch(`${WEBSITE_BASE_URL}/api/notes/generate`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ topic })
+    });
+    if (!res.ok) throw new Error();
+    const result = await res.json();
+    return { text: result.markdownContext || result.text || "", title: result.title || topic };
   } catch (err: any) {
     throw new Error("We couldn't generate notes from this document. Please try again.");
   }

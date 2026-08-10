@@ -181,7 +181,6 @@ export function GradientButton({
         {
           height: heights[size],
           borderRadius: 999,
-          overflow: "hidden",
           opacity: disabled ? 0.5 : 1,
           transform: pressed ? [{ scale: 0.98 }] : [],
           shadowColor: colors.primary,
@@ -199,6 +198,8 @@ export function GradientButton({
         end={{ x: 1, y: 0 }}
         style={{
           flex: 1,
+          borderRadius: 999,
+          overflow: "hidden",
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "center",
@@ -215,6 +216,7 @@ export function GradientButton({
               style={{
                 color: "#fff",
                 fontSize: fontSizes[size],
+                fontFamily: "Inter_600SemiBold",
                 letterSpacing: -0.1,
               }}
             >
