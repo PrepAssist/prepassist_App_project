@@ -856,15 +856,13 @@ INSTRUCTIONS:
   // ── Extraction handlers ──────────────────────────────────────────────────
 
   const captureForOcr = async () => {
-    const res = await ImagePicker.launchCamera({ quality: 0.8, mediaType: 'photo', includeBase64: true });
+    const res = await ImagePicker.launchCamera({ quality: 0.6, mediaType: 'photo', maxWidth: 1200, maxHeight: 1200 });
     if (res.didCancel || !res.assets || !res.assets[0]) return;
     const asset = res.assets[0];
     setAddImage(asset.uri || null);
     setIsExtracting(true);
     try {
-      const b64 = asset.base64
-        ? `data:image/jpeg;base64,${asset.base64}`
-        : `data:image/jpeg;base64,${await FileSystem.readFile(asset.uri!, "base64")}`;
+      const b64 = `data:image/jpeg;base64,${await FileSystem.readFile(asset.uri!, "base64")}`;
       const text = await notesExtractOcr(b64);
       if (text) setAddContent(text);
     } catch (e: any) {
@@ -877,17 +875,16 @@ INSTRUCTIONS:
   const galleryForOcr = async () => {
     const res = await ImagePicker.launchImageLibrary({
       mediaType: 'photo',
-      quality: 0.8,
-      includeBase64: true,
+      quality: 0.6,
+      maxWidth: 1200,
+      maxHeight: 1200,
     });
     if (res.didCancel || !res.assets || !res.assets[0]) return;
     const asset = res.assets[0];
     setAddImage(asset.uri || null);
     setIsExtracting(true);
     try {
-      const b64 = asset.base64
-        ? `data:image/jpeg;base64,${asset.base64}`
-        : `data:image/jpeg;base64,${await FileSystem.readFile(asset.uri!, "base64")}`;
+      const b64 = `data:image/jpeg;base64,${await FileSystem.readFile(asset.uri!, "base64")}`;
       const text = await notesExtractOcr(b64);
       if (text) setAddContent(text);
     } catch (e: any) {
@@ -1066,9 +1063,9 @@ INSTRUCTIONS:
 
         const apiUrl = process.env.EXPO_PUBLIC_EXTRACTOR_API_URL || API_BASE_URL;
 
-        // 4-minute hard timeout
+        // 6-minute hard timeout for large PDF splitting
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 4 * 60 * 1000);
+        const timeoutId = setTimeout(() => controller.abort(), 6 * 60 * 1000);
 
         const token = await auth.currentUser?.getIdToken();
         const headers: Record<string, string> = {};
@@ -1084,6 +1081,11 @@ INSTRUCTIONS:
             body: formData,
             signal: controller.signal,
           });
+        } catch (fetchErr: any) {
+          if (fetchErr.name === "AbortError" || fetchErr.message?.includes("aborted")) {
+            throw new Error("The extraction took too long and timed out. Please try a smaller PDF.");
+          }
+          throw fetchErr;
         } finally {
           clearTimeout(timeoutId);
           unsubProgress();

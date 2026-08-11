@@ -5,6 +5,7 @@ import { Image } from "react-native";
 import * as ImagePicker from 'react-native-image-picker';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import React, { useState } from "react";
+import * as FileSystem from 'react-native-fs';
 import {
   Alert,
   Platform,
@@ -83,12 +84,12 @@ export default function EvaluateMainsScreen() {
     const result = await ImagePicker.launchCamera({
       quality: 0.6,
       mediaType: 'photo',
-      includeBase64: true,
+      maxWidth: 1200,
+      maxHeight: 1200,
     });
     if (!result.didCancel && (result.assets && result.assets[0])) {
       const a = result.assets[0];
       setImageUri(a.uri || null);
-      setImageBase64(a.base64 || null);
       setImageMime(a.type || "image/jpeg");
       Haptics.impactAsync();
     }
@@ -98,12 +99,12 @@ export default function EvaluateMainsScreen() {
     const result = await ImagePicker.launchImageLibrary({
       quality: 0.6,
       mediaType: 'photo',
-      includeBase64: true,
+      maxWidth: 1200,
+      maxHeight: 1200,
     });
     if (!result.didCancel && (result.assets && result.assets[0])) {
       const a = result.assets[0];
       setImageUri(a.uri || null);
-      setImageBase64(a.base64 || null);
       setImageMime(a.type || "image/jpeg");
     }
   };
@@ -113,7 +114,7 @@ export default function EvaluateMainsScreen() {
       Alert.alert("Question Required", "Please enter the topic or question.");
       return;
     }
-    if (inputType === "upload" && !imageBase64) {
+    if (inputType === "upload" && !imageUri) {
       Alert.alert("Image Required", "Capture or upload your handwritten answer.");
       return;
     }
@@ -136,13 +137,18 @@ export default function EvaluateMainsScreen() {
 
     setIsEvaluating(true);
     try {
+      let b64 = "";
+      if (inputType === "upload" && imageUri) {
+        b64 = await FileSystem.readFile(imageUri, 'base64');
+      }
+
       const paperVal = wordLimit >= 1000 ? "Essay" : "GS-2";
       const result = await evaluateMains(
         inputType === "upload"
           ? {
               question: question.trim(),
               paper: paperVal,
-              imageBase64: imageBase64!,
+              imageBase64: b64,
               mimeType: imageMime,
             }
           : {

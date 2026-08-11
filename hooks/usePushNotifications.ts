@@ -207,16 +207,20 @@ export function usePushNotifications() {
       try {
         unsubscribeOnMessage = messaging().onMessage(async remoteMessage => {
           console.log('Firebase foreground message received:', remoteMessage);
-          if (remoteMessage.notification) {
+          const title = remoteMessage.notification?.title || remoteMessage.data?.title || 'PrepAssist Update';
+          const body = remoteMessage.notification?.body || remoteMessage.data?.body || '';
+
+          if (title || body) {
             const channelId = await notifee.createChannel({
               id: 'prepassist_v4',
               name: 'PrepAssist Notifications',
               importance: AndroidImportance.HIGH,
+              vibration: true,
             });
 
             await notifee.displayNotification({
-              title: remoteMessage.notification.title || 'PrepAssist Update',
-              body: remoteMessage.notification.body || '',
+              title,
+              body,
               android: {
                 channelId,
                 smallIcon: 'ic_notification',

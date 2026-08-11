@@ -334,10 +334,10 @@ const s = StyleSheet.create({
   },
   visualBox: {
     height: 200,
+    width: "100%",
     borderRadius: 20,
     justifyContent: "center",
     alignItems: "center",
-    padding: 14,
     marginBottom: 8,
     overflow: "hidden",
     shadowColor: "#000",
@@ -347,7 +347,7 @@ const s = StyleSheet.create({
     elevation: 3,
   },
   cardMock: {
-    width: "100%",
+    width: "90%",
     borderRadius: 14,
     borderWidth: 1,
     padding: 12,
@@ -403,6 +403,7 @@ const s = StyleSheet.create({
     borderRadius: 3,
     backgroundColor: "#E2E8F0",
     overflow: "hidden",
+    width: "100%",
   },
   progressBarFill: {
     height: "100%",
