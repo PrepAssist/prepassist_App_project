@@ -67,7 +67,7 @@ const QUICK_ACTIONS = [
   },
   {
     id: "pdf-quiz",
-    title: "PDF Quiz Extractor",
+    title: "Test Series to quiz",
     subtitle: "Extract MCQs directly from test series PDFs",
     icon: "upload-cloud" as const,
     color: "#4F39F6",
@@ -144,9 +144,15 @@ export default function HomeScreen() {
       if (docSnap.exists()) {
         const data = docSnap.data();
         setCredits(data.credits || 0);
-        setUserTier(data.tier || "free");
-        setUserStorageLimit(data.storageLimitBytes || 0);
-        setHasCloudNotes(!!data.hasCloudNotes || data.tier === "ultimate" || data.tier === "pro");
+        const tierStr = (data.tier || "free").toLowerCase();
+        setUserTier(tierStr);
+        const rawHasCloudNotes = !!data.hasCloudNotes;
+        setHasCloudNotes(rawHasCloudNotes || tierStr === "ultimate" || tierStr === "unlimited" || tierStr === "pro");
+        
+        const baseLimit = tierStr === "ultimate" || tierStr === "unlimited" ? 2147483648 : (tierStr === "pro" ? 1073741824 : 0);
+        const extraStorage = data.storageLimitBytes || (rawHasCloudNotes ? 1073741824 : 0);
+        setUserStorageLimit(baseLimit + extraStorage);
+
         if (data.fullName) {
           setUserName(data.fullName);
         }
@@ -323,10 +329,8 @@ export default function HomeScreen() {
             }}
           >
             {hasCloudNotes && (() => {
-              const baseLimit = userTier === "ultimate" ? 2147483648 : 1073741824;
-              const limitBytes = baseLimit + userStorageLimit;
-              const maxGB = Math.max(1, Math.round(limitBytes / (1024 * 1024 * 1024)));
-              const usageRatio = dataVolumeBytes / limitBytes;
+              const limitBytes = userStorageLimit;
+              const usageRatio = limitBytes > 0 ? (dataVolumeBytes / limitBytes) : 0;
 
               let themeColor = { bg: "#10B98110", border: "#10B98130", iconText: "#10B981", text: "#047857" }; // Green
               if (usageRatio >= 1.0) {
@@ -361,7 +365,7 @@ export default function HomeScreen() {
                       fontSize: 11,
                     }}
                   >
-                    {formatBytes(dataVolumeBytes)} / {maxGB} GB
+                    {formatBytes(dataVolumeBytes)} / {limitBytes > 0 ? formatBytes(limitBytes) : '0 B'}
                   </Text>
                 </Pressable>
               );

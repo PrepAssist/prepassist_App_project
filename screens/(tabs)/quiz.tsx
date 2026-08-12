@@ -454,7 +454,7 @@ export default function QuizScreen() {
         {/* PDF upload card */}
         <View style={{ paddingHorizontal: 20, marginTop: 24 }}>
           <SectionHeader
-            title="Test series PDF"
+            title="Test Series to quiz"
             subtitle="Extract MCQs directly from any uploaded paper"
           />
           <Pressable

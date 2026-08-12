@@ -270,7 +270,7 @@ export default function RAGNotesScreen() {
             <Feather name="book-open" size={20} color="#fff" />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={[s.title, { color: colors.foreground }]}>RAG Study Notes AI</Text>
+            <Text style={[s.title, { color: colors.foreground }]}>Query your Database</Text>
             <Text style={[s.sub, { color: colors.mutedForeground }]}>Smart Knowledge Base Synthesis</Text>
           </View>
         </View>

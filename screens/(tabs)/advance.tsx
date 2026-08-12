@@ -97,8 +97,8 @@ export default function VaultMenuScreen() {
         <ListItem icon="globe" title="Current Affairs" subtitle="Daily news extraction" route="CurrentAffairs" />
         <ListItem icon="list" title="Prelims Unlimited Question Bank" subtitle="Comprehensive MCQ arrays" route="QuestionBank" />
         <ListItem icon="bookmark" title="Saved Articles" subtitle="Your bookmarked reads" route="Articles" />
-        <ListItem icon="folder" title="Raw Notes" subtitle="Document repository" route="RawNotes" />
-        <ListItem icon="cloud-lightning" title="RAG Notes AI" subtitle="Semantic search over notes" route="RagNotes" />
+        <ListItem icon="folder" title="Upload to Cloud" subtitle="Document repository" route="RawNotes" />
+        <ListItem icon="cloud-lightning" title="Query your Database" subtitle="Semantic search over notes" route="RagNotes" />
         <ListItem icon="share-2" title="AI Mindmaps" subtitle="Visual knowledge graphs" route="Mindmaps" />
         <ListItem icon="book-open" title="Notes Tracker" subtitle="Reading progress analytics" route="Notes" badgeCount={notesTrackerBadge} />
         <ListItem icon="database" title="Cloud Data Vault" subtitle="Secure encrypted storage" route="CloudVault" />

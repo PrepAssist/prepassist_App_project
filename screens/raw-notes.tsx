@@ -284,10 +284,9 @@ export default function RawNotesStaging() {
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
 
-
       <View style={styles.header}>
         <Text style={styles.headerTitle}>
-          Raw Notes <Text style={{ color: "#F97316" }}>Staging</Text>
+          Upload to <Text style={{ color: "#F97316" }}>Cloud</Text>
         </Text>
       </View>
 
