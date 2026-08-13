@@ -5,6 +5,7 @@ import Feather from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
 import { auth } from "@/lib/firebase";
 import { useColors } from "@/hooks/useColors";
+import { useAuth } from "@/contexts/AuthContext";
 import ReactNativeHapticFeedback from "react-native-haptic-feedback";
 const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") };
 import { BlurView } from '@react-native-community/blur';
@@ -12,6 +13,7 @@ import { BlurView } from '@react-native-community/blur';
 export default function MoreScreen() {
   const colors = useColors();
   const navigation = useNavigation<any>();
+  const { profile } = useAuth();
   const user = auth.currentUser;
 
   const handleAction = (route: string) => {
@@ -62,11 +64,11 @@ export default function MoreScreen() {
         {/* Profile Card */}
         <View style={[styles.profileCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.avatarWrap}>
-            <Text style={styles.avatarText}>{user?.email?.[0]?.toUpperCase() || "E"}</Text>
+            <Text style={styles.avatarText}>{(profile?.fullName || user?.displayName || user?.email || "E")[0]?.toUpperCase()}</Text>
           </View>
           <View style={styles.profileInfo}>
             <Text style={[styles.profileName, { color: colors.foreground }]}>
-              {user?.displayName || "Explorer"}
+              {profile?.fullName || user?.displayName || "Explorer"}
             </Text>
             <Text style={[styles.profileEmail, { color: colors.mutedForeground }]}>
               {user?.email || "Terminal unlinked"}

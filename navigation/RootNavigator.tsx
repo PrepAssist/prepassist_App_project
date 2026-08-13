@@ -1,5 +1,7 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { useAuth } from '../contexts/AuthContext';
+import ProfileCompletionModal from '../components/ProfileCompletionModal';
 
 import MainTabs from './MainTabs';
 
@@ -58,9 +60,24 @@ const Stack = createNativeStackNavigator();
 
 export default function RootNavigator() {
   usePushNotifications();
+  const { user, profile } = useAuth();
+  const [showModal, setShowModal] = useState(false);
+
+  useEffect(() => {
+    if (user && profile) {
+      if (!profile.phoneNumber || profile.phoneNumber.length < 10 || !profile.fullName) {
+        setShowModal(true);
+      } else {
+        setShowModal(false);
+      }
+    } else {
+      setShowModal(false);
+    }
+  }, [user, profile]);
 
   return (
-    <Stack.Navigator initialRouteName="Index" screenOptions={{ headerShown: false }}>
+    <>
+      <Stack.Navigator initialRouteName="Index" screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Index" component={IndexScreen} />
       <Stack.Screen name="Login" component={LoginScreen} />
       <Stack.Screen name="Onboarding" component={OnboardingScreen} />
@@ -105,5 +122,7 @@ export default function RootNavigator() {
       <Stack.Screen name="VaultChatSession" component={VaultChatSessionScreen} />
       <Stack.Screen name="MainsResultDetail" component={MainsResultDetailScreen} />
     </Stack.Navigator>
+    <ProfileCompletionModal visible={showModal} onComplete={() => setShowModal(false)} />
+    </>
   );
 }

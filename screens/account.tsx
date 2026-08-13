@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, Alert } from "react-native";
+import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, Alert, TextInput } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import Feather from 'react-native-vector-icons/Feather';
 import { auth, db } from "@/lib/firebase";
-import { doc, getDoc, deleteDoc } from "firebase/firestore";
+import { doc, deleteDoc, updateDoc } from "firebase/firestore";
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -15,10 +15,42 @@ export default function AccountScreen() {
   
   const loading = authLoading;
 
+  const [isEditing, setIsEditing] = useState(false);
+  const [fullName, setFullName] = useState(profile?.fullName || "");
+  const [phoneNumber, setPhoneNumber] = useState(profile?.phoneNumber || "");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (profile) {
+      setFullName(profile.fullName || "");
+      setPhoneNumber(profile.phoneNumber || "");
+    }
+  }, [profile]);
+
+  const handleSaveProfile = async () => {
+    if (!fullName.trim() || phoneNumber.length < 10) {
+      Alert.alert("Invalid Data", "Full name and a 10-digit phone number are required.");
+      return;
+    }
+    setSaving(true);
+    try {
+      if (auth.currentUser) {
+        await updateDoc(doc(db, "users", auth.currentUser.uid), {
+          fullName: fullName.trim(),
+          phoneNumber: phoneNumber.trim()
+        });
+      }
+      setIsEditing(false);
+    } catch (e: any) {
+      Alert.alert("Error", "Failed to update profile.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleLogout = async () => {
     try {
       await signOut();
-      // router.dismissAll() equivalent for bare React Navigation is handled by replace
       navigation.replace("Login");
     } catch (error) {
       console.error("Logout failed:", error);
@@ -28,7 +60,7 @@ export default function AccountScreen() {
   const handleDeleteAccount = () => {
     Alert.alert(
       "Delete Account",
-      "Are you sure you want to permanently delete your account? This action cannot be undone and all your synced notes will be lost.",
+      "Are you sure you want to permanently delete your account?",
       [
         { text: "Cancel", style: "cancel" },
         { 
@@ -37,19 +69,14 @@ export default function AccountScreen() {
           onPress: async () => {
             try {
               if (auth.currentUser) {
-                // Delete user document in Firestore
                 await deleteDoc(doc(db, "users", auth.currentUser.uid));
-                // Delete auth user
                 await auth.currentUser.delete();
-                // Logout to clear state
                 await signOut();
-                // router.dismissAll() equivalent for bare React Navigation is handled by replace
                 navigation.replace("Login");
               }
             } catch (error: any) {
-              console.error("Account deletion failed:", error);
               if (error.code === 'auth/requires-recent-login') {
-                 Alert.alert("Action Required", "For security reasons, please log out and log back in before deleting your account.");
+                 Alert.alert("Action Required", "Please log out and log back in.");
               } else {
                  Alert.alert("Error", error.message);
               }
@@ -64,7 +91,7 @@ export default function AccountScreen() {
     return (
       <View style={[styles.root, { backgroundColor: colors.background, justifyContent: "center", alignItems: "center" }]}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={{ color: colors.mutedForeground, marginTop: 16, }}>Decrypting Identity Vector...</Text>
+        <Text style={{ color: colors.mutedForeground, marginTop: 16 }}>Decrypting Identity Vector...</Text>
       </View>
     );
   }
@@ -79,6 +106,58 @@ export default function AccountScreen() {
       </View>
       <View style={styles.content}>
         
+        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+            <Text style={[styles.label, { color: colors.mutedForeground }]}>PERSONAL IDENTIFICATION</Text>
+            {!isEditing ? (
+              <TouchableOpacity onPress={() => setIsEditing(true)}>
+                <Text style={{ fontSize: 12, color: colors.primary, fontFamily: "Inter_700Bold" }}>Edit</Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity onPress={handleSaveProfile} disabled={saving}>
+                {saving ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <Text style={{ fontSize: 12, color: "#10B981", fontFamily: "Inter_700Bold" }}>Save</Text>
+                )}
+              </TouchableOpacity>
+            )}
+          </View>
+
+          <View style={{ marginTop: 12, gap: 12 }}>
+            <View>
+              <Text style={{ fontSize: 10, color: colors.mutedForeground, marginBottom: 4 }}>Full Name</Text>
+              {isEditing ? (
+                <TextInput 
+                  style={[styles.input, { color: colors.foreground, borderColor: colors.border }]}
+                  value={fullName}
+                  onChangeText={setFullName}
+                  placeholder="e.g. Shruti Sharma"
+                  placeholderTextColor={colors.mutedForeground}
+                />
+              ) : (
+                <Text style={[styles.value, { color: colors.foreground, marginTop: 0 }]}>{profile?.fullName || "Not Provided"}</Text>
+              )}
+            </View>
+
+            <View>
+              <Text style={{ fontSize: 10, color: colors.mutedForeground, marginBottom: 4 }}>Phone Number</Text>
+              {isEditing ? (
+                <TextInput 
+                  style={[styles.input, { color: colors.foreground, borderColor: colors.border }]}
+                  value={phoneNumber}
+                  onChangeText={(text) => setPhoneNumber(text.replace(/\D/g, '').slice(0, 10))}
+                  placeholder="9999999999"
+                  keyboardType="numeric"
+                  placeholderTextColor={colors.mutedForeground}
+                />
+              ) : (
+                <Text style={[styles.value, { color: colors.foreground, marginTop: 0 }]}>{profile?.phoneNumber || "Not Provided"}</Text>
+              )}
+            </View>
+          </View>
+        </View>
+
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
            <Text style={[styles.label, { color: colors.mutedForeground }]}>VERIFIED EMAIL VECTOR</Text>
            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 }}>
@@ -116,15 +195,23 @@ export default function AccountScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   header: { padding: 20, borderBottomWidth: 1, borderBottomColor: "rgba(150,150,150,0.1)", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  title: { fontSize: 24, },
+  title: { fontSize: 24, fontFamily: "Inter_900Black" },
   closeBtn: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   content: { flex: 1, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 20, gap: 16 },
   card: { padding: 20, borderRadius: 24, borderWidth: 1 },
-  label: { fontSize: 10, letterSpacing: 1 },
-  value: { fontSize: 16, marginTop: 8 },
-  desc: { fontSize: 13, },
+  label: { fontSize: 10, letterSpacing: 1, fontFamily: "Inter_700Bold" },
+  value: { fontSize: 16, marginTop: 8, fontFamily: "Inter_500Medium" },
+  input: {
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    fontFamily: "Inter_500Medium"
+  },
+  desc: { fontSize: 13, fontFamily: "Inter_400Regular" },
   lockedBtn: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, marginTop: 12, gap: 6 },
-  lockedText: { fontSize: 12, letterSpacing: 0.5 },
+  lockedText: { fontSize: 12, letterSpacing: 0.5, fontFamily: "Inter_700Bold" },
   logoutBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 12, padding: 16, borderRadius: 16, borderWidth: 1, backgroundColor: "rgba(239, 68, 68, 0.05)" },
-  logoutText: { fontSize: 16, color: "#EF4444" }
+  logoutText: { fontSize: 16, color: "#EF4444", fontFamily: "Inter_700Bold" }
 });

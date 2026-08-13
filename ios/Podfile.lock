@@ -1425,7 +1425,7 @@ PODS:
     - nanopb/encode (= 3.30910.0)
   - nanopb/decode (3.30910.0)
   - nanopb/encode (3.30910.0)
-  - NitroIap (15.6.1):
+  - NitroIap (15.6.2):
     - DoubleConversion
     - glog
     - hermes-engine
@@ -3865,7 +3865,7 @@ SPEC CHECKSUMS:
   hermes-engine: 9de51d2f67336348a6cd5b686330e436d1dbd522
   leveldb-library: cc8b8f8e013647a295ad3f8cd2ddf49a6f19be19
   nanopb: fad817b59e0457d11a5dfbde799381cd727c1275
-  NitroIap: 7a4a536303979ce941f606cc388c941fab9d13bb
+  NitroIap: 48d6112ada61c5871a86f0a3ab3b88a1dc804ed3
   NitroModules: 1d2b80c6645e84d41fb71a51fd83f1680427ab3d
   openiap: 15b2c855d1c670d1d7afb765bee781f6d638c18c
   PromisesObjC: 752c3227f599e3467650e47ea36f433eeb10c273
@@ -3955,6 +3955,6 @@ SPEC CHECKSUMS:
   SocketRocket: d4aabe649be1e368d1318fdf28a022d714d65748
   Yoga: 540d185e70a54226d52783e1d6a929a70eb9ecdc
 
-PODFILE CHECKSUM: 5bdfda4551a7c2e2db354f23f180f6a75651481e
+PODFILE CHECKSUM: 7526f4a908eaab86219f59a79843dd7ac5ca9bf6
 
 COCOAPODS: 1.16.2

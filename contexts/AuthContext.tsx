@@ -51,7 +51,7 @@ const ensureUserProfile = async (user: User, name?: string, phone?: string) => {
 
 type AuthState = {
   user: User | null;
-  profile: { credits: number; tier: string; storageLimitBytes?: number; hasCloudNotes?: boolean; isUnlimitedStorage?: boolean; storageUsedBytes?: number } | null;
+  profile: { credits: number; tier: string; storageLimitBytes?: number; hasCloudNotes?: boolean; isUnlimitedStorage?: boolean; storageUsedBytes?: number; fullName?: string; phoneNumber?: string } | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<string | null>;
   signUp: (email: string, password: string, name: string, phone: string) => Promise<string | null>;
@@ -65,7 +65,7 @@ const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<{ credits: number; tier: string; storageLimitBytes?: number; hasCloudNotes?: boolean; isUnlimitedStorage?: boolean; storageUsedBytes?: number } | null>(null);
+  const [profile, setProfile] = useState<{ credits: number; tier: string; storageLimitBytes?: number; hasCloudNotes?: boolean; isUnlimitedStorage?: boolean; storageUsedBytes?: number; fullName?: string; phoneNumber?: string } | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -90,6 +90,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             hasCloudNotes: docSnap.exists() ? docSnap.data().hasCloudNotes : false,
             isUnlimitedStorage: docSnap.exists() ? docSnap.data().isUnlimitedStorage : false,
             storageUsedBytes: docSnap.exists() ? docSnap.data().storageUsedBytes : 0,
+            fullName: docSnap.exists() ? docSnap.data().fullName : undefined,
+            phoneNumber: docSnap.exists() ? docSnap.data().phoneNumber : undefined,
           });
         }, (error: any) => {
           console.error("Failed to sync profile:", error);

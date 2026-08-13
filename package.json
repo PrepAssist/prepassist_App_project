@@ -32,7 +32,7 @@
     "react-native-document-picker": "^9.3.1",
     "react-native-fs": "^2.20.0",
     "react-native-haptic-feedback": "^3.0.0",
-    "react-native-iap": "^15.6.1",
+    "react-native-iap": "^15.6.2",
     "react-native-image-picker": "^8.2.1",
     "react-native-keyboard-controller": "^1.22.2",
     "react-native-linear-gradient": "^2.8.3",
