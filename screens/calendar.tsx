@@ -17,6 +17,7 @@ const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLi
 
 
 import { useApp } from "@/contexts/AppContext";
+import { useNavigation } from '@react-navigation/native';
 import { useColors } from "@/hooks/useColors";
 import { Card, Button, Pill, GradientButton } from "@/components/ui";
 
@@ -38,6 +39,7 @@ const formatDateStr = (year: number, month: number, day: number) => {
 export default function CalendarScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation<any>();
   const { calendarTasks, addCalendarTask, removeCalendarTask, customSubjects } = useApp();
 
   const today = new Date();
@@ -92,7 +94,11 @@ export default function CalendarScreen() {
 
   return (
     <View style={[s.root, { backgroundColor: colors.background, paddingTop: insets.top }]}>
-      
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8 }}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card }}>
+          <Feather name="arrow-left" size={20} color={colors.foreground} />
+        </TouchableOpacity>
+      </View>
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 100 }} showsVerticalScrollIndicator={false}>
 
         <View style={s.header}>

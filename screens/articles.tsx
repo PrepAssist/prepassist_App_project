@@ -30,6 +30,7 @@ import {
   useApp,
 } from "@/contexts/AppContext";
 import { useColors } from "@/hooks/useColors";
+import { useNavigation } from '@react-navigation/native';
 import { notesExtractUrl } from "@/lib/ai";
 
 function getDomain(url: string): string {
@@ -87,6 +88,7 @@ export default function ArticlesScreen() {
     optionalSubject,
   } = useApp();
   const colors = useColors();
+  const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const s = useMemo(() => styles(colors), [colors]);
 
@@ -277,7 +279,7 @@ export default function ArticlesScreen() {
           } else if (extracted || item.content) {
             openExtractModal([item.id], true);
           } else {
-            Linking.openURL(item.url);
+            Linking.openURL(item.url).catch(e => console.error(e));
           }
         }}
         onLongPress={() => handleLongPress(item)}
@@ -296,7 +298,7 @@ export default function ArticlesScreen() {
         <Image
           source={{ uri: getFaviconUrl(item.url) }}
           style={s.favicon}
-          defaultSource={require("@/assets/images/icon.png")}
+          
         />
 
         <View style={s.articleInfo}>
@@ -343,6 +345,9 @@ export default function ArticlesScreen() {
       
       {/* Header */}
       <View style={s.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={[s.backBtn, { backgroundColor: colors.card }]}>
+          <Feather name="arrow-left" size={20} color={colors.foreground} />
+        </TouchableOpacity>
         <View>
           <Text style={[s.headerTitle, { color: colors.foreground }]}>Saved Articles</Text>
           <Text style={[s.headerSub, { color: colors.mutedForeground }]}>
@@ -547,7 +552,7 @@ export default function ArticlesScreen() {
                             <Image
                               source={{ uri: getFaviconUrl(a.url) }}
                               style={s.previewFavicon}
-                              defaultSource={require("@/assets/images/icon.png")}
+                              
                             />
                             <Text
                               style={[s.previewTitle, { color: colors.foreground }]}
@@ -690,7 +695,8 @@ export default function ArticlesScreen() {
 function styles(colors: ReturnType<typeof useColors>) {
   return StyleSheet.create({
     root: { flex: 1 },
-    header: {
+    backBtn: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  header: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",

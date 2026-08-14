@@ -2,14 +2,8 @@ import { Platform } from "react-native";
 import { auth } from "./firebase";
 import { API_BASE_URL } from "./api";
 
-let iapModule: any = null;
-try {
-  if (Platform.OS === 'ios') {
-    iapModule = require('react-native-iap');
-  }
-} catch (e) {
-  console.log('[IAP] StoreKit module unavailable:', e);
-}
+import * as reactNativeIap from 'react-native-iap';
+const iapModule: any = reactNativeIap;
 
 export const IOS_PRODUCTS = {
   PRO: "com.prepassist.pro.monthly",

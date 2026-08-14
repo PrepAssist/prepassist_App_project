@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import Feather from 'react-native-vector-icons/Feather';
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useNavigation } from "@react-navigation/native";
 import ReactNativeHapticFeedback from "react-native-haptic-feedback";
 const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") };
 import { LinearGradient } from 'react-native-linear-gradient';
@@ -85,6 +86,7 @@ const MapNodeVisualizer = ({ node, level = 0, colors }: { node: MindmapNode, lev
 export default function MindmapsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation<any>();
   const { mindmaps, addMindmap, removeMindmap } = useApp();
 
   const [topic, setTopic] = useState("");
@@ -150,6 +152,9 @@ export default function MindmapsScreen() {
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 100 }} showsVerticalScrollIndicator={false}>
         
         <View style={s.header}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, marginBottom: 16 }}>
+            <Feather name="arrow-left" size={20} color={colors.foreground} />
+          </TouchableOpacity>
           <Pill label="Cognitive Topography" icon="share-2" color={colors.accent} background={colors.accent + "1A"} />
           <Text style={[s.title, { color: colors.foreground }]}>
             AI Mindmap <Text style={{ color: colors.accent }}>Engine.</Text>

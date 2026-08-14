@@ -22,7 +22,7 @@ export default function ProfileScreen() {
       if (user) {
         const docSnap = await getDoc(doc(db, "users", user.uid));
         setProfile({
-          name: user.displayName || "Explorer",
+          name: (docSnap.exists() && docSnap.data().fullName) ? docSnap.data().fullName : (user.displayName || "Explorer"),
           email: user.email,
           credits: docSnap.exists() ? docSnap.data().credits : 0,
           tier: docSnap.exists() ? docSnap.data().tier : "free",

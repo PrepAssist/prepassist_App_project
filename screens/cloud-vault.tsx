@@ -10,6 +10,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  TouchableOpacity,
   ScrollView,
   StyleSheet,
   Text,
@@ -24,6 +25,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
+import { useNavigation } from '@react-navigation/native';
 import {
   CloudNote,
   deleteCloudNote,
@@ -104,6 +106,7 @@ export const formatNoteTitle = (title: string) => {
 
 export default function CloudVaultManager() {
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation<any>();
   const { user } = useAuth();
   const colors = useColors();
 
@@ -215,7 +218,11 @@ export default function CloudVaultManager() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8 }}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card }}>
+          <Feather name="arrow-left" size={20} color={colors.foreground} />
+        </TouchableOpacity>
+      </View>
       <FlatList
         data={displayedNotes}
         keyExtractor={(item) => item.id || Math.random().toString()}

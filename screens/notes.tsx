@@ -1245,15 +1245,19 @@ INSTRUCTIONS:
 
       {/* Header */}
       <View style={s.header}>
-        {activeSubject ? (
-          <TouchableOpacity
-            onPress={() => setActiveSubject(null)}
-            style={s.backBtn}
-            hitSlop={8}
-          >
-            <Feather name="arrow-left" size={20} color={"#1e293b"} />
-          </TouchableOpacity>
-        ) : null}
+        <TouchableOpacity
+          onPress={() => {
+            if (activeSubject) {
+              setActiveSubject(null);
+            } else {
+              navigation.goBack();
+            }
+          }}
+          style={s.backBtn}
+          hitSlop={8}
+        >
+          <Feather name="arrow-left" size={20} color={"#1e293b"} />
+        </TouchableOpacity>
         <Text style={s.headerTitle} numberOfLines={1}>
           {activeSubject ?? "Notes Tracker"}
         </Text>

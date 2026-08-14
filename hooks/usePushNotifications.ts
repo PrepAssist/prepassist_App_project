@@ -141,6 +141,8 @@ export function usePushNotifications() {
   useEffect(() => {
     if (!user || Platform.OS === 'web' || !isFirebaseReady()) return;
 
+    // Delay registration slightly to avoid RCTEventEmitter race condition on cold start
+    const startupDelay = setTimeout(() => {
     let unsubscribeNotifee: (() => void) | undefined;
     let unsubscribeOnNotificationOpenedApp: (() => void) | undefined;
     let unsubscribeOnMessage: (() => void) | undefined;
@@ -207,8 +209,8 @@ export function usePushNotifications() {
       try {
         unsubscribeOnMessage = messaging().onMessage(async remoteMessage => {
           console.log('Firebase foreground message received:', remoteMessage);
-          const title = remoteMessage.notification?.title || remoteMessage.data?.title || 'PrepAssist Update';
-          const body = remoteMessage.notification?.body || remoteMessage.data?.body || '';
+          const title = remoteMessage.notification?.title || (remoteMessage.data?.title as string) || 'PrepAssist Update';
+          const body = remoteMessage.notification?.body || (remoteMessage.data?.body as string) || '';
 
           if (title || body) {
             const channelId = await notifee.createChannel({
@@ -238,10 +240,15 @@ export function usePushNotifications() {
       console.warn('Error setting up push notifications:', e);
     }
 
+      return () => {
+        if (unsubscribeNotifee) unsubscribeNotifee();
+        if (unsubscribeOnNotificationOpenedApp) unsubscribeOnNotificationOpenedApp();
+        if (unsubscribeOnMessage) unsubscribeOnMessage();
+      };
+    }, 1500); // 1.5s delay ensures JS bridge is fully ready
+
     return () => {
-      if (unsubscribeNotifee) unsubscribeNotifee();
-      if (unsubscribeOnNotificationOpenedApp) unsubscribeOnNotificationOpenedApp();
-      if (unsubscribeOnMessage) unsubscribeOnMessage();
+      clearTimeout(startupDelay);
     };
   }, [user]);
 }

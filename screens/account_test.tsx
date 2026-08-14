@@ -110,7 +110,9 @@ export default function AccountScreen() {
           <Feather name="x" size={20} color={colors.foreground} />
         </TouchableOpacity>
       </View>
-      <View style={styles.content}>n      </View>n    </SafeAreaView>n  );n}
+      <View style={styles.content}>
+      </View>
+    </SafeAreaView>
   );
 }
 

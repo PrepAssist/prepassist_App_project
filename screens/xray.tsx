@@ -11,6 +11,7 @@ import {
   Alert,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { useNavigation } from "@react-navigation/native";
 import Feather from 'react-native-vector-icons/Feather';
 
 import { LinearGradient } from 'react-native-linear-gradient';
@@ -65,6 +66,7 @@ import cacheManager from "@/lib/cacheManager";
 export default function XRayScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation<any>();
 
   const [selectedFile, setSelectedFile] = useState<{ uri: string; name: string; type: string } | null>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -228,18 +230,23 @@ export default function XRayScreen() {
       
       <ScrollView contentContainerStyle={s.scroll}>
         {/* Header */}
-        <View style={s.header}>
-          <View style={[s.iconBox, { backgroundColor: colors.primary }]}>
-            <Feather name="aperture" size={24} color="#fff" />
-          </View>
-          <View>
-            <View style={s.badgeWrap}>
-              <Text style={s.badgeText}>SMART SCANNER TOOL</Text>
+        <View style={{ paddingHorizontal: 20, paddingTop: 16 }}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, marginBottom: 16 }}>
+            <Feather name="arrow-left" size={20} color={colors.foreground} />
+          </TouchableOpacity>
+          <View style={s.header}>
+            <View style={[s.iconBox, { backgroundColor: colors.primary }]}>
+              <Feather name="aperture" size={24} color="#fff" />
             </View>
-            <Text style={[s.title, { color: colors.foreground }]}>X-Ray Matrix</Text>
-            <Text style={[s.sub, { color: colors.mutedForeground }]}>
-              Upload a snapshot of any textbook page to receive an instant mentorship analysis.
-            </Text>
+            <View style={{ flex: 1 }}>
+              <View style={s.badgeWrap}>
+                <Text style={s.badgeText}>SMART SCANNER TOOL</Text>
+              </View>
+              <Text style={[s.title, { color: colors.foreground }]}>X-Ray Matrix</Text>
+              <Text style={[s.sub, { color: colors.mutedForeground }]}>
+                Upload a snapshot of any textbook page to receive an instant mentorship analysis.
+              </Text>
+            </View>
           </View>
         </View>
 

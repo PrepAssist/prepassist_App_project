@@ -18,6 +18,7 @@ import ReactNativeHapticFeedback from "react-native-haptic-feedback";
 const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") };
 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useNavigation } from "@react-navigation/native";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
@@ -37,6 +38,7 @@ const QUICK_PROMPTS = [
 export default function AIMentorScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation<any>();
   const { user } = useAuth();
   
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -117,7 +119,10 @@ export default function AIMentorScreen() {
     <View style={[s.root, { backgroundColor: colors.background, paddingTop: insets.top }]}>
       
       {/* Header */}
-      <View style={[s.header, { borderBottomColor: colors.border, backgroundColor: colors.card }]}>
+      <View style={[s.header, { borderBottomColor: colors.border, backgroundColor: colors.card, flexDirection: "row", alignItems: "center" }]}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={{ marginRight: 12 }}>
+          <Feather name="arrow-left" size={24} color={colors.foreground} />
+        </TouchableOpacity>
         <View style={s.headerTitleRow}>
           <View style={[s.iconBox, { backgroundColor: colors.primary }]}>
             <Feather name="cpu" size={20} color="#fff" />

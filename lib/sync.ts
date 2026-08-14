@@ -245,7 +245,7 @@ export async function fetchUserArticles(userId: string): Promise<SavedArticle[]>
         id: doc.id,
         title: data.title || data.domain || "Article",
         url: data.url || "",
-        savedAt: data.dateAdded || Date.now(),
+        savedAt: data.dateAdded?.toMillis ? data.dateAdded.toMillis() : (data.dateAdded || Date.now()),
         content,
         extractedAt: data.extractedAt
       });
@@ -269,7 +269,7 @@ export function subscribeUserArticles(userId: string, callback: (articles: Saved
         id: docSnap.id,
         title: data.title || data.domain || "Article",
         url: data.url || "",
-        savedAt: data.dateAdded || Date.now(),
+        savedAt: data.dateAdded?.toMillis ? data.dateAdded.toMillis() : (data.dateAdded || Date.now()),
         content,
         extractedAt: data.extractedAt
       });

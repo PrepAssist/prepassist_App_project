@@ -10,6 +10,13 @@ import { AppRegistry, Platform, LogBox } from 'react-native';
 import App from './App';
 import { name as appName } from './app.json';
 
+// Static imports for native modules to avoid Bridgeless Mode dynamic require deadlocks
+import firebase from '@react-native-firebase/app';
+import messaging from '@react-native-firebase/messaging';
+import notifee, { AndroidImportance, EventType } from '@notifee/react-native';
+
+
+
 LogBox.ignoreLogs(['Excessive number of pending callbacks']);
 
 const _origWarn = console.warn;
@@ -23,57 +30,46 @@ console.warn = (...args) => {
 // Register background handlers at the top-level of index.js for closed-app push notifications
 if (Platform.OS !== 'web') {
   try {
-    const firebase = require('@react-native-firebase/app').default;
-    const messaging = require('@react-native-firebase/messaging').default;
-    
-    // Only register background handler if default Firebase app is initialized
-    if (firebase && firebase.apps && firebase.apps.length > 0) {
-      messaging().setBackgroundMessageHandler(async remoteMessage => {
-        console.log('FCM Background message received in index.js:', remoteMessage);
-        
-        // If data-only notification payload is sent in background, trigger local banner via Notifee
-        if (remoteMessage && remoteMessage.data && remoteMessage.data.title) {
-          try {
-            const notifee = require('@notifee/react-native').default;
-            const AndroidImportance = require('@notifee/react-native').AndroidImportance;
-            const channelId = await notifee.createChannel({
-              id: 'prepassist_v4',
-              name: 'PrepAssist Notifications',
-              importance: AndroidImportance.HIGH,
-              vibration: true,
-            });
+    messaging().setBackgroundMessageHandler(async remoteMessage => {
+      console.log('FCM Background message received in index.js:', remoteMessage);
 
-            await notifee.displayNotification({
-              title: remoteMessage.notification?.title || remoteMessage.data?.title || 'PrepAssist Update',
-              body: remoteMessage.notification?.body || remoteMessage.data?.body || '',
-              android: {
-                channelId,
-                smallIcon: 'ic_notification',
-                largeIcon: 'ic_brand_logo',
-                pressAction: { id: 'default' },
-              },
-              data: remoteMessage.data,
-            });
-          } catch (err) {
-            console.log('Notifee background display notification error:', err);
-          }
+      if (remoteMessage && remoteMessage.data && remoteMessage.data.title) {
+        try {
+          const channelId = await notifee.createChannel({
+            id: 'prepassist_v4',
+            name: 'PrepAssist Notifications',
+            importance: AndroidImportance.HIGH,
+            vibration: true,
+          });
+
+          await notifee.displayNotification({
+            title: remoteMessage.notification?.title || remoteMessage.data?.title || 'PrepAssist Update',
+            body: remoteMessage.notification?.body || remoteMessage.data?.body || '',
+            android: {
+              channelId,
+              smallIcon: 'ic_notification',
+              largeIcon: 'ic_brand_logo',
+              pressAction: { id: 'default' },
+            },
+            data: remoteMessage.data,
+          });
+        } catch (err) {
+          console.log('Notifee background display notification error:', err);
         }
-      });
-    }
-  } catch (e) {
-    // Gracefully ignore background handler registration when Firebase app is not ready
+      }
+    });
+  } catch (bgErr) {
+    console.log('Background message handler registration error:', bgErr);
   }
 
   try {
-    const notifee = require('@notifee/react-native').default;
-    const EventType = require('@notifee/react-native').EventType;
     notifee.onBackgroundEvent(async ({ type, detail }) => {
       if (type === EventType.PRESS) {
         console.log('User tapped notification while app was closed:', detail?.notification);
       }
     });
   } catch (e) {
-    // Gracefully ignore Notifee init error
+    console.log('Notifee onBackgroundEvent registration error:', e);
   }
 }
 

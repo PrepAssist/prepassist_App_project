@@ -57,7 +57,7 @@ react {
 /**
  * Set this to true to Run Proguard on Release builds to minify the Java bytecode.
  */
-def enableProguardInReleaseBuilds = false
+def enableProguardInReleaseBuilds = true
 
 /**
  * The preferred build flavor of JavaScriptCore (JSC)
@@ -82,10 +82,19 @@ android {
         applicationId "com.prepassist.mobile"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 15
-        versionName "1.1.3"
+        versionCode 20
+        versionName "1.1.6"
         missingDimensionStrategy 'store', 'play'
     }
+
+    def localProperties = new Properties()
+    def localPropertiesFile = rootProject.file('local.properties')
+    if (localPropertiesFile.exists()) {
+        localPropertiesFile.withInputStream { stream ->
+            localProperties.load(stream)
+        }
+    }
+
     signingConfigs {
         debug {
             storeFile file('debug.keystore')
@@ -93,10 +102,18 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        release {
+            if (localProperties.getProperty('STORE_FILE')) {
+                storeFile file(localProperties.getProperty('STORE_FILE'))
+                storePassword localProperties.getProperty('STORE_PASSWORD')
+                keyAlias localProperties.getProperty('KEY_ALIAS')
+                keyPassword localProperties.getProperty('KEY_PASSWORD')
+            }
+        }
     }
     packagingOptions {
         jniLibs {
-            useLegacyPackaging = true
+            useLegacyPackaging = false
         }
     }
 
@@ -107,7 +124,7 @@ android {
         release {
             // Caution! In production, you need to generate your own keystore file.
             // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.release
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }
@@ -126,4 +143,3 @@ dependencies {
 }
 
 apply plugin: "com.google.gms.google-services"
-

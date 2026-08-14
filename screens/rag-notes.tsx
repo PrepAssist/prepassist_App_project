@@ -508,7 +508,7 @@ export default function RAGNotesScreen() {
                       backgroundColor: colors.card,
                       flexDirection: 'row',
                       alignItems: 'center',
-                      justify: 'space-between'
+                      justifyContent: 'space-between'
                     }}
                     onPress={() => handleLoadHistory(hist)}
                   >

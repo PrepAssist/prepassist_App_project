@@ -213,6 +213,9 @@ export default function EvaluateMainsScreen() {
       >
         {/* Main Header */}
         <View style={styles.header}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.backButton, { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 }]}>
+            <Feather name="arrow-left" size={20} color={colors.foreground} />
+          </TouchableOpacity>
           <Text style={[styles.heroTitle, { color: colors.foreground }]}>AI Mains Evaluation</Text>
           <Text style={[styles.heroSubtitle, { color: colors.mutedForeground }]}>
             Submit your UPSC answer below. Our advanced pipeline analyzes handwritten texts alongside your personal knowledge vaults.

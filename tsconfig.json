@@ -3,8 +3,19 @@
   "compilerOptions": {
     "baseUrl": ".",
     "paths": {
-      "@/*": ["./*"]
-    }
+      "@/*": [
+        "./*"
+      ]
+    },
+    "skipLibCheck": true,
+    "lib": [
+      "es2020",
+      "dom"
+    ]
   },
-  "exclude": ["node_modules", "ios", "android"]
+  "exclude": [
+    "node_modules",
+    "ios",
+    "android"
+  ]
 }

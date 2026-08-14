@@ -11,6 +11,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import Feather from 'react-native-vector-icons/Feather';
 import { LinearGradient } from 'react-native-linear-gradient';
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useNavigation } from "@react-navigation/native";
 
 import { useApp } from "@/contexts/AppContext";
 import { useColors } from "@/hooks/useColors";
@@ -21,6 +22,7 @@ const { width } = Dimensions.get("window");
 export default function ProgressScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation<any>();
   const { quizzes } = useApp();
 
   const [activeFilter, setActiveFilter] = useState<string>("All Sources");
@@ -58,6 +60,9 @@ export default function ProgressScreen() {
       <ScrollView contentContainerStyle={[s.scroll, { paddingBottom: insets.bottom + 40 }]} showsVerticalScrollIndicator={false}>
         
         <View style={s.header}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, marginBottom: 16 }}>
+            <Feather name="arrow-left" size={20} color={colors.foreground} />
+          </TouchableOpacity>
           <Pill label="Performance Telemetry" icon="activity" color={colors.accent} background={colors.accent + "1A"} />
           <Text style={[s.title, { color: colors.foreground }]}>
             Cumulative <Text style={{ color: colors.accent }}>Progress.</Text>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { Platform } from 'react-native';
 import { useAuth } from '../contexts/AuthContext';
 import ProfileCompletionModal from '../components/ProfileCompletionModal';
 
@@ -59,21 +60,28 @@ const screensMap: Record<string, any> = {
 const Stack = createNativeStackNavigator();
 
 export default function RootNavigator() {
+  const auth = useAuth();
   usePushNotifications();
-  const { user, profile } = useAuth();
+  const { user, profile, loading } = useAuth();
   const [showModal, setShowModal] = useState(false);
 
   useEffect(() => {
+    let timeout: NodeJS.Timeout;
+    if (loading) {
+      setShowModal(false);
+      return;
+    }
     if (user && profile) {
       if (!profile.phoneNumber || profile.phoneNumber.length < 10 || !profile.fullName) {
-        setShowModal(true);
+        timeout = setTimeout(() => setShowModal(true), 1500);
       } else {
         setShowModal(false);
       }
     } else {
       setShowModal(false);
     }
-  }, [user, profile]);
+    return () => clearTimeout(timeout);
+  }, [user, profile, loading]);
 
   return (
     <>
@@ -84,42 +92,42 @@ export default function RootNavigator() {
       <Stack.Screen name="VerifyEmail" component={VerifyEmailScreen} />
       
       {/* Tabs */}
-      <Stack.Screen name="Tabs" component={MainTabs} />
+      <Stack.Screen name="Tabs" component={MainTabs} options={{ gestureEnabled: Platform.OS === 'ios' ? false : true }} />
       
-      {/* Other Screens */}
+      {/* Other Screens - gestureEnabled: false prevents accidental swipe-back on scroll screens */}
       <Stack.Screen name="Account" component={AccountScreen} />
       <Stack.Screen name="AiMentor" component={AiMentorScreen} />
       <Stack.Screen name="AiPrelims" component={AiPrelimsScreen} />
-      <Stack.Screen name="Articles" component={ArticlesScreen} />
-      <Stack.Screen name="Calendar" component={CalendarScreen} />
-      <Stack.Screen name="CloudVault" component={CloudVaultScreen} />
+      <Stack.Screen name="Articles" component={ArticlesScreen} options={{ gestureEnabled: Platform.OS === 'ios' ? false : true }} />
+      <Stack.Screen name="Calendar" component={CalendarScreen} options={{ gestureEnabled: Platform.OS === 'ios' ? false : true }} />
+      <Stack.Screen name="CloudVault" component={CloudVaultScreen} options={{ gestureEnabled: Platform.OS === 'ios' ? false : true }} />
       <Stack.Screen name="CreditLedger" component={CreditLedgerScreen} />
-      <Stack.Screen name="CurrentAffairs" component={CurrentAffairsScreen} />
+      <Stack.Screen name="CurrentAffairs" component={CurrentAffairsScreen} options={{ gestureEnabled: Platform.OS === 'ios' ? false : true }} />
       <Stack.Screen name="Courses" component={CoursesScreen} />
-      <Stack.Screen name="EvaluateMains" component={EvaluateMainsScreen} />
-      <Stack.Screen name="MainsBank" component={MainsBankScreen} />
-      <Stack.Screen name="Mindmaps" component={MindmapsScreen} />
-      <Stack.Screen name="Notes" component={NotesScreen} />
+      <Stack.Screen name="EvaluateMains" component={EvaluateMainsScreen} options={{ gestureEnabled: Platform.OS === 'ios' ? false : true }} />
+      <Stack.Screen name="MainsBank" component={MainsBankScreen} options={{ gestureEnabled: Platform.OS === 'ios' ? false : true }} />
+      <Stack.Screen name="Mindmaps" component={MindmapsScreen} options={{ gestureEnabled: Platform.OS === 'ios' ? false : true }} />
+      <Stack.Screen name="Notes" component={NotesScreen} options={{ gestureEnabled: Platform.OS === 'ios' ? false : true }} />
       <Stack.Screen name="PaymentSuccess" component={PaymentSuccessScreen} />
       <Stack.Screen name="Payments" component={PaymentsScreen} />
-      <Stack.Screen name="PdfQuiz" component={PdfQuizScreen} />
+      <Stack.Screen name="PdfQuiz" component={PdfQuizScreen} options={{ gestureEnabled: Platform.OS === 'ios' ? false : true }} />
       <Stack.Screen name="Pricing" component={PricingScreen} />
       <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
       <Stack.Screen name="Profile" component={ProfileScreen} />
-      <Stack.Screen name="Progress" component={ProgressScreen} />
-      <Stack.Screen name="QuestionBank" component={QuestionBankScreen} />
-      <Stack.Screen name="QuizSession" component={QuizSessionScreen} />
-      <Stack.Screen name="RagNotes" component={RagNotesScreen} />
-      <Stack.Screen name="RawNotes" component={RawNotesScreen} />
+      <Stack.Screen name="Progress" component={ProgressScreen} options={{ gestureEnabled: Platform.OS === 'ios' ? false : true }} />
+      <Stack.Screen name="QuestionBank" component={QuestionBankScreen} options={{ gestureEnabled: Platform.OS === 'ios' ? false : true }} />
+      <Stack.Screen name="QuizSession" component={QuizSessionScreen} options={{ gestureEnabled: Platform.OS === 'ios' ? false : true }} />
+      <Stack.Screen name="RagNotes" component={RagNotesScreen} options={{ gestureEnabled: Platform.OS === 'ios' ? false : true }} />
+      <Stack.Screen name="RawNotes" component={RawNotesScreen} options={{ gestureEnabled: Platform.OS === 'ios' ? false : true }} />
       <Stack.Screen name="Settings" component={SettingsScreen} />
       <Stack.Screen name="Telemetry" component={TelemetryScreen} />
       <Stack.Screen name="TermsAndConditions" component={TermsAndConditionsScreen} />
       <Stack.Screen name="Transmissions" component={TransmissionsScreen} />
       <Stack.Screen name="Upgrade" component={UpgradeScreen} />
       <Stack.Screen name="Version" component={VersionScreen} />
-      <Stack.Screen name="WeakAreas" component={WeakAreasScreen} />
-      <Stack.Screen name="Xray" component={XrayScreen} />
-      <Stack.Screen name="VaultChatSession" component={VaultChatSessionScreen} />
+      <Stack.Screen name="WeakAreas" component={WeakAreasScreen} options={{ gestureEnabled: Platform.OS === 'ios' ? false : true }} />
+      <Stack.Screen name="Xray" component={XrayScreen} options={{ gestureEnabled: Platform.OS === 'ios' ? false : true }} />
+      <Stack.Screen name="VaultChatSession" component={VaultChatSessionScreen} options={{ gestureEnabled: Platform.OS === 'ios' ? false : true }} />
       <Stack.Screen name="MainsResultDetail" component={MainsResultDetailScreen} />
     </Stack.Navigator>
     <ProfileCompletionModal visible={showModal} onComplete={() => setShowModal(false)} />

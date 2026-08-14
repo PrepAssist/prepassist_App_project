@@ -169,8 +169,11 @@ export default function HomeScreen() {
       if (Platform.OS !== "android") return;
 
       const onBackPress = () => {
-        BackHandler.exitApp();
-        return true;
+        if (navigation.isFocused() && !navigation.canGoBack()) {
+          BackHandler.exitApp();
+          return true;
+        }
+        return false;
       };
 
       const subscription = BackHandler.addEventListener(
@@ -179,7 +182,7 @@ export default function HomeScreen() {
       );
 
       return () => subscription.remove();
-    }, [])
+    }, [navigation])
   );
 
   const stats = useMemo(() => {

@@ -11,6 +11,7 @@ import {
   StyleSheet,
   Text,
   View,
+  TouchableOpacity,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -251,15 +252,22 @@ export default function WeakAreasScreen() {
 
   if (!completed.length) {
     return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: colors.background,
-          alignItems: "center",
-          justifyContent: "center",
-          paddingHorizontal: 32,
-        }}
-      >
+      <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}>
+        <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 20, paddingVertical: 12 }}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, marginRight: 12 }}>
+            <Feather name="arrow-left" size={20} color={colors.foreground} />
+          </TouchableOpacity>
+          <Text style={{ fontSize: 24, fontWeight: '800', color: colors.foreground }}>Weak Areas</Text>
+        </View>
+        <View
+          style={{
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
+            paddingHorizontal: 32,
+            marginTop: -60,
+          }}
+        >
         <View
           style={{
             width: 72,
@@ -296,20 +304,29 @@ export default function WeakAreasScreen() {
           have enough data to spot patterns.
         </Text>
       </View>
+      </View>
     );
   }
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: colors.background }}
-      contentContainerStyle={{
-        paddingHorizontal: 20,
-        paddingBottom: insets.bottom + 32,
-        paddingTop: 16,
-      }}
-      showsVerticalScrollIndicator={false}
-    >
-      {/* Summary strip */}
+    <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}>
+      {/* Header */}
+      <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 20, paddingVertical: 12 }}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, marginRight: 12 }}>
+          <Feather name="arrow-left" size={20} color={colors.foreground} />
+        </TouchableOpacity>
+        <Text style={{ fontSize: 24, fontWeight: '800', color: colors.foreground }}>Weak Areas</Text>
+      </View>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingBottom: insets.bottom + 32,
+          paddingTop: 8,
+        }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Summary strip */}
       <View style={styles.summaryRow}>
         <View style={[styles.summaryCell, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={{ color: colors.mutedForeground, fontSize: 11, letterSpacing: 0.5 }}>
@@ -468,7 +485,8 @@ export default function WeakAreasScreen() {
           />
         </View>
       )}
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 

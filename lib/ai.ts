@@ -3,7 +3,7 @@ import { Platform } from "react-native";
 import * as LegacyFileSystem from 'react-native-fs';
 import { auth } from "./firebase";
 import { getFunctions, httpsCallable } from "firebase/functions";
-import { evaluateMainsAPI, extractQuizAPI_RN, extractQuizJSON_RN, notesExtractUrlAPI, processNewspaperAPI, API_BASE_URL, prepareFileForUpload, WEBSITE_BASE_URL } from "./api";
+import { evaluateMainsAPI, extractQuizAPI_RN, extractQuizJSON_RN, notesExtractUrlAPI, processNewspaperAPI, API_BASE_URL, prepareFileForUpload, WEBSITE_BASE_URL, notesGenerateAPI } from "./api";
 
 import type { QuizQuestion } from "@/contexts/AppContext";
 

@@ -2,7 +2,7 @@ import Feather from 'react-native-vector-icons/Feather';
 
 import { useRoute, useNavigation } from '@react-navigation/native';
 import React, { useMemo } from "react";
-import { ScrollView, StyleSheet, Text, View, Image } from "react-native";
+import { ScrollView, StyleSheet, Text, View, Image, TouchableOpacity } from "react-native";
 
 import { Card, Pill, ProgressBar } from "@/components/ui";
 import { useApp } from "@/contexts/AppContext";
@@ -18,6 +18,7 @@ const RUBRIC_LABELS: Record<string, string> = {
 
 export default function MainsResultScreen() {
   const colors = useColors();
+  const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const id = route.params?.id;
   const { evaluations } = useApp();
@@ -25,15 +26,13 @@ export default function MainsResultScreen() {
 
   if (!e) {
     return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: colors.background,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <Text style={{ color: colors.mutedForeground }}>Evaluation not found.</Text>
+      <View style={{ flex: 1, backgroundColor: colors.background, paddingHorizontal: 20, paddingTop: 40 }}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, marginBottom: 16 }}>
+          <Feather name="arrow-left" size={20} color={colors.foreground} />
+        </TouchableOpacity>
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", marginTop: -60 }}>
+          <Text style={{ color: colors.mutedForeground }}>Evaluation not found.</Text>
+        </View>
       </View>
     );
   }
@@ -45,12 +44,18 @@ export default function MainsResultScreen() {
     pct >= 65 ? colors.success : pct >= 50 ? colors.warning : colors.destructive;
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: colors.background }}
-      contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 16 }}
-      showsVerticalScrollIndicator={false}
-    >
-      {/* Score hero */}
+    <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: 30 }}>
+      <View style={{ paddingHorizontal: 20, paddingVertical: 12 }}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
+          <Feather name="arrow-left" size={20} color={colors.foreground} />
+        </TouchableOpacity>
+      </View>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 16 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Score hero */}
       <Card>
         <View style={{ alignItems: "center", paddingVertical: 12 }}>
           <Pill
@@ -283,7 +288,8 @@ export default function MainsResultScreen() {
           {e.modelAnswerHint}
         </Text>
       </Card>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 

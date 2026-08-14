@@ -13,6 +13,7 @@ import {
   TextInput,
   View,
   KeyboardAvoidingView,
+  TouchableOpacity,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -31,6 +32,7 @@ const SUGGESTIONS = [
 export default function VaultChatScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const id = route.params?.id;
   const { documents, chats, addChatMessage, updateChatMessage } = useApp();
@@ -93,15 +95,15 @@ export default function VaultChatScreen() {
 
   if (!doc) {
     return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: colors.background,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <Text style={{ color: colors.mutedForeground }}>Document not found.</Text>
+      <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}>
+        <View style={{ paddingHorizontal: 20, paddingVertical: 12 }}>
+          <TouchableOpacity onPress={() => navigation.goBack()}>
+            <Feather name="arrow-left" size={24} color={colors.foreground} />
+          </TouchableOpacity>
+        </View>
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", marginTop: -60 }}>
+          <Text style={{ color: colors.mutedForeground }}>Document not found.</Text>
+        </View>
       </View>
     );
   }
@@ -111,9 +113,12 @@ export default function VaultChatScreen() {
       <View
         style={[
           styles.docHeader,
-          { borderBottomColor: colors.border },
+          { borderBottomColor: colors.border, paddingTop: insets.top + 10 },
         ]}
       >
+        <TouchableOpacity onPress={() => navigation.goBack()} style={{ marginRight: 8 }}>
+          <Feather name="arrow-left" size={24} color={colors.foreground} />
+        </TouchableOpacity>
         <View
           style={[
             styles.docIcon,

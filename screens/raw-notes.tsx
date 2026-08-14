@@ -260,7 +260,13 @@ export default function RawNotesStaging() {
 
   if (!hasAccess) {
     return (
-      <View style={[styles.container, { paddingTop: insets.top, justifyContent: 'center', alignItems: 'center', padding: 20 }]}>
+      <View style={[styles.container, { paddingTop: insets.top }]}>
+        <View style={styles.header}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+            <Feather name="arrow-left" size={24} color="#2A2A2A" />
+          </TouchableOpacity>
+        </View>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, marginTop: -40 }}>
 
         <View style={{ backgroundColor: '#ffffff', padding: 30, borderRadius: 24, alignItems: 'center', width: '100%', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 8, elevation: 3, borderWidth: 1, borderColor: '#e2e8f0' }}>
           <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: '#f8fafc', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
@@ -277,6 +283,7 @@ export default function RawNotesStaging() {
             <Text style={{ color: '#ffffff', fontWeight: '700', fontSize: 16 }}>Unlock for ₹199</Text>
           </TouchableOpacity>
         </View>
+        </View>
       </View>
     );
   }
@@ -285,6 +292,9 @@ export default function RawNotesStaging() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
 
       <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+          <Feather name="arrow-left" size={24} color="#2A2A2A" />
+        </TouchableOpacity>
         <Text style={styles.headerTitle}>
           Upload to <Text style={{ color: "#F97316" }}>Cloud</Text>
         </Text>

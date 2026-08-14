@@ -113,32 +113,46 @@ export async function xrayProcessFileAPI(fileUri: string, fileName: string, mime
     
     const fileExt = fileName.split('.').pop() || 'jpg';
     
-    // Fetch file blob
-    const response = await fetch(fileUri);
-    const blob = await response.blob();
+    // FIX: Use RNFS to get a safe local file:// URI, then read as blob via XHR.
+    // XHR natively handles file:// URIs in release APK — unlike fetch().blob() which needs Metro.
+    // Uses the web Firebase SDK so auth state is shared correctly.
+    const safeUri = await prepareFileForUpload(fileUri, fileName);
+    const blob = await new Promise<Blob>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.onload = () => resolve(xhr.response);
+        xhr.onerror = () => reject(new Error('XHR failed to read file: ' + safeUri));
+        xhr.responseType = 'blob';
+        xhr.open('GET', safeUri, true);
+        xhr.send();
+    });
 
-    // Upload to Firebase Storage
+    // Upload to Firebase Storage using web SDK (shares auth with the rest of the app)
     const storageRef = ref(storage, `xray-uploads/${userId}/${displaySubject}/${jobId}.${fileExt}`);
-    const metadata = {
-        contentType: mimeType,
-    };
-    const uploadTask = uploadBytesResumable(storageRef, blob, metadata);
-
-    await new Promise((resolve, reject) => {
-        uploadTask.on('state_changed', null, error => reject(error), () => resolve(true));
+    const uploadTask = uploadBytesResumable(storageRef, blob, { contentType: mimeType });
+    await new Promise<void>((resolve, reject) => {
+        uploadTask.on('state_changed', null, error => reject(error), () => resolve());
     });
 
     // Wait for the Firebase Cloud Function to process and return results via Firestore
+    // FIX: Added 90-second timeout — without it the Promise hangs forever if Cloud Function fails
     const data = await new Promise<any>((resolve, reject) => {
-        const unsubscribe = onSnapshot(doc(db, 'xray_jobs', jobId), (docSnap) => {
+        let unsubscribe: () => void;
+        const timeout = setTimeout(() => {
+            unsubscribe?.();
+            reject(new Error('X-Ray analysis timed out (4 min). Try with a single page photo instead of a full book PDF.'));
+        }, 240000);
+
+        unsubscribe = onSnapshot(doc(db, 'xray_jobs', jobId), (docSnap) => {
             if (docSnap.exists()) {
                 const jobData = docSnap.data();
                 if (jobData.status === 'COMPLETE') {
+                    clearTimeout(timeout);
                     unsubscribe();
                     resolve(jobData.results);
                 } else if (jobData.status === 'FAILED') {
+                    clearTimeout(timeout);
                     unsubscribe();
-                    reject(new Error(jobData.error || "Agent Engine failed in Cloud Function"));
+                    reject(new Error(jobData.error || 'Agent Engine failed in Cloud Function'));
                 }
             }
         });

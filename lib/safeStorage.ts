@@ -2,12 +2,8 @@ import { Platform } from 'react-native';
 
 const memoryStore = new Map<string, string>();
 
-let rawAsyncStorage: any = null;
-try {
-  rawAsyncStorage = require('@react-native-async-storage/async-storage').default;
-} catch (e) {
-  console.log('AsyncStorage native module load failed, using in-memory store:', e);
-}
+import AsyncStorage from '@react-native-async-storage/async-storage';
+const rawAsyncStorage: any = AsyncStorage;
 
 const safeStorage = {
   getItem: async (key: string): Promise<string | null> => {
