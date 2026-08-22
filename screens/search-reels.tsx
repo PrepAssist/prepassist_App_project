@@ -43,10 +43,13 @@ export default function SearchReelsScreen() {
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
-    const q = query(collection(db, 'reels'), orderBy('createdAt', 'desc'));
-    
-    const unsubscribe = onSnapshot(q, (snapshot) => {
+    const unsubscribe = onSnapshot(collection(db, 'reels'), (snapshot) => {
       const fetchedReels = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Reel[];
+      fetchedReels.sort((a, b) => {
+        const timeA = a.createdAt?.toMillis?.() || (a.createdAt?.seconds ? a.createdAt.seconds * 1000 : (typeof a.createdAt === 'number' ? a.createdAt : 0));
+        const timeB = b.createdAt?.toMillis?.() || (b.createdAt?.seconds ? b.createdAt.seconds * 1000 : (typeof b.createdAt === 'number' ? b.createdAt : 0));
+        return timeB - timeA;
+      });
       setAllReels(fetchedReels);
       setLoading(false);
     }, (error) => {

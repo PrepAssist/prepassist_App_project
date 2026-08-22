@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, Dimensions, ActivityIndicator } from 'react-native';
-import { collection, query, orderBy, limit, getDocs } from 'firebase/firestore';
+import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useColors } from '../hooks/useColors';
 import Feather from 'react-native-vector-icons/Feather';
@@ -19,19 +19,21 @@ export default function ReelsCarousel() {
   const navigation = useNavigation<any>();
 
   useEffect(() => {
-    async function fetchReels() {
-      try {
-        const q = query(collection(db, 'reels'), orderBy('createdAt', 'desc'), limit(5));
-        const snapshot = await getDocs(q);
-        const fetchedReels = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        setReels(fetchedReels);
-      } catch (error) {
-        console.error('Error fetching reels:', error);
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchReels();
+    const unsubscribe = onSnapshot(collection(db, 'reels'), (snapshot) => {
+      const fetchedReels = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as any[];
+      fetchedReels.sort((a, b) => {
+        const timeA = a.createdAt?.toMillis?.() || (a.createdAt?.seconds ? a.createdAt.seconds * 1000 : (typeof a.createdAt === 'number' ? a.createdAt : 0));
+        const timeB = b.createdAt?.toMillis?.() || (b.createdAt?.seconds ? b.createdAt.seconds * 1000 : (typeof b.createdAt === 'number' ? b.createdAt : 0));
+        return timeB - timeA;
+      });
+      setReels(fetchedReels.slice(0, 5));
+      setLoading(false);
+    }, (error) => {
+      console.error('Error subscribing to reels in real-time:', error);
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
   }, []);
 
   if (loading) {
