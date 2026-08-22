@@ -248,7 +248,7 @@ function parsePythonLiteralToMarkdown(raw: string): string {
     while ((match = pairRegex.exec(text)) !== null) {
       const key = (match[1] !== undefined ? match[1] : match[2]).replace(/\\'/g, "'");
       const valStr = match[3] !== undefined ? match[3] : (match[4] !== undefined ? match[4] : match[5]);
-      
+
       if (!valStr) continue;
 
       if (key.toLowerCase() !== 'notes' && key.toLowerCase() !== 'description') {
@@ -1245,19 +1245,21 @@ INSTRUCTIONS:
 
       {/* Header */}
       <View style={s.header}>
-        <TouchableOpacity
-          onPress={() => {
-            if (activeSubject) {
-              setActiveSubject(null);
-            } else {
-              navigation.goBack();
-            }
-          }}
-          style={s.backBtn}
-          hitSlop={8}
-        >
-          <Feather name="arrow-left" size={20} color={"#1e293b"} />
-        </TouchableOpacity>
+        {(Platform.OS !== 'ios' || !!activeSubject) && (
+          <TouchableOpacity
+            onPress={() => {
+              if (activeSubject) {
+                setActiveSubject(null);
+              } else {
+                navigation.goBack();
+              }
+            }}
+            style={s.backBtn}
+            hitSlop={8}
+          >
+            <Feather name="arrow-left" size={20} color={"#1e293b"} />
+          </TouchableOpacity>
+        )}
         <Text style={s.headerTitle} numberOfLines={1}>
           {activeSubject ?? "Notes Tracker"}
         </Text>

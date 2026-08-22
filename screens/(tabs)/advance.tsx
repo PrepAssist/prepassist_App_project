@@ -6,8 +6,6 @@ import { useNavigation } from '@react-navigation/native';
 import { useColors } from "@/hooks/useColors";
 import ReactNativeHapticFeedback from "react-native-haptic-feedback";
 const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") };
-import { doc, onSnapshot, query, collection, where } from "firebase/firestore";
-import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { useApp } from "@/contexts/AppContext";
 
@@ -15,31 +13,20 @@ export default function VaultMenuScreen() {
   const colors = useColors();
   const navigation = useNavigation<any>();
   const { user, profile } = useAuth();
-  const { customSubjects, optionalSubject } = useApp();
-  const [unreadNotesMap, setUnreadNotesMap] = useState<any[]>([]);
-
-  useEffect(() => {
-     if (!user?.uid) return;
-     const q = query(collection(db, "cloud_notes"), where("userId", "==", user.uid), where("isStaged", "==", false), where("hasUpdates", "==", true));
-     const unsub = onSnapshot(q, (snap) => {
-         const arr: any[] = [];
-         snap.forEach(d => arr.push(d.data()));
-         setUnreadNotesMap(arr);
-     });
-     return () => unsub();
-  }, [user?.uid]);
+  const { customSubjects, optionalSubject, trackerNotes } = useApp();
 
   const notesTrackerBadge = useMemo(() => {
      let count = 0;
      const coreSubjects = ["Polity", "History", "Geography", "Economy", "Environment", "Art & Culture", "Science & Tech"];
      const validSubjects = [...coreSubjects, ...(customSubjects || []), optionalSubject].filter(Boolean);
 
-     unreadNotesMap.forEach(n => {
+     (trackerNotes || []).forEach(n => {
+        if (!n.hasUpdates || n.isStaged) return;
         if (!validSubjects.includes(n.subject)) return;
         count += 1;
      });
      return count;
-  }, [unreadNotesMap, customSubjects, optionalSubject]);
+  }, [trackerNotes, customSubjects, optionalSubject]);
 
   const handleAction = (route: string) => {
     Haptics.impactAsync();

@@ -152,9 +152,11 @@ export default function MindmapsScreen() {
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 100 }} showsVerticalScrollIndicator={false}>
         
         <View style={s.header}>
+          {Platform.OS !== 'ios' && (
           <TouchableOpacity onPress={() => navigation.goBack()} style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, marginBottom: 16 }}>
             <Feather name="arrow-left" size={20} color={colors.foreground} />
           </TouchableOpacity>
+          )}
           <Pill label="Cognitive Topography" icon="share-2" color={colors.accent} background={colors.accent + "1A"} />
           <Text style={[s.title, { color: colors.foreground }]}>
             AI Mindmap <Text style={{ color: colors.accent }}>Engine.</Text>

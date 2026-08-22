@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { 
   View, 
   Text, 
@@ -7,7 +7,7 @@ import {
   ActivityIndicator, 
   Platform 
 } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute } from "@react-navigation/native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import useColors from "@/hooks/useColors";
 import Feather from 'react-native-vector-icons/Feather';
@@ -26,6 +26,13 @@ const Haptics = {
 export default function CoursesScreen() {
   const colors = useColors();
   const navigation = useNavigation();
+  const route = useRoute<any>();
+  const targetUrl = route.params?.targetUrl;
+  const customTitle = route.params?.title;
+
+  const webViewRef = useRef<any>(null);
+  const hasNavigatedToTarget = useRef(false);
+
   const [loadingToken, setLoadingToken] = useState(true);
   const [token, setToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -63,19 +70,22 @@ export default function CoursesScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={["top", "left", "right"]}>
       {/* Header */}
       <View style={[styles.header, { borderBottomColor: colors.border, backgroundColor: colors.card }]}>
+        {Platform.OS !== 'ios' && (
         <TouchableOpacity 
           style={[styles.headerButton, { backgroundColor: colors.muted }]} 
           onPress={() => navigation.goBack()}
         >
           <Feather name="arrow-left" size={20} color={colors.foreground} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: colors.foreground }]}>Learning Hub</Text>
+        )}
+        <Text style={[styles.headerTitle, { color: colors.foreground }]}>{customTitle || "Learning Hub"}</Text>
         <TouchableOpacity 
           style={[styles.headerButton, { backgroundColor: colors.muted }]} 
           onPress={() => {
             if (token) {
               const temp = token;
               setToken(null);
+              hasNavigatedToTarget.current = false;
               setTimeout(() => setToken(temp), 50);
             }
           }}
@@ -121,23 +131,32 @@ export default function CoursesScreen() {
         ) : (
           token && (
             <WebView
+              ref={webViewRef}
               source={{
                 uri: "https://learn.prepassist.in/sso/login",
                 method: "POST",
                 headers: {
                   "Content-Type": "application/x-www-form-urlencoded",
                 },
-                body: `firebase_token=${encodeURIComponent(token)}`,
+                body: `firebase_token=${encodeURIComponent(token)}${targetUrl ? `&redirect=${encodeURIComponent(targetUrl)}&redirect_to=${encodeURIComponent(targetUrl)}&return_to=${encodeURIComponent(targetUrl)}` : ''}`,
               }}
               style={{ flex: 1, backgroundColor: colors.background }}
               javaScriptEnabled={true}
               domStorageEnabled={true}
               startInLoadingState={true}
+              onNavigationStateChange={(navState) => {
+                if (targetUrl && navState.url && navState.url.includes('learn.prepassist.in') && !hasNavigatedToTarget.current) {
+                  if (!navState.url.includes('sso/login') && !navState.url.includes(targetUrl.replace('https://learn.prepassist.in', ''))) {
+                    hasNavigatedToTarget.current = true;
+                    webViewRef.current?.injectJavaScript(`window.location.href = "${targetUrl}"; true;`);
+                  }
+                }
+              }}
               renderLoading={() => (
                 <View style={[StyleSheet.absoluteFill, styles.webViewLoader, { backgroundColor: colors.background }]}>
                   <ActivityIndicator size="large" color={colors.primary} />
                   <Text style={[styles.statusText, { color: colors.mutedForeground, marginTop: 12 }]}>
-                    Loading Learning Hub...
+                    Loading {customTitle || "Learning Hub"}...
                   </Text>
                 </View>
               )}

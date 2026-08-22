@@ -2,7 +2,7 @@ import Feather from 'react-native-vector-icons/Feather';
 
 import { useRoute, useNavigation } from '@react-navigation/native';
 import React, { useMemo } from "react";
-import { ScrollView, StyleSheet, Text, View, Image, TouchableOpacity } from "react-native";
+import { Platform, ScrollView, StyleSheet, Text, View, Image, TouchableOpacity } from "react-native";
 
 import { Card, Pill, ProgressBar } from "@/components/ui";
 import { useApp } from "@/contexts/AppContext";
@@ -27,9 +27,11 @@ export default function MainsResultScreen() {
   if (!e) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.background, paddingHorizontal: 20, paddingTop: 40 }}>
+        {Platform.OS !== 'ios' && (
         <TouchableOpacity onPress={() => navigation.goBack()} style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, marginBottom: 16 }}>
           <Feather name="arrow-left" size={20} color={colors.foreground} />
         </TouchableOpacity>
+        )}
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", marginTop: -60 }}>
           <Text style={{ color: colors.mutedForeground }}>Evaluation not found.</Text>
         </View>
@@ -37,7 +39,15 @@ export default function MainsResultScreen() {
     );
   }
 
-  const pct = (e.totalScore / e.maxScore) * 100;
+  const safeMax = e.maxScore || 100;
+  let displayScore = e.totalScore;
+  if (Number.isNaN(displayScore) || displayScore == null) {
+    displayScore = 0;
+  } else if (safeMax !== 100 && safeMax > 0) {
+    displayScore = Math.round((displayScore / safeMax) * 100);
+  }
+
+  const pct = displayScore;
   const grade =
     pct >= 75 ? "A" : pct >= 65 ? "B+" : pct >= 55 ? "B" : pct >= 45 ? "C" : "D";
   const gradeColor =
@@ -46,9 +56,11 @@ export default function MainsResultScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: 30 }}>
       <View style={{ paddingHorizontal: 20, paddingVertical: 12 }}>
+        {Platform.OS !== 'ios' && (
         <TouchableOpacity onPress={() => navigation.goBack()} style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
           <Feather name="arrow-left" size={20} color={colors.foreground} />
         </TouchableOpacity>
+        )}
       </View>
       <ScrollView
         style={{ flex: 1 }}
@@ -72,7 +84,7 @@ export default function MainsResultScreen() {
                 lineHeight: 64,
               }}
             >
-              {e.totalScore}
+              {displayScore}
             </Text>
             <Text
               style={{
@@ -81,7 +93,7 @@ export default function MainsResultScreen() {
                 marginBottom: 10,
               }}
             >
-              / {e.maxScore}
+              / 100
             </Text>
           </View>
           <View

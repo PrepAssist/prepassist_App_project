@@ -345,9 +345,11 @@ export default function ArticlesScreen() {
       
       {/* Header */}
       <View style={s.header}>
+        {Platform.OS !== 'ios' && (
         <TouchableOpacity onPress={() => navigation.goBack()} style={[s.backBtn, { backgroundColor: colors.card }]}>
           <Feather name="arrow-left" size={20} color={colors.foreground} />
         </TouchableOpacity>
+        )}
         <View>
           <Text style={[s.headerTitle, { color: colors.foreground }]}>Saved Articles</Text>
           <Text style={[s.headerSub, { color: colors.mutedForeground }]}>

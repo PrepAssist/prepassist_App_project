@@ -64,7 +64,8 @@ export default function CalendarScreen() {
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const firstDay = new Date(year, month, 1).getDay();
 
-  const days = Array.from({ length: 42 }, (_, i) => {
+  const totalCells = Math.ceil((firstDay + daysInMonth) / 7) * 7;
+  const days = Array.from({ length: totalCells }, (_, i) => {
     const dayNumber = i - firstDay + 1;
     if (dayNumber > 0 && dayNumber <= daysInMonth) return dayNumber;
     return null;
@@ -95,9 +96,11 @@ export default function CalendarScreen() {
   return (
     <View style={[s.root, { backgroundColor: colors.background, paddingTop: insets.top }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8 }}>
+        {Platform.OS !== 'ios' && (
         <TouchableOpacity onPress={() => navigation.goBack()} style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card }}>
           <Feather name="arrow-left" size={20} color={colors.foreground} />
         </TouchableOpacity>
+        )}
       </View>
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 100 }} showsVerticalScrollIndicator={false}>
 
@@ -370,9 +373,8 @@ const s = StyleSheet.create({
   },
   dayCell: {
     width: `${100 / 7}%`,
-    aspectRatio: 0.8,
+    paddingVertical: 6,
     alignItems: "center",
-    paddingTop: 4,
   },
   dayNumBox: {
     width: 28,

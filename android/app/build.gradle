@@ -82,9 +82,21 @@ android {
         applicationId "com.prepassist.mobile"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 20
-        versionName "1.1.6"
+        versionCode 24
+        versionName "1.1.7"
         missingDimensionStrategy 'store', 'play'
+
+        ndk {
+            abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+        }
+        externalNativeBuild {
+            cmake {
+                arguments "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON", "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384"
+            }
+            ndkBuild {
+                arguments "APP_LDFLAGS+=-Wl,-z,max-page-size=16384"
+            }
+        }
     }
 
     def localProperties = new Properties()
@@ -140,6 +152,8 @@ dependencies {
     } else {
         implementation jscFlavor
     }
+
+    implementation("com.razorpay:checkout:1.6.41")
 }
 
 apply plugin: "com.google.gms.google-services"

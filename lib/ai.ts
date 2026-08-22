@@ -196,10 +196,19 @@ export async function evaluateMains(params: {
     valueAddition: evaluation.rubricScores?.valueAddition || 0,
   };
 
-  const isEssay = params.paper === "Essay";
-  const maxScore = isEssay ? 125 : 15;
-  const apiTotal = Number(evaluation.score);
-  const total = Math.round((apiTotal / 100) * maxScore * 10) / 10;
+  let apiTotal = 0;
+  if (typeof evaluation.score === 'number') {
+    apiTotal = evaluation.score;
+  } else if (typeof evaluation.score === 'string') {
+    const match = evaluation.score.match(/(\d+(\.\d+)?)/);
+    if (match) apiTotal = Number(match[1]);
+  } else if (!evaluation.score && evaluation.totalScore) {
+    apiTotal = Number(evaluation.totalScore) || 0;
+  }
+  
+  if (Number.isNaN(apiTotal)) apiTotal = 0;
+  const maxScore = 100;
+  const total = apiTotal;
 
   const feedback: string[] = [];
   if (evaluation.examinerRemark) feedback.push(`Examiner remark: ${evaluation.examinerRemark}`);

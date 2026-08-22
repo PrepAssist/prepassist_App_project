@@ -16,7 +16,9 @@
   self.dependencyProvider = [RCTAppDependencyProvider new];
   self.initialProps = @{};
 
-  return [super application:application didFinishLaunchingWithOptions:launchOptions];
+  BOOL success = [super application:application didFinishLaunchingWithOptions:launchOptions];
+  self.window.backgroundColor = [UIColor blackColor];
+  return success;
 }
 
 - (NSURL *)sourceURLForBridge:(RCTBridge *)bridge

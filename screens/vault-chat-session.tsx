@@ -97,9 +97,11 @@ export default function VaultChatScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}>
         <View style={{ paddingHorizontal: 20, paddingVertical: 12 }}>
+          {Platform.OS !== 'ios' && (
           <TouchableOpacity onPress={() => navigation.goBack()}>
             <Feather name="arrow-left" size={24} color={colors.foreground} />
           </TouchableOpacity>
+          )}
         </View>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", marginTop: -60 }}>
           <Text style={{ color: colors.mutedForeground }}>Document not found.</Text>
@@ -116,9 +118,11 @@ export default function VaultChatScreen() {
           { borderBottomColor: colors.border, paddingTop: insets.top + 10 },
         ]}
       >
+        {Platform.OS !== 'ios' && (
         <TouchableOpacity onPress={() => navigation.goBack()} style={{ marginRight: 8 }}>
           <Feather name="arrow-left" size={24} color={colors.foreground} />
         </TouchableOpacity>
+        )}
         <View
           style={[
             styles.docIcon,

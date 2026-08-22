@@ -11,9 +11,6 @@ export const IOS_PRODUCTS = {
   CLOUD_VAULT: "com.prepassist.cloudvault.monthly",
   STARTER: "com.prepassist.test.monthly",
   CREDIT_1: "com.prepassist.credits.1",
-  CREDIT_40: "com.prepassist.credits.40",
-  CREDIT_100: "com.prepassist.credits.100",
-  CREDIT_260: "com.prepassist.credits.260",
   CREDIT_80: "com.prepassist.credits.80",
   CREDIT_170: "com.prepassist.credits.170",
   CREDIT_280: "com.prepassist.credits.280",
@@ -24,9 +21,6 @@ export const IOS_PRODUCT_IDS = Object.values(IOS_PRODUCTS);
 export const IOS_SUB_IDS = [IOS_PRODUCTS.PRO, IOS_PRODUCTS.ULTIMATE, IOS_PRODUCTS.CLOUD_VAULT, IOS_PRODUCTS.STARTER];
 export const IOS_CONSUMABLE_IDS = [
   IOS_PRODUCTS.CREDIT_1,
-  IOS_PRODUCTS.CREDIT_40,
-  IOS_PRODUCTS.CREDIT_100,
-  IOS_PRODUCTS.CREDIT_260,
   IOS_PRODUCTS.CREDIT_80,
   IOS_PRODUCTS.CREDIT_170,
   IOS_PRODUCTS.CREDIT_280,
@@ -124,16 +118,27 @@ export async function purchaseProduct(productId: string) {
   if (Platform.OS !== 'ios' || !iapModule) throw new Error("In-App Purchases are only supported on iOS.");
   console.log(`[IAP] Requesting purchase for consumable product: ${productId}`);
   return await iapModule.requestPurchase({
-    sku: productId,
-    andDangerouslyFinishTransactionAutomaticallyIOS: false,
+    request: {
+      apple: {
+        sku: productId,
+        andDangerouslyFinishTransactionAutomatically: false,
+      }
+    },
+    type: 'in-app'
   });
 }
 
 export async function purchaseSubscription(subscriptionId: string) {
   if (Platform.OS !== 'ios' || !iapModule) throw new Error("In-App Purchases are only supported on iOS.");
   console.log(`[IAP] Requesting subscription for: ${subscriptionId}`);
-  return await iapModule.requestSubscription({
-    sku: subscriptionId,
+  return await iapModule.requestPurchase({
+    request: {
+      apple: {
+        sku: subscriptionId,
+        andDangerouslyFinishTransactionAutomatically: false,
+      }
+    },
+    type: 'subs'
   });
 }
 

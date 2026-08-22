@@ -15,12 +15,12 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import FlashcardCarousel from "@/components/FlashcardCarousel";
+import ReelsCarousel from "@/components/ReelsCarousel";
 import { Card, Pill, ProgressBar, SectionHeader } from "@/components/ui";
 import { useApp } from "@/contexts/AppContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
-import { auth, db } from "@/lib/firebase";
-import { doc, onSnapshot } from "firebase/firestore";
-import { subscribeCloudNotes, formatBytes } from "@/lib/cloud_notes";
+import { formatBytes } from "@/lib/cloud_notes";
 
 
 const QUICK_ACTIONS = [
@@ -90,14 +90,6 @@ const QUICK_ACTIONS = [
     route: "AiMentor" as const,
   },
   {
-    id: "progress",
-    title: "Progress Tracker",
-    subtitle: "Cumulative Exam Telemetry",
-    icon: "bar-chart-2" as const,
-    color: "#10B981",
-    route: "Progress" as const,
-  },
-  {
     id: "calendar",
     title: "Study Calendar",
     subtitle: "Map objectives & plan missions",
@@ -120,49 +112,29 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const isWeb = Platform.OS === "web";
-  const { userName, setUserName, targetExam, streakDays, documents, evaluations, quizzes, weeklyStudyData } =
+  const { user, profile } = useAuth();
+  const { userName, setUserName, targetExam, streakDays, documents, evaluations, quizzes, weeklyStudyData, trackerNotes } =
     useApp();
-  const [credits, setCredits] = React.useState<number>(0);
-  const [dataVolumeBytes, setDataVolumeBytes] = React.useState<number>(0);
-  const [userTier, setUserTier] = React.useState<string>("free");
-  const [userStorageLimit, setUserStorageLimit] = React.useState<number>(0);
-  const [hasCloudNotes, setHasCloudNotes] = React.useState<boolean>(false);
+
+  const credits = profile?.credits ?? 0;
+  const userTier = (profile?.tier || "free").toLowerCase();
+  const hasCloudNotes = !!profile?.hasCloudNotes || userTier === "ultimate" || userTier === "unlimited" || userTier === "pro";
+  const baseLimit = userTier === "ultimate" || userTier === "unlimited" ? 2147483648 : (userTier === "pro" ? 1073741824 : 0);
+  const extraStorage = profile?.storageLimitBytes || (hasCloudNotes ? 1073741824 : 0);
+  const userStorageLimit = baseLimit + extraStorage;
+
+  const dataVolumeBytes = React.useMemo(() => {
+    return (trackerNotes || []).reduce((acc, note: any) => {
+      const bytes = note.fileSizeBytes || note.size || (note.content ? note.content.length : 0) || 102400;
+      return acc + bytes;
+    }, 0);
+  }, [trackerNotes]);
 
   React.useEffect(() => {
-    const user = auth.currentUser;
-    if (!user) return;
-
-    // Subscribe to Firebase Cloud Notes to calculate exact footprint
-    const unsubStorage = subscribeCloudNotes(user.uid, (notes) => {
-      const total = notes.reduce((acc, note: any) => {
-        const bytes = note.fileSizeBytes || note.size || (note.content ? note.content.length : 0) || 102400;
-        return acc + bytes;
-      }, 0);
-      setDataVolumeBytes(total);
-    });
-    const unsub = onSnapshot(doc(db, "users", user.uid), (docSnap) => {
-      if (docSnap.exists()) {
-        const data = docSnap.data();
-        setCredits(data.credits || 0);
-        const tierStr = (data.tier || "free").toLowerCase();
-        setUserTier(tierStr);
-        const rawHasCloudNotes = !!data.hasCloudNotes;
-        setHasCloudNotes(rawHasCloudNotes || tierStr === "ultimate" || tierStr === "unlimited" || tierStr === "pro");
-        
-        const baseLimit = tierStr === "ultimate" || tierStr === "unlimited" ? 2147483648 : (tierStr === "pro" ? 1073741824 : 0);
-        const extraStorage = data.storageLimitBytes || (rawHasCloudNotes ? 1073741824 : 0);
-        setUserStorageLimit(baseLimit + extraStorage);
-
-        if (data.fullName) {
-          setUserName(data.fullName);
-        }
-      }
-    });
-    return () => {
-      unsub();
-      unsubStorage();
-    };
-  }, [setUserName]);
+    if (profile?.fullName && profile.fullName !== userName) {
+      setUserName(profile.fullName);
+    }
+  }, [profile?.fullName, setUserName, userName]);
 
   useFocusEffect(
     React.useCallback(() => {
@@ -188,7 +160,7 @@ export default function HomeScreen() {
   const stats = useMemo(() => {
     const completedQuizzes = (quizzes || []).filter((q) => q.completed);
     const accuracySum = completedQuizzes.reduce(
-      (s, q) => s + (q.questions?.length ? q.score / q.questions.length : 0),
+      (s, q) => s + (q.questions?.length ? (Number(q.score) || 0) / q.questions.length : 0),
       0,
     );
     const accuracy = completedQuizzes.length
@@ -197,7 +169,7 @@ export default function HomeScreen() {
     const avgEval = (evaluations || []).length
       ? Math.round(
         ((evaluations || []).reduce(
-          (s, e) => s + (e.totalScore / (e.maxScore || 1)) * 100,
+          (s, e) => s + ((Number(e.totalScore) || 0) / (Number(e.maxScore) || 1)) * 100,
           0,
         ) /
           (evaluations || []).length) *
@@ -207,7 +179,7 @@ export default function HomeScreen() {
 
     // Create an interesting "Neural Sync" score based on accuracy, eval, and streak
     const baseSync = 45;
-    const dynamicSync = Math.min(100, Math.round(baseSync + (accuracy * 0.3) + (avgEval * 0.3) + (streakDays || 0)));
+    const dynamicSync = Math.min(100, Math.round(baseSync + ((Number(accuracy) || 0) * 0.3) + ((Number(avgEval) || 0) * 0.3) + (Number(streakDays) || 0)));
 
     // Extract focus year or objective
     const yearMatch = (targetExam || "").match(/\d{4}/);
@@ -217,7 +189,7 @@ export default function HomeScreen() {
     const totalMissions = (evaluations || []).length + completedQuizzes.length;
 
     return {
-      neuralSync: `${dynamicSync}%`,
+      neuralSync: `${Number.isNaN(dynamicSync) ? 0 : dynamicSync}%`,
       missions: totalMissions.toString(),
       focusArea,
       accuracy,
@@ -452,6 +424,9 @@ export default function HomeScreen() {
             </View>
           </View>
         </View>
+
+        {/* Reels carousel */}
+        <ReelsCarousel />
 
         {/* Flashcard carousel */}
         <FlashcardCarousel />

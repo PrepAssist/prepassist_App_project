@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from "react-native";
+import { Platform, View, Text, StyleSheet, ScrollView, TouchableOpacity } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import { useNavigation } from "@react-navigation/native";
@@ -69,9 +69,11 @@ export default function TermsAndConditionsScreen() {
     <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={["top"]}>
       
       <View style={styles.header}>
+        {Platform.OS !== 'ios' ? (
         <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.backBtn, { backgroundColor: colors.card }]}>
           <Feather name="chevron-left" size={24} color={colors.foreground} />
         </TouchableOpacity>
+        ) : <View style={{ width: 44 }} />}
         <Text style={[styles.title, { color: colors.foreground }]}>Terms & Conditions</Text>
         <View style={{ width: 44 }} />
       </View>

@@ -1,6 +1,6 @@
-import {  useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import {
-  View,
+  Platform, View,
   Text,
   StyleSheet,
   TouchableOpacity,
@@ -20,40 +20,40 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import * as FileSystem from 'react-native-fs';
 import Markdown from "react-native-markdown-display";
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
-const Haptics = { 
-    impactAsync: () => ReactNativeHapticFeedback.trigger('impactLight'),
-    selectionAsync: () => ReactNativeHapticFeedback.trigger('selection'),
-    notificationAsync: () => ReactNativeHapticFeedback.trigger('notificationSuccess')
+const Haptics = {
+  impactAsync: () => ReactNativeHapticFeedback.trigger('impactLight'),
+  selectionAsync: () => ReactNativeHapticFeedback.trigger('selection'),
+  notificationAsync: () => ReactNativeHapticFeedback.trigger('notificationSuccess')
 };
 
 import { useColors } from "@/hooks/useColors";
 
 function formatPrelimsPractice(practice: any): string {
-    if (!practice) return "";
-    if (typeof practice === "string") return practice;
-    if (Array.isArray(practice)) {
-        return practice.map((mcq: any, idx: number) => {
-            if (typeof mcq === "string") return mcq;
-            const q = mcq.question || mcq.title || "";
-            const opts = mcq.options || {};
-            const optStr = typeof opts === "object" && opts !== null
-                ? Object.entries(opts).map(([k, v]) => `**(${k.toUpperCase()})** ${v}`).join("\n")
-                : String(opts);
-            const ans = mcq.answer ? `\n\n**Answer:** (${String(mcq.answer).toUpperCase()})` : "";
-            const exp = mcq.explanation ? `\n**Explanation:** ${mcq.explanation}` : "";
-            return `**Q${idx + 1}. ${q}**\n\n${optStr}${ans}${exp}`;
-        }).join("\n\n---\n\n");
-    }
-    return String(practice);
+  if (!practice) return "";
+  if (typeof practice === "string") return practice;
+  if (Array.isArray(practice)) {
+    return practice.map((mcq: any, idx: number) => {
+      if (typeof mcq === "string") return mcq;
+      const q = mcq.question || mcq.title || "";
+      const opts = mcq.options || {};
+      const optStr = typeof opts === "object" && opts !== null
+        ? Object.entries(opts).map(([k, v]) => `**(${k.toUpperCase()})** ${v}`).join("\n")
+        : String(opts);
+      const ans = mcq.answer ? `\n\n**Answer:** (${String(mcq.answer).toUpperCase()})` : "";
+      const exp = mcq.explanation ? `\n**Explanation:** ${mcq.explanation}` : "";
+      return `**Q${idx + 1}. ${q}**\n\n${optStr}${ans}${exp}`;
+    }).join("\n\n---\n\n");
+  }
+  return String(practice);
 }
 
 function formatReferences(refs: any): string {
-    if (!refs) return "";
-    if (typeof refs === "string") return refs;
-    if (Array.isArray(refs)) {
-        return refs.map((r: any) => `- ${r}`).join("\n");
-    }
-    return String(refs);
+  if (!refs) return "";
+  if (typeof refs === "string") return refs;
+  if (Array.isArray(refs)) {
+    return refs.map((r: any) => `- ${r}`).join("\n");
+  }
+  return String(refs);
 }
 import { CircularProgress } from "@/components/ui";
 import { auth, db } from "@/lib/firebase";
@@ -112,18 +112,17 @@ export default function XRayScreen() {
       const result = await launchImageLibrary({
         mediaType: 'photo',
         selectionLimit: 1,
-        quality: 0.3,
-        maxWidth: 1920,
-        maxHeight: 1920,
+        quality: 1,
+        presentationStyle: 'fullScreen',
       });
 
       if (!result.didCancel && result.assets && result.assets.length > 0) {
         const asset = result.assets[0];
         let finalName = asset.fileName || "scan.jpg";
         if (!finalName.includes(".")) {
-            finalName = `${finalName}.jpg`;
+          finalName = `${finalName}.jpg`;
         }
-        
+
         setSelectedFile({
           uri: asset.uri || '',
           name: finalName,
@@ -175,29 +174,29 @@ export default function XRayScreen() {
       let apiResponse = await cacheManager.get<any>(fileCacheKey);
 
       if (apiResponse && apiResponse.deep_dive && apiResponse.deep_dive.includes("I couldn't find relevant information")) {
-          apiResponse = null;
-          await cacheManager.remove(fileCacheKey);
+        apiResponse = null;
+        await cacheManager.remove(fileCacheKey);
       }
 
       if (!apiResponse) {
         // Cloud Analysis: Upload to FastAPI Backend
         apiResponse = await xrayProcessFileAPI(
-            selectedFile.uri,
-            selectedFile.name,
-            selectedFile.type,
-            subject
+          selectedFile.uri,
+          selectedFile.name,
+          selectedFile.type,
+          subject
         );
         if (apiResponse) {
           await cacheManager.set(fileCacheKey, apiResponse, 7 * 24 * 60 * 60 * 1000);
         }
       }
-      
+
       setParsedData(apiResponse);
       setTextReadyData({ extractedSentences: [apiResponse.extracted_text || apiResponse.sentenceExtracted] });
       setModalVisible(true);
       setIsUploading(false);
       Haptics.notificationAsync();
-      
+
     } catch (err: any) {
       Alert.alert("Upload Failed", err.message || "Could not upload file to X-Ray Cloud Engine.");
       setIsUploading(false);
@@ -209,31 +208,33 @@ export default function XRayScreen() {
     setExplainingSentence(sentence);
     setExplanation(null);
     setExplainModalVisible(true);
-    
+
     try {
-       const functions = getFunctions();
-       const explainCall = httpsCallable(functions, 'xraySentenceExplain');
-       const result = await explainCall({ 
-          sentence, 
-          subject, 
-          surroundingContext: textReadyData?.extractedText?.substring(0, 500) 
-       }) as any;
-       setExplanation(result.data.explanation);
-       Haptics.notificationAsync();
+      const functions = getFunctions();
+      const explainCall = httpsCallable(functions, 'xraySentenceExplain');
+      const result = await explainCall({
+        sentence,
+        subject,
+        surroundingContext: textReadyData?.extractedText?.substring(0, 500)
+      }) as any;
+      setExplanation(result.data.explanation);
+      Haptics.notificationAsync();
     } catch (e: any) {
-       setExplanation("Failed to load explanation: " + e.message);
+      setExplanation("Failed to load explanation: " + e.message);
     }
   }
 
   return (
     <View style={[s.root, { backgroundColor: colors.background, paddingTop: insets.top }]}>
-      
+
       <ScrollView contentContainerStyle={s.scroll}>
         {/* Header */}
         <View style={{ paddingHorizontal: 20, paddingTop: 16 }}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, marginBottom: 16 }}>
-            <Feather name="arrow-left" size={20} color={colors.foreground} />
-          </TouchableOpacity>
+          {Platform.OS !== 'ios' && (
+            <TouchableOpacity onPress={() => navigation.goBack()} style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, marginBottom: 16 }}>
+              <Feather name="arrow-left" size={20} color={colors.foreground} />
+            </TouchableOpacity>
+          )}
           <View style={s.header}>
             <View style={[s.iconBox, { backgroundColor: colors.primary }]}>
               <Feather name="aperture" size={24} color="#fff" />
@@ -261,7 +262,7 @@ export default function XRayScreen() {
                   key={subj}
                   style={[
                     s.subjectChip,
-                    { 
+                    {
                       backgroundColor: isSelected ? colors.primary : colors.card,
                       borderColor: isSelected ? colors.primary : colors.border
                     }
@@ -313,9 +314,9 @@ export default function XRayScreen() {
               disabled={isUploading}
             >
               {isUploading ? (
-                  <View style={{ marginVertical: 10, alignItems: 'center' }}>
-                    <CircularProgress progress={simulatedProgress} size={35} />
-                  </View>
+                <View style={{ marginVertical: 10, alignItems: 'center' }}>
+                  <CircularProgress progress={simulatedProgress} size={35} />
+                </View>
               ) : (
                 <Feather name="cpu" size={18} color="#fff" />
               )}
@@ -350,9 +351,9 @@ export default function XRayScreen() {
         animationType="slide"
         presentationStyle="pageSheet"
         onRequestClose={() => {
-           setModalVisible(false);
-           setParsedData(null);
-           setTextReadyData(null);
+          setModalVisible(false);
+          setParsedData(null);
+          setTextReadyData(null);
         }}
       >
         <SafeAreaView style={[s.modalRoot, { backgroundColor: colors.background }]} edges={["top"]}>
@@ -363,39 +364,39 @@ export default function XRayScreen() {
             </TouchableOpacity>
           </View>
           <ScrollView style={s.modalScroll} contentContainerStyle={s.modalContent}>
-            
+
             {/* 1. Show Target Sequence */}
             {textReadyData?.extractedSentences && textReadyData.extractedSentences[0] && (
               <View style={s.targetSequenceBox}>
-                 <Text style={s.targetSequenceTitle}>TARGET SEQUENCE</Text>
-                 <Text style={s.targetSequenceText} numberOfLines={3} ellipsizeMode="tail">
-                    "{textReadyData.extractedSentences[0]}"
-                 </Text>
+                <Text style={s.targetSequenceTitle}>TARGET SEQUENCE</Text>
+                <Text style={s.targetSequenceText} numberOfLines={3} ellipsizeMode="tail">
+                  "{textReadyData.extractedSentences[0]}"
+                </Text>
               </View>
             )}
 
             {/* 2. Show spinner if waiting for FULL ANALYSIS */}
             {!parsedData && textReadyData && (
               <View style={s.waitingBox}>
-                 <ActivityIndicator color={colors.primary} size="small" />
-                 <Text style={[s.waitingText, { color: colors.primary }]}>Synthesizing Deep Dive Analysis...</Text>
+                <ActivityIndicator color={colors.primary} size="small" />
+                <Text style={[s.waitingText, { color: colors.primary }]}>Synthesizing Deep Dive Analysis...</Text>
               </View>
             )}
 
             {/* 3. Show Final Analysis once available */}
             {parsedData && (
               <View style={s.analysisContainer}>
-                 <Text style={[s.sectionTitle, { color: colors.foreground, marginTop: 24, marginBottom: 12 }]}>Analysis Results</Text>
-                 <Markdown style={{ body: { color: colors.foreground, fontSize: 16, lineHeight: 24 } }}>
-                   {parsedData.content || parsedData.analysis || 
-                     [
-                       parsedData.deep_dive && `## 🔍 Deep Depth\n${parsedData.deep_dive}`,
-                       parsedData.current_affairs && `## 📰 Context\n${parsedData.current_affairs}`,
-                       parsedData.prelims_practice && `## 📝 Prelims Practice MCQs\n${formatPrelimsPractice(parsedData.prelims_practice)}`,
-                       parsedData.history && `## ⏳ ${getSubjectHistoryLabel()}\n${parsedData.history}`,
-                       parsedData.references && `## 📚 References\n${formatReferences(parsedData.references)}`
-                     ].filter(Boolean).join('\n\n---\n\n') || "Analysis completed, but no detailed insights were returned by the engine."}
-                 </Markdown>
+                <Text style={[s.sectionTitle, { color: colors.foreground, marginTop: 24, marginBottom: 12 }]}>Analysis Results</Text>
+                <Markdown style={{ body: { color: colors.foreground, fontSize: 16, lineHeight: 24 } }}>
+                  {parsedData.content || parsedData.analysis ||
+                    [
+                      parsedData.deep_dive && `## 🔍 Deep Depth\n${parsedData.deep_dive}`,
+                      parsedData.current_affairs && `## 📰 Context\n${parsedData.current_affairs}`,
+                      parsedData.prelims_practice && `## 📝 Prelims Practice MCQs\n${formatPrelimsPractice(parsedData.prelims_practice)}`,
+                      parsedData.history && `## ⏳ ${getSubjectHistoryLabel()}\n${parsedData.history}`,
+                      parsedData.references && `## 📚 References\n${formatReferences(parsedData.references)}`
+                    ].filter(Boolean).join('\n\n---\n\n') || "Analysis completed, but no detailed insights were returned by the engine."}
+                </Markdown>
               </View>
             )}
           </ScrollView>
@@ -410,32 +411,32 @@ export default function XRayScreen() {
         onRequestClose={() => setExplainModalVisible(false)}
       >
         <View style={s.explainOverlay}>
-           <View style={[s.explainCard, { backgroundColor: colors.background, borderColor: colors.border }]}>
-             <View style={s.explainHeader}>
-                <Feather name="book-open" size={20} color={colors.primary} />
-                <Text style={[s.explainTitle, { color: colors.foreground }]}>Sentence Mentorship</Text>
-                <TouchableOpacity onPress={() => setExplainModalVisible(false)} style={s.closeBtn}>
-                   <Feather name="x" size={20} color={colors.foreground} />
-                </TouchableOpacity>
-             </View>
-             
-             <View style={s.explainQuoteBox}>
-                <Text style={[s.explainQuote, { color: colors.mutedForeground }]}>"{explainingSentence}"</Text>
-             </View>
+          <View style={[s.explainCard, { backgroundColor: colors.background, borderColor: colors.border }]}>
+            <View style={s.explainHeader}>
+              <Feather name="book-open" size={20} color={colors.primary} />
+              <Text style={[s.explainTitle, { color: colors.foreground }]}>Sentence Mentorship</Text>
+              <TouchableOpacity onPress={() => setExplainModalVisible(false)} style={s.closeBtn}>
+                <Feather name="x" size={20} color={colors.foreground} />
+              </TouchableOpacity>
+            </View>
 
-             <ScrollView style={s.explainContentScroll}>
-                {!explanation ? (
-                   <View style={s.explainLoading}>
-                      <ActivityIndicator color={colors.primary} size="large" />
-                      <Text style={[s.explainLoadingText, { color: colors.primary }]}>Fetching mentorship breakdown...</Text>
-                   </View>
-                ) : (
-                   <Markdown style={{ body: { color: colors.foreground, fontSize: 15, lineHeight: 24 } }}>
-                      {explanation}
-                   </Markdown>
-                )}
-             </ScrollView>
-           </View>
+            <View style={s.explainQuoteBox}>
+              <Text style={[s.explainQuote, { color: colors.mutedForeground }]}>"{explainingSentence}"</Text>
+            </View>
+
+            <ScrollView style={s.explainContentScroll}>
+              {!explanation ? (
+                <View style={s.explainLoading}>
+                  <ActivityIndicator color={colors.primary} size="large" />
+                  <Text style={[s.explainLoadingText, { color: colors.primary }]}>Fetching mentorship breakdown...</Text>
+                </View>
+              ) : (
+                <Markdown style={{ body: { color: colors.foreground, fontSize: 15, lineHeight: 24 } }}>
+                  {explanation}
+                </Markdown>
+              )}
+            </ScrollView>
+          </View>
         </View>
       </Modal>
     </View>

@@ -262,27 +262,29 @@ export default function RawNotesStaging() {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-            <Feather name="arrow-left" size={24} color="#2A2A2A" />
-          </TouchableOpacity>
+          {Platform.OS !== 'ios' && (
+            <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+              <Feather name="arrow-left" size={24} color="#2A2A2A" />
+            </TouchableOpacity>
+          )}
         </View>
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, marginTop: -40 }}>
 
-        <View style={{ backgroundColor: '#ffffff', padding: 30, borderRadius: 24, alignItems: 'center', width: '100%', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 8, elevation: 3, borderWidth: 1, borderColor: '#e2e8f0' }}>
-          <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: '#f8fafc', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
-            <Feather name="lock" size={28} color="#64748b" />
+          <View style={{ backgroundColor: '#ffffff', padding: 30, borderRadius: 24, alignItems: 'center', width: '100%', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 8, elevation: 3, borderWidth: 1, borderColor: '#e2e8f0' }}>
+            <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: '#f8fafc', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
+              <Feather name="lock" size={28} color="#64748b" />
+            </View>
+            <Text style={{ fontSize: 24, fontWeight: '800', color: '#1e293b', marginBottom: 12, textAlign: 'center' }}>Cloud Vault Locked</Text>
+            <Text style={{ fontSize: 16, color: '#64748b', textAlign: 'center', marginBottom: 24, lineHeight: 22 }}>
+              Free tier accounts do not receive Cloud Vault access. Unlock the Vault to extract PDFs and store your notes natively in the cloud.
+            </Text>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('Upgrade')}
+              style={{ backgroundColor: '#4f46e5', paddingVertical: 14, paddingHorizontal: 24, borderRadius: 12, width: '100%', alignItems: 'center' }}
+            >
+              <Text style={{ color: '#ffffff', fontWeight: '700', fontSize: 16 }}>Unlock for ₹199</Text>
+            </TouchableOpacity>
           </View>
-          <Text style={{ fontSize: 24, fontWeight: '800', color: '#1e293b', marginBottom: 12, textAlign: 'center' }}>Cloud Vault Locked</Text>
-          <Text style={{ fontSize: 16, color: '#64748b', textAlign: 'center', marginBottom: 24, lineHeight: 22 }}>
-            Free tier accounts do not receive Cloud Vault access. Unlock the Vault to extract PDFs and store your notes natively in the cloud.
-          </Text>
-          <TouchableOpacity
-            onPress={() => navigation.navigate('Upgrade')}
-            style={{ backgroundColor: '#4f46e5', paddingVertical: 14, paddingHorizontal: 24, borderRadius: 12, width: '100%', alignItems: 'center' }}
-          >
-            <Text style={{ color: '#ffffff', fontWeight: '700', fontSize: 16 }}>Unlock for ₹199</Text>
-          </TouchableOpacity>
-        </View>
         </View>
       </View>
     );
@@ -292,9 +294,11 @@ export default function RawNotesStaging() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
 
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Feather name="arrow-left" size={24} color="#2A2A2A" />
-        </TouchableOpacity>
+        {Platform.OS !== 'ios' && (
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+            <Feather name="arrow-left" size={24} color="#2A2A2A" />
+          </TouchableOpacity>
+        )}
         <Text style={styles.headerTitle}>
           Upload to <Text style={{ color: "#F97316" }}>Cloud</Text>
         </Text>

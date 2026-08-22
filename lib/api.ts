@@ -4,8 +4,36 @@ import { doc, onSnapshot } from "firebase/firestore";
 import { Platform } from "react-native";
 import * as FileSystem from 'react-native-fs';
 
+
+export async function safeReadFileBase64(uri: string): Promise<string> {
+    try {
+        const blob = await new Promise<Blob>((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.onload = () => resolve(xhr.response);
+            xhr.onerror = () => reject(new Error('XHR failed to read file'));
+            xhr.responseType = 'blob';
+            xhr.open('GET', uri, true);
+            xhr.send();
+        });
+        return await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onloadend = () => {
+                const res = reader.result as string;
+                resolve(res.includes(',') ? res.split(',')[1] : res);
+            };
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+        });
+    } catch (e) {
+        console.warn("safeReadFileBase64 XHR failed, fallback to RNFS:", e);
+        const FileSystem = require('react-native-fs');
+        return await FileSystem.readFile(uri.replace('file://', ''), 'base64');
+    }
+}
+
 const LOCAL_HOST = Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1';
-export let API_BASE_URL = (__DEV__ ? `http://${LOCAL_HOST}:8000` : "https://prepassist-extractor-848376794933.europe-west1.run.app").replace(/\/+$/, '');
+// Force production URL so testing on physical devices doesn't fail trying to hit localhost
+export let API_BASE_URL = "https://prepassist-extractor-848376794933.europe-west1.run.app";
 
 export async function prepareFileForUpload(fileUri: string, fileName?: string): Promise<string> {
     if (!fileUri) return fileUri;
@@ -36,7 +64,7 @@ export async function prepareFileForUpload(fileUri: string, fileName?: string): 
         }
 
         // 2. Physical Android content:// URI handling via ContentResolver -> Base64 -> Real Disk File
-        const b64 = await FileSystem.readFile(fileUri, 'base64');
+        const b64 = await safeReadFileBase64(fileUri);
         if (b64) {
             await FileSystem.unlink(safePath).catch(() => {});
             await FileSystem.writeFile(safePath, b64, 'base64');
@@ -53,7 +81,7 @@ export async function prepareFileForUpload(fileUri: string, fileName?: string): 
             }
             const cleanFileName = `safe_fallback_${Date.now()}.${extension}`;
             const safePath = `${FileSystem.CachesDirectoryPath}/${cleanFileName}`;
-            const b64 = await FileSystem.readFile(fileUri, 'base64');
+            const b64 = await safeReadFileBase64(fileUri);
             if (b64) {
                 await FileSystem.unlink(safePath).catch(() => {});
                 await FileSystem.writeFile(safePath, b64, 'base64');
@@ -295,7 +323,7 @@ export async function extractQuizAPI_RN(fileUri: string, fileName: string, langu
 
         let pdfBase64 = "";
         if (await FileSystem.exists(cleanPath)) {
-            pdfBase64 = await FileSystem.readFile(cleanPath, "base64");
+            pdfBase64 = await safeReadFileBase64(`file://${cleanPath}`);
         } else if (fileUri.startsWith("content://") || fileUri.startsWith("file://")) {
             const rawClean = fileUri.replace("file://", "");
             pdfBase64 = await FileSystem.readFile(rawClean, "base64");

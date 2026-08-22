@@ -79,9 +79,6 @@ export default function UpgradeScreen() {
                 case IOS_PRODUCTS.PRO: return "UPSC Pro";
                 case IOS_PRODUCTS.STARTER: return "Starter";
                 case IOS_PRODUCTS.CREDIT_1: return "1 AI Credit";
-                case IOS_PRODUCTS.CREDIT_40: return "40 AI Credits";
-                case IOS_PRODUCTS.CREDIT_100: return "100 AI Credits";
-                case IOS_PRODUCTS.CREDIT_260: return "260 AI Credits";
                 case IOS_PRODUCTS.CREDIT_80: return "80 AI Credits";
                 case IOS_PRODUCTS.CREDIT_170: return "170 AI Credits";
                 case IOS_PRODUCTS.CREDIT_280: return "280 AI Credits";
@@ -182,12 +179,6 @@ export default function UpgradeScreen() {
           isSub = true;
         } else if (tier === "Top Up 1") {
           productId = IOS_PRODUCTS.CREDIT_1;
-        } else if (tier === "Top Up 40") {
-          productId = IOS_PRODUCTS.CREDIT_40;
-        } else if (tier === "Top Up 100") {
-          productId = IOS_PRODUCTS.CREDIT_100;
-        } else if (tier === "Top Up 260") {
-          productId = IOS_PRODUCTS.CREDIT_260;
         } else if (tier === "Top Up 80") {
           productId = IOS_PRODUCTS.CREDIT_80;
         } else if (tier === "Top Up 170") {
@@ -236,15 +227,6 @@ export default function UpgradeScreen() {
     } else if (tier === "Top Up 1") {
       amountPaise = 1000;
       creditsToAdd = 1;
-    } else if (tier === "Top Up 40") {
-      amountPaise = 9900;
-      creditsToAdd = 40;
-    } else if (tier === "Top Up 100") {
-      amountPaise = 19900;
-      creditsToAdd = 100;
-    } else if (tier === "Top Up 260") {
-      amountPaise = 49900;
-      creditsToAdd = 260;
     } else if (tier === "Top Up 80") {
       amountPaise = 9900;
       creditsToAdd = 80;

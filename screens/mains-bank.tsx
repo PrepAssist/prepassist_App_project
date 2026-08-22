@@ -214,9 +214,11 @@ export default function MainsBankScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
       <View style={styles.backHeader}>
+        {Platform.OS !== 'ios' && (
         <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.backButton, { backgroundColor: colors.card }]}>
           <Feather name="arrow-left" size={20} color={colors.foreground} />
         </TouchableOpacity>
+        )}
       </View>
       <FlatList
         data={questions}

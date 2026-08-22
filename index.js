@@ -51,6 +51,14 @@ if (Platform.OS !== 'web') {
               largeIcon: 'ic_brand_logo',
               pressAction: { id: 'default' },
             },
+            ios: {
+              foregroundPresentationOptions: {
+                badge: true,
+                sound: true,
+                banner: true,
+                list: true,
+              },
+            },
             data: remoteMessage.data,
           });
         } catch (err) {
@@ -62,14 +70,16 @@ if (Platform.OS !== 'web') {
     console.log('Background message handler registration error:', bgErr);
   }
 
-  try {
-    notifee.onBackgroundEvent(async ({ type, detail }) => {
-      if (type === EventType.PRESS) {
-        console.log('User tapped notification while app was closed:', detail?.notification);
-      }
-    });
-  } catch (e) {
-    console.log('Notifee onBackgroundEvent registration error:', e);
+  if (Platform.OS === 'android') {
+    try {
+      notifee.onBackgroundEvent(async ({ type, detail }) => {
+        if (type === EventType.PRESS) {
+          console.log('User tapped notification while app was closed:', detail?.notification);
+        }
+      });
+    } catch (e) {
+      console.log('Notifee onBackgroundEvent registration error:', e);
+    }
   }
 }
 

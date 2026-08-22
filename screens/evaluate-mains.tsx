@@ -23,6 +23,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp, type MainsEvaluation } from "@/contexts/AppContext";
 import { useColors } from "@/hooks/useColors";
 import { evaluateMains } from "@/lib/ai";
+import { safeReadFileBase64 } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { CircularProgress } from "@/components/ui";
 import { auth, db } from "@/lib/firebase";
@@ -82,10 +83,10 @@ export default function EvaluateMainsScreen() {
       return;
     }
     const result = await ImagePicker.launchCamera({
-      quality: 0.6,
+      quality: 1,
       mediaType: 'photo',
-      maxWidth: 1200,
-      maxHeight: 1200,
+      cameraType: 'back',
+      presentationStyle: 'fullScreen',
     });
     if (!result.didCancel && (result.assets && result.assets[0])) {
       const a = result.assets[0];
@@ -97,10 +98,9 @@ export default function EvaluateMainsScreen() {
 
   const pickFromLibrary = async () => {
     const result = await ImagePicker.launchImageLibrary({
-      quality: 0.6,
+      quality: 1,
       mediaType: 'photo',
-      maxWidth: 1200,
-      maxHeight: 1200,
+      presentationStyle: 'fullScreen',
     });
     if (!result.didCancel && (result.assets && result.assets[0])) {
       const a = result.assets[0];
@@ -139,23 +139,23 @@ export default function EvaluateMainsScreen() {
     try {
       let b64 = "";
       if (inputType === "upload" && imageUri) {
-        b64 = await FileSystem.readFile(imageUri, 'base64');
+        b64 = await safeReadFileBase64(imageUri);
       }
 
       const paperVal = wordLimit >= 1000 ? "Essay" : "GS-2";
       const result = await evaluateMains(
         inputType === "upload"
           ? {
-              question: question.trim(),
-              paper: paperVal,
-              imageBase64: b64,
-              mimeType: imageMime,
-            }
+            question: question.trim(),
+            paper: paperVal,
+            imageBase64: b64,
+            mimeType: imageMime,
+          }
           : {
-              question: question.trim(),
-              paper: paperVal,
-              answerText: answerText.trim(),
-            }
+            question: question.trim(),
+            paper: paperVal,
+            answerText: answerText.trim(),
+          }
       );
 
       const e = addEvaluation({
@@ -181,7 +181,7 @@ export default function EvaluateMainsScreen() {
       }
 
       navigation.navigate("MainsResultDetail", { id: e.id });
-      
+
       // Reset
       setImageUri(null);
       setImageBase64(null);
@@ -205,7 +205,7 @@ export default function EvaluateMainsScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
-      
+
 
       <ScrollView
         contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}
@@ -213,9 +213,11 @@ export default function EvaluateMainsScreen() {
       >
         {/* Main Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.backButton, { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 }]}>
-            <Feather name="arrow-left" size={20} color={colors.foreground} />
-          </TouchableOpacity>
+          {Platform.OS !== 'ios' && (
+            <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.backButton, { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 }]}>
+              <Feather name="arrow-left" size={20} color={colors.foreground} />
+            </TouchableOpacity>
+          )}
           <Text style={[styles.heroTitle, { color: colors.foreground }]}>AI Mains Evaluation</Text>
           <Text style={[styles.heroSubtitle, { color: colors.mutedForeground }]}>
             Submit your UPSC answer below. Our advanced pipeline analyzes handwritten texts alongside your personal knowledge vaults.
@@ -387,7 +389,7 @@ export default function EvaluateMainsScreen() {
             {inputType === "upload" ? (
               imageUri ? (
                 <View style={styles.imagePreviewWrap}>
-                  <Image source={{ uri: imageUri }} style={styles.imagePreview} resizeMode="cover" />
+                  <Image source={{ uri: imageUri }} style={styles.imagePreview} resizeMode="contain" />
                   <TouchableOpacity
                     style={[styles.replaceBtn, { backgroundColor: colors.background }]}
                     onPress={() => setImageUri(null)}
@@ -399,7 +401,7 @@ export default function EvaluateMainsScreen() {
                 <View style={[styles.uploadBox, { borderColor: colors.border, backgroundColor: colors.background }]}>
                   <Feather name="file-text" size={48} color={colors.muted} style={{ marginBottom: 16 }} />
                   <Text style={[styles.uploadBoxTitle, { color: colors.accent }]}>Capture Handwriting</Text>
-                  
+
                   <View style={{ flexDirection: "row", gap: 12, marginTop: 16 }}>
                     <TouchableOpacity
                       onPress={captureFromCamera}
@@ -474,7 +476,17 @@ export default function EvaluateMainsScreen() {
 
             <View style={[styles.historyTable, { backgroundColor: colors.background, borderColor: colors.border }]}>
               {evaluations.map((hist, index) => {
-                const sColor = getScoreColor(hist.totalScore, hist.maxScore);
+                const safeMax = hist.maxScore || 100;
+                let displayScore = hist.totalScore;
+
+                if (Number.isNaN(displayScore) || displayScore == null) {
+                  displayScore = 0;
+                } else if (safeMax !== 100 && safeMax > 0) {
+                  // Rescale older evaluations to be out of 100
+                  displayScore = Math.round((displayScore / safeMax) * 100);
+                }
+
+                const sColor = getScoreColor(displayScore, 100);
                 return (
                   <View
                     key={hist.id}
@@ -489,7 +501,7 @@ export default function EvaluateMainsScreen() {
                       </Text>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                         <View style={{ backgroundColor: "#F3EFE9", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 }}>
-                           <Text style={{ color: "#8B5A2B", fontSize: 10, }}>Target: {hist.wordCount}</Text>
+                          <Text style={{ color: "#8B5A2B", fontSize: 10, }}>Target: {hist.wordCount}</Text>
                         </View>
                         <View style={[styles.inputTypePill, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
                           <Feather name={hist.imageUri ? "image" : "pen-tool"} size={12} color={colors.accent} />
@@ -503,7 +515,7 @@ export default function EvaluateMainsScreen() {
                     <View style={{ alignItems: "center", justifyContent: "center", paddingHorizontal: 16 }}>
                       <View style={[styles.scoreBox, { backgroundColor: sColor + "15" }]}>
                         <Text style={[styles.scoreText, { color: sColor }]}>
-                          {hist.totalScore} <Text style={{ fontSize: 10, opacity: 0.6 }}>/ {hist.maxScore}</Text>
+                          {displayScore} <Text style={{ fontSize: 10, opacity: 0.6 }}>/ 100</Text>
                         </Text>
                       </View>
                     </View>
@@ -665,10 +677,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   imagePreviewWrap: {
-    height: 280,
+    height: 380,
     borderRadius: 24,
     overflow: "hidden",
     position: "relative",
+    backgroundColor: "rgba(0,0,0,0.03)",
   },
   imagePreview: {
     width: "100%",

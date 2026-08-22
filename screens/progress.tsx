@@ -1,12 +1,10 @@
 import React, { useMemo, useState } from "react";
-import {
-  View,
+import { Platform, View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Dimensions,
-} from "react-native";
+  Dimensions, } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Feather from 'react-native-vector-icons/Feather';
 import { LinearGradient } from 'react-native-linear-gradient';
@@ -60,9 +58,11 @@ export default function ProgressScreen() {
       <ScrollView contentContainerStyle={[s.scroll, { paddingBottom: insets.bottom + 40 }]} showsVerticalScrollIndicator={false}>
         
         <View style={s.header}>
+          {Platform.OS !== 'ios' && (
           <TouchableOpacity onPress={() => navigation.goBack()} style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, marginBottom: 16 }}>
             <Feather name="arrow-left" size={20} color={colors.foreground} />
           </TouchableOpacity>
+          )}
           <Pill label="Performance Telemetry" icon="activity" color={colors.accent} background={colors.accent + "1A"} />
           <Text style={[s.title, { color: colors.foreground }]}>
             Cumulative <Text style={{ color: colors.accent }}>Progress.</Text>

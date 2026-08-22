@@ -49,11 +49,6 @@ export function Card({
           borderWidth: 1,
           borderColor: colors.border,
           padding: padded ? 16 : 0,
-          shadowColor: "#0F172B",
-          shadowOpacity: 0.04,
-          shadowOffset: { width: 0, height: 6 },
-          shadowRadius: 16,
-          elevation: 1,
         },
         style,
       ]}

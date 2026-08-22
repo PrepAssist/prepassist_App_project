@@ -23,7 +23,7 @@ const VALID_SCREENS = new Set([
   "EvaluateMains", "MainsBank", "Mindmaps", "Notes", "PaymentSuccess", "Payments",
   "PdfQuiz", "Pricing", "PrivacyPolicy", "Profile", "Progress", "QuestionBank",
   "QuizSession", "RagNotes", "RawNotes", "Settings", "Telemetry",
-  "TermsAndConditions", "Transmissions", "Upgrade", "Version", "WeakAreas",
+  "TermsAndConditions", "Upgrade", "Version", "WeakAreas",
   "Xray", "VaultChatSession", "MainsResultDetail"
 ]);
 
@@ -85,10 +85,12 @@ async function registerForPushNotificationsAsync() {
 
     let authStatus = -1;
     try {
-      authStatus = await Promise.race([
-        messaging().requestPermission(),
-        new Promise<number>((res) => setTimeout(() => res(-1), 2500))
-      ]);
+      authStatus = await messaging().requestPermission({
+        alert: true,
+        badge: true,
+        sound: true,
+        provisional: false,
+      });
       await notifee.requestPermission();
     } catch (err) {
       console.log('Firebase requestPermission error:', err);
@@ -108,17 +110,13 @@ async function registerForPushNotificationsAsync() {
           try {
             await messaging().registerDeviceForRemoteMessages();
           } catch (regErr) {
-            // iOS simulator cannot register for APNs remote messages
-            console.log('[Push] APNs registration skipped (expected on iOS simulator)');
+            console.log('[Push] APNs registration warning:', regErr);
           }
         }
       }
-      deviceToken = await Promise.race([
-        messaging().getToken(),
-        new Promise<string | undefined>((res) => setTimeout(() => res(undefined), 3000))
-      ]);
+      deviceToken = await messaging().getToken();
       if (deviceToken) {
-        console.log('True FCM Token:', deviceToken);
+        console.log('[Push] True FCM Token:', deviceToken);
       }
     } catch (e: any) {
       if (e?.code === 'messaging/unregistered' || e?.message?.includes('unregistered')) {
@@ -141,116 +139,147 @@ export function usePushNotifications() {
   useEffect(() => {
     if (!user || Platform.OS === 'web' || !isFirebaseReady()) return;
 
+    let isMounted = true;
+    const unsubscribers: Array<() => void> = [];
+
     // Delay registration slightly to avoid RCTEventEmitter race condition on cold start
     const startupDelay = setTimeout(() => {
-    let unsubscribeNotifee: (() => void) | undefined;
-    let unsubscribeOnNotificationOpenedApp: (() => void) | undefined;
-    let unsubscribeOnMessage: (() => void) | undefined;
+      if (!isMounted) return;
 
-    try {
-      registerForPushNotificationsAsync().then(async (tokens) => {
-        if (tokens && tokens.deviceToken && user?.uid) {
-          try {
-            const userRef = doc(db, 'users', user.uid);
-            await setDoc(userRef, { fcmTokens: arrayUnion(tokens.deviceToken) }, { merge: true });
-            console.log('Successfully saved FCM token to Firestore');
-          } catch (error) {
-            console.error('Error saving FCM token to Firestore:', error);
+      try {
+        registerForPushNotificationsAsync().then(async (tokens) => {
+          if (tokens && tokens.deviceToken && user?.uid && isMounted) {
+            try {
+              const userRef = doc(db, 'users', user.uid);
+              await setDoc(userRef, { fcmTokens: arrayUnion(tokens.deviceToken) }, { merge: true });
+              console.log('Successfully saved FCM token to Firestore');
+            } catch (error) {
+              console.error('Error saving FCM token to Firestore:', error);
+            }
           }
+        }).catch(err => console.log('registerForPushNotificationsAsync catch:', err));
+
+        // Token Refresh Listener
+        try {
+          const unsubTokenRefresh = messaging().onTokenRefresh(async (newToken) => {
+            if (newToken && user?.uid && isMounted) {
+              try {
+                const userRef = doc(db, 'users', user.uid);
+                await setDoc(userRef, { fcmTokens: arrayUnion(newToken) }, { merge: true });
+                console.log('Successfully saved refreshed FCM token to Firestore');
+              } catch (err) {
+                console.error('Error saving refreshed FCM token to Firestore:', err);
+              }
+            }
+          });
+          unsubscribers.push(unsubTokenRefresh);
+        } catch (err) {
+          console.log('onTokenRefresh error:', err);
         }
-      }).catch(err => console.log('registerForPushNotificationsAsync catch:', err));
 
-      // Notifee Listener for FOREGROUND notification taps
-      try {
-        unsubscribeNotifee = notifee.onForegroundEvent(({ type, detail }) => {
-          if (type === EventType.PRESS) {
-            console.log('User interacted with Notifee notification:', detail.notification);
-            const targetScreen = normalizeRoute(detail.notification?.data?.route);
-            if (targetScreen) {
-              navigation.navigate(targetScreen as any);
-            }
-          }
-        });
-      } catch (err) {
-        console.log('notifee onForegroundEvent error:', err);
-      }
-
-      // Firebase Listener for when app is running in background and user clicks notification
-      try {
-        unsubscribeOnNotificationOpenedApp = messaging().onNotificationOpenedApp(remoteMessage => {
-          console.log('User interacted with Firebase background notification:', remoteMessage);
-          const targetScreen = normalizeRoute(remoteMessage.data?.route);
-          if (targetScreen) {
-            navigation.navigate(targetScreen as any);
-          }
-        });
-      } catch (err) {
-        console.log('onNotificationOpenedApp error:', err);
-      }
-
-      // Firebase Listener for when app is completely terminated and user clicks notification
-      try {
-        messaging().getInitialNotification().then(remoteMessage => {
-          if (remoteMessage) {
-            console.log('User interacted with Firebase terminated notification:', remoteMessage);
-            const targetScreen = normalizeRoute(remoteMessage.data?.route);
-            if (targetScreen) {
-              setTimeout(() => {
+        // Notifee Listener for FOREGROUND notification taps
+        try {
+          const unsubNotifee = notifee.onForegroundEvent(({ type, detail }) => {
+            if (type === EventType.PRESS && isMounted) {
+              console.log('User interacted with Notifee notification:', detail.notification);
+              const targetScreen = normalizeRoute(detail.notification?.data?.route);
+              if (targetScreen) {
                 navigation.navigate(targetScreen as any);
-              }, 500);
+              }
             }
-          }
-        }).catch(err => console.log('getInitialNotification catch:', err));
-      } catch (err) {
-        console.log('getInitialNotification try catch:', err);
+          });
+          unsubscribers.push(unsubNotifee);
+        } catch (err) {
+          console.log('notifee onForegroundEvent error:', err);
+        }
+
+        // Firebase Listener for when app is running in background and user clicks notification
+        try {
+          const unsubOpenedApp = messaging().onNotificationOpenedApp(remoteMessage => {
+            if (isMounted) {
+              console.log('User interacted with Firebase background notification:', remoteMessage);
+              const targetScreen = normalizeRoute(remoteMessage.data?.route);
+              if (targetScreen) {
+                navigation.navigate(targetScreen as any);
+              }
+            }
+          });
+          unsubscribers.push(unsubOpenedApp);
+        } catch (err) {
+          console.log('onNotificationOpenedApp error:', err);
+        }
+
+        // Firebase Listener for when app is completely terminated and user clicks notification
+        try {
+          messaging().getInitialNotification().then(remoteMessage => {
+            if (remoteMessage && isMounted) {
+              console.log('User interacted with Firebase terminated notification:', remoteMessage);
+              const targetScreen = normalizeRoute(remoteMessage.data?.route);
+              if (targetScreen) {
+                setTimeout(() => {
+                  if (isMounted) navigation.navigate(targetScreen as any);
+                }, 500);
+              }
+            }
+          }).catch(err => console.log('getInitialNotification catch:', err));
+        } catch (err) {
+          console.log('getInitialNotification try catch:', err);
+        }
+
+        // Firebase Listener for FOREGROUND messages
+        try {
+          const unsubMessage = messaging().onMessage(async remoteMessage => {
+            if (!isMounted) return;
+            console.log('Firebase foreground message received:', remoteMessage);
+            const title = remoteMessage.notification?.title || (remoteMessage.data?.title as string) || 'PrepAssist Update';
+            const body = remoteMessage.notification?.body || (remoteMessage.data?.body as string) || '';
+
+            if (title || body) {
+              const channelId = await notifee.createChannel({
+                id: 'prepassist_v4',
+                name: 'PrepAssist Notifications',
+                importance: AndroidImportance.HIGH,
+                vibration: true,
+              });
+
+              await notifee.displayNotification({
+                title,
+                body,
+                android: {
+                  channelId,
+                  smallIcon: 'ic_notification',
+                  largeIcon: 'ic_brand_logo',
+                  pressAction: { id: 'default' },
+                },
+                ios: {
+                  foregroundPresentationOptions: {
+                    badge: true,
+                    sound: true,
+                    banner: true,
+                    list: true,
+                  },
+                },
+                data: remoteMessage.data,
+              });
+            }
+          });
+          unsubscribers.push(unsubMessage);
+        } catch (err) {
+          console.log('onMessage error:', err);
+        }
+      } catch (e) {
+        console.warn('Error setting up push notifications:', e);
       }
-
-      // Firebase Listener for FOREGROUND messages
-      try {
-        unsubscribeOnMessage = messaging().onMessage(async remoteMessage => {
-          console.log('Firebase foreground message received:', remoteMessage);
-          const title = remoteMessage.notification?.title || (remoteMessage.data?.title as string) || 'PrepAssist Update';
-          const body = remoteMessage.notification?.body || (remoteMessage.data?.body as string) || '';
-
-          if (title || body) {
-            const channelId = await notifee.createChannel({
-              id: 'prepassist_v4',
-              name: 'PrepAssist Notifications',
-              importance: AndroidImportance.HIGH,
-              vibration: true,
-            });
-
-            await notifee.displayNotification({
-              title,
-              body,
-              android: {
-                channelId,
-                smallIcon: 'ic_notification',
-                largeIcon: 'ic_brand_logo',
-                pressAction: { id: 'default' },
-              },
-              data: remoteMessage.data,
-            });
-          }
-        });
-      } catch (err) {
-        console.log('onMessage error:', err);
-      }
-    } catch (e) {
-      console.warn('Error setting up push notifications:', e);
-    }
-
-      return () => {
-        if (unsubscribeNotifee) unsubscribeNotifee();
-        if (unsubscribeOnNotificationOpenedApp) unsubscribeOnNotificationOpenedApp();
-        if (unsubscribeOnMessage) unsubscribeOnMessage();
-      };
-    }, 1500); // 1.5s delay ensures JS bridge is fully ready
+    }, 1500);
 
     return () => {
+      isMounted = false;
       clearTimeout(startupDelay);
+      unsubscribers.forEach(unsub => {
+        try { unsub(); } catch (_) {}
+      });
     };
-  }, [user]);
+  }, [user?.uid]);
 }
 
 export default usePushNotifications;

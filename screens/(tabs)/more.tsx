@@ -91,15 +91,15 @@ export default function MoreScreen() {
         <SectionHeader title="SYSTEM DIAGNOSTICS" />
         <ListItem icon="settings" title="Engine Settings" subtitle="Configure matrix preferences" route="Settings" />
         <ListItem icon="activity" title="Core API Telemetry" subtitle="View real-time engine pings" route="Telemetry" />
-        <ListItem icon="radio" title="System Transmissions" subtitle="App notification logs" route="Transmissions" />
-
         <SectionHeader title="LEGAL" />
         <ListItem icon="shield" title="Privacy Policy" subtitle="Data & security transparency" route="PrivacyPolicy" />
         <ListItem icon="file-text" title="Terms & Conditions" subtitle="Platform usage rules" route="TermsAndConditions" />
 
         <View style={styles.footerInfo}>
           <Feather name="shield" size={24} color={colors.mutedForeground} style={{ opacity: 0.3, marginBottom: 8 }} />
-          <Text style={[styles.versionText, { color: colors.mutedForeground }]}>Version 1.0.0 (Build 42)</Text>
+          <Text style={[styles.versionText, { color: colors.mutedForeground }]}>
+            Version {Platform.OS === 'ios' ? '1.0.8' : '1.1.7'}
+          </Text>
           <Text style={[styles.versionText, { color: colors.mutedForeground }]}>Powered by PrepAssist</Text>
         </View>
 
@@ -143,13 +143,13 @@ const styles = StyleSheet.create({
   avatarText: {
     color: "#fff",
     fontSize: 24,
-    },
+  },
   profileInfo: {
     flex: 1,
   },
   profileName: {
     fontSize: 18,
-    },
+  },
   profileEmail: {
     fontSize: 13,
     marginTop: 2,
@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
   },
   listTitle: {
     fontSize: 16,
-    },
+  },
   listSubtitle: {
     fontSize: 13,
     marginTop: 2,
@@ -210,5 +210,5 @@ const styles = StyleSheet.create({
   },
   versionText: {
     fontSize: 12,
-    },
+  },
 });

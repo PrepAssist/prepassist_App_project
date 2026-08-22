@@ -59,6 +59,7 @@ export default function RAGNotesScreen() {
   // Persistence State
   const [historyEntries, setHistoryEntries] = useState<RAGHistoryEntry[]>([]);
   const [knowledgeItems, setKnowledgeItems] = useState<RAGKnowledgeEntry[]>([]);
+  const [expandedKnowledgeId, setExpandedKnowledgeId] = useState<string | null>(null);
 
   const scrollViewRef = useRef<ScrollView>(null);
 
@@ -263,9 +264,11 @@ export default function RAGNotesScreen() {
       {/* Header */}
       <View style={[s.header, { borderBottomColor: colors.border, backgroundColor: colors.card }]}>
         <View style={s.headerTitleRow}>
+          {Platform.OS !== 'ios' && (
           <TouchableOpacity onPress={() => navigation.goBack()} style={s.backBtn}>
             <Feather name="arrow-left" size={20} color={colors.foreground} />
           </TouchableOpacity>
+          )}
           <View style={[s.iconBox, { backgroundColor: colors.primary }]}>
             <Feather name="book-open" size={20} color="#fff" />
           </View>
@@ -464,14 +467,21 @@ export default function RAGNotesScreen() {
                   <View style={{ gap: 8 }}>
                     {knowledgeItems.map((item) => (
                       <View key={item.id} style={{ padding: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <View style={{ flex: 1, marginRight: 8 }}>
-                          <Text style={{ fontSize: 13, color: colors.foreground, fontWeight: '500' }} numberOfLines={2}>
+                        <TouchableOpacity 
+                          style={{ flex: 1, marginRight: 8 }}
+                          activeOpacity={0.7}
+                          onPress={() => {
+                            Haptics.selectionAsync();
+                            setExpandedKnowledgeId(prev => prev === item.id ? null : (item.id || null));
+                          }}
+                        >
+                          <Text style={{ fontSize: 13, color: colors.foreground, fontWeight: '500' }} numberOfLines={expandedKnowledgeId === item.id ? undefined : 2}>
                             {item.text}
                           </Text>
                           <Text style={{ fontSize: 10, color: colors.mutedForeground, marginTop: 4 }}>
                             Added {item.createdAt?.seconds ? new Date(item.createdAt.seconds * 1000).toLocaleDateString() : 'Active'}
                           </Text>
-                        </View>
+                        </TouchableOpacity>
                         <TouchableOpacity 
                           onPress={() => handleDeleteKnowledge(item.id)}
                           style={{ padding: 6 }}

@@ -324,9 +324,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           console.error("Firebase sync failed:", error);
         }
       } else {
-        if (unsubscribeNotes) unsubscribeNotes();
-        if (unsubscribeChats) unsubscribeChats();
-        if (unsubscribeArticles) unsubscribeArticles();
+        if (unsubscribeNotes) { unsubscribeNotes(); unsubscribeNotes = undefined; }
+        if (unsubscribeChats) { unsubscribeChats(); unsubscribeChats = undefined; }
+        if (unsubscribeArticles) { unsubscribeArticles(); unsubscribeArticles = undefined; }
         
         // Clear state on logout
         setDocuments([]);
@@ -342,7 +342,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setHydrated(true);
     });
 
-    return () => unsubscribe();
+    return () => {
+      if (unsubscribeNotes) unsubscribeNotes();
+      if (unsubscribeChats) unsubscribeChats();
+      if (unsubscribeArticles) unsubscribeArticles();
+      unsubscribe();
+    };
   }, []);
 
   // Study Tracker hook

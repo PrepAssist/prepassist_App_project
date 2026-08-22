@@ -254,9 +254,11 @@ export default function WeakAreasScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}>
         <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 20, paddingVertical: 12 }}>
+          {Platform.OS !== 'ios' && (
           <TouchableOpacity onPress={() => navigation.goBack()} style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, marginRight: 12 }}>
             <Feather name="arrow-left" size={20} color={colors.foreground} />
           </TouchableOpacity>
+          )}
           <Text style={{ fontSize: 24, fontWeight: '800', color: colors.foreground }}>Weak Areas</Text>
         </View>
         <View
@@ -312,9 +314,11 @@ export default function WeakAreasScreen() {
     <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}>
       {/* Header */}
       <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 20, paddingVertical: 12 }}>
+        {Platform.OS !== 'ios' && (
         <TouchableOpacity onPress={() => navigation.goBack()} style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, marginRight: 12 }}>
           <Feather name="arrow-left" size={20} color={colors.foreground} />
         </TouchableOpacity>
+        )}
         <Text style={{ fontSize: 24, fontWeight: '800', color: colors.foreground }}>Weak Areas</Text>
       </View>
       <ScrollView

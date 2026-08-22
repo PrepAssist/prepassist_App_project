@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Text, StyleSheet, Image, TouchableOpacity } from "react-native";
+import { View, Text, StyleSheet, Image, TouchableOpacity, Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import Feather from 'react-native-vector-icons/Feather';
@@ -20,22 +20,24 @@ export default function VersionScreen() {
         </TouchableOpacity>
       </View>
       <View style={styles.content}>
-        
+
         <View style={styles.logoWrap}>
           <Feather name="shield" size={64} color={colors.primary} />
         </View>
 
         <Text style={[styles.brandTitle, { color: colors.foreground }]}>PrepAssist OS</Text>
-        <Text style={[styles.versionText, { color: colors.primary }]}>Version 1.0.0 (Build 42)</Text>
+        <Text style={[styles.versionText, { color: colors.primary }]}>
+          Version {Platform.OS === 'ios' ? '1.0.8 (Build 18)' : '1.1.7 (Build 24)'}
+        </Text>
 
         <View style={[styles.infoCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-           <Feather name="cpu" size={20} color={colors.foreground} style={{ marginBottom: 12 }} />
-           <Text style={[styles.desc, { color: colors.foreground }]}>
-             The Matrix Engine is currently operating at optimal efficiency.
-           </Text>
-           <Text style={[styles.subDesc, { color: colors.mutedForeground, marginTop: 8 }]}>
-             Developed exclusively for {user?.displayName || "Explorer"}.
-           </Text>
+          <Feather name="cpu" size={20} color={colors.foreground} style={{ marginBottom: 12 }} />
+          <Text style={[styles.desc, { color: colors.foreground }]}>
+            The Matrix Engine is currently operating at optimal efficiency.
+          </Text>
+          <Text style={[styles.subDesc, { color: colors.mutedForeground, marginTop: 8 }]}>
+            Developed exclusively for {user?.displayName || "Explorer"}.
+          </Text>
         </View>
 
       </View>
