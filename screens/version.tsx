@@ -27,7 +27,7 @@ export default function VersionScreen() {
 
         <Text style={[styles.brandTitle, { color: colors.foreground }]}>PrepAssist OS</Text>
         <Text style={[styles.versionText, { color: colors.primary }]}>
-          Version {Platform.OS === 'ios' ? '1.0.8 (Build 18)' : '1.1.7 (Build 24)'}
+          Version {Platform.OS === 'ios' ? '1.0.8 (Build 19)' : '1.1.7 (Build 24)'}
         </Text>
 
         <View style={[styles.infoCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
