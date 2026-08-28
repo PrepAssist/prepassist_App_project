@@ -83,6 +83,7 @@ export default function VaultMenuScreen() {
         <ListItem icon="edit-3" title="Mains Evaluation" subtitle="AI graded answer analysis" route="EvaluateMains" />
         <ListItem icon="globe" title="Current Affairs" subtitle="Daily news extraction" route="CurrentAffairs" />
         <ListItem icon="list" title="Prelims Unlimited Question Bank" subtitle="Comprehensive MCQ arrays" route="QuestionBank" />
+        <ListItem icon="hash" title="Syllabus" subtitle="Syllabus coverage & concept matrices" route="Syllabus" />
         <ListItem icon="bookmark" title="Saved Articles" subtitle="Your bookmarked reads" route="Articles" />
         <ListItem icon="folder" title="Upload to Cloud" subtitle="Document repository" route="RawNotes" />
         <ListItem icon="cloud-lightning" title="Query your Database" subtitle="Semantic search over notes" route="RagNotes" />

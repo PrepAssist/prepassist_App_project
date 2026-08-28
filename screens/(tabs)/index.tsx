@@ -11,6 +11,7 @@ import {
   Text,
   View,
   BackHandler,
+  TouchableOpacity,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -578,19 +579,25 @@ export default function HomeScreen() {
 
         {/* Syllabus progress */}
         <View style={{ paddingHorizontal: 20, marginTop: 24 }}>
-          <SectionHeader title="Syllabus coverage" />
-          <Card>
-            <SyllabusRow label="Polity" value={72} color="#4F39F6" />
-            <SyllabusRow label="History" value={58} color="#06B6D4" />
-            <SyllabusRow label="Geography" value={41} color="#F59E0B" />
-            <SyllabusRow label="Economy" value={36} color="#EC4899" />
-            <SyllabusRow
-              label="Environment"
-              value={29}
-              color="#10B981"
-              isLast
-            />
-          </Card>
+          <SectionHeader
+            title="Syllabus coverage"
+            action="View Matrix"
+            onActionPress={() => navigation.navigate("Syllabus")}
+          />
+          <TouchableOpacity activeOpacity={0.8} onPress={() => navigation.navigate("Syllabus")}>
+            <Card>
+              <SyllabusRow label="Polity" value={72} color="#4F39F6" />
+              <SyllabusRow label="History" value={58} color="#06B6D4" />
+              <SyllabusRow label="Geography" value={41} color="#F59E0B" />
+              <SyllabusRow label="Economy" value={36} color="#EC4899" />
+              <SyllabusRow
+                label="Environment"
+                value={29}
+                color="#10B981"
+                isLast
+              />
+            </Card>
+          </TouchableOpacity>
         </View>
 
         {/* Recent activity */}

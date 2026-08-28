@@ -37,12 +37,27 @@ export default function EvaluateMainsScreen() {
   const navigation = useNavigation<any>();
   const { evaluations, addEvaluation } = useApp();
   const route = useRoute<any>();
-  const { prefillQuestion, prefillPaper } = route?.params || {};
-  const { profile } = useAuth();
+  const { prefillQuestion, prefillPaper, topic } = route?.params || {};
+  const { profile, user } = useAuth();
 
   const [inputType, setInputType] = useState<"upload" | "text">("upload");
-  const [question, setQuestion] = useState(prefillQuestion || "");
+  const [question, setQuestion] = useState(
+    prefillQuestion ||
+      (topic
+        ? `Analyze the key issues and strategic significance of ${topic} in modern Indian governance and development.`
+        : "")
+  );
   const [wordLimit, setWordLimit] = useState<number>(250);
+
+  React.useEffect(() => {
+    if (route?.params?.prefillQuestion) {
+      setQuestion(route.params.prefillQuestion);
+    } else if (route?.params?.topic) {
+      setQuestion(
+        `Analyze the key issues and strategic significance of ${route.params.topic} in modern Indian governance and development.`
+      );
+    }
+  }, [route?.params?.prefillQuestion, route?.params?.topic]);
   const [includeNotes, setIncludeNotes] = useState(true);
   const [includeCurrentAffairs, setIncludeCurrentAffairs] = useState(true);
 

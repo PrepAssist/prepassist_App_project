@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -11,13 +11,15 @@ import {
   Platform
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute } from "@react-navigation/native";
 import Feather from "react-native-vector-icons/Feather";
 import ReactNativeHapticFeedback from "react-native-haptic-feedback";
 import { useColors } from "@/hooks/useColors";
 import { generateQuiz } from "@/lib/ai";
 import { useApp } from "@/contexts/AppContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { GradientButton } from "@/components/ui";
+import { extractUPSCKeywords, recordUserKeywordAttendance } from "@/lib/keywords";
 
 const Haptics = {
   impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"),
@@ -28,13 +30,24 @@ export default function AiPrelimsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
+  const route = useRoute<any>();
+  const { user } = useAuth();
   const { addQuiz } = useApp();
 
-  const [topic, setTopic] = useState("");
-  const [numQuestions, setNumQuestions] = useState(10);
+  const [topic, setTopic] = useState(route?.params?.topic || "");
+  const [numQuestions, setNumQuestions] = useState(route?.params?.count || 10);
   const [difficulty, setDifficulty] = useState("Medium");
   const [language, setLanguage] = useState("English");
   const [isProcessing, setIsProcessing] = useState(false);
+
+  useEffect(() => {
+    if (route?.params?.topic) {
+      setTopic(route.params.topic);
+    }
+    if (route?.params?.count) {
+      setNumQuestions(route.params.count);
+    }
+  }, [route?.params?.topic, route?.params?.count]);
 
   const handleGenerate = async () => {
     if (!topic.trim()) {
@@ -64,6 +77,11 @@ export default function AiPrelimsScreen() {
         completed: false,
         durationSec: 0,
       });
+
+      if (user?.uid) {
+        const kws = extractUPSCKeywords(topic.trim(), "", "", topic.trim());
+        recordUserKeywordAttendance(user.uid, kws.length > 0 ? kws : [topic.trim()], "ai_prelims").catch(console.error);
+      }
 
       Haptics.notificationAsync();
       navigation.replace("QuizSession", { id: q.id });

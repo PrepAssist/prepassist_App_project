@@ -44,6 +44,7 @@ import VaultChatSessionScreen from '../screens/vault-chat-session';
 import MainsResultDetailScreen from '../screens/mains-result-detail';
 import ReelsFeedScreen from '../screens/reels-feed';
 import SearchReelsScreen from '../screens/search-reels';
+import SyllabusScreen from '../screens/syllabus';
 import { usePushNotifications } from '../hooks/usePushNotifications';
 
 const screensMap: Record<string, any> = {
@@ -53,7 +54,7 @@ const screensMap: Record<string, any> = {
   PaymentSuccessScreen, PaymentsScreen, PdfQuizScreen, PricingScreen, PrivacyPolicyScreen,
   ProfileScreen, ProgressScreen, QuestionBankScreen, QuizSessionScreen, RagNotesScreen,
   RawNotesScreen, SettingsScreen, TelemetryScreen, TermsAndConditionsScreen,
-  UpgradeScreen, VersionScreen, WeakAreasScreen, XrayScreen, VaultChatSessionScreen, MainsResultDetailScreen, MainTabs, ReelsFeedScreen, SearchReelsScreen
+  UpgradeScreen, VersionScreen, WeakAreasScreen, XrayScreen, VaultChatSessionScreen, MainsResultDetailScreen, MainTabs, ReelsFeedScreen, SearchReelsScreen, SyllabusScreen
 };
 
 const Stack = createNativeStackNavigator();
@@ -107,6 +108,7 @@ export default function RootNavigator() {
       <Stack.Screen name="MainsResultDetail" component={MainsResultDetailScreen} />
       <Stack.Screen name="ReelsFeed" component={ReelsFeedScreen} />
       <Stack.Screen name="SearchReels" component={SearchReelsScreen} />
+      <Stack.Screen name="Syllabus" component={SyllabusScreen} />
     </Stack.Navigator>
   );
 }
