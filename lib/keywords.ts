@@ -8493,8 +8493,10 @@ export async function fetchAllUpscKeywords(): Promise<UPSCKeyword[]> {
         context: data.context || "",
         dimensions: data.dimensions || [],
         totalOccurrences:
+          (data.totalPrelimsCount || 0) +
+            (data.totalMainsCount || 0) +
+            (data.totalQuizSeriesCount || 0) ||
           data.totalOccurrences ||
-          (data.totalPrelimsCount || 0) + (data.totalMainsCount || 0) ||
           1,
         totalPrelimsCount: data.totalPrelimsCount || 0,
         totalMainsCount: data.totalMainsCount || 0,

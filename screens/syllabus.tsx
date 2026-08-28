@@ -11,7 +11,6 @@ import {
   Platform,
   ActivityIndicator,
   StatusBar,
-  Pressable,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import Feather from "react-native-vector-icons/Feather";
@@ -51,10 +50,26 @@ const Haptics = {
 
 const { width } = Dimensions.get("window");
 
+export interface KeywordItem {
+  id: string;
+  name: string;
+  keyword: string;
+  topic?: string;
+  paper?: "GS1" | "GS2" | "GS3" | "GS4" | "General";
+  category?: string;
+  totalOccurrences: number; // total available questions
+  totalPrelimsCount: number; // total in Prelims Bank
+  totalMainsCount: number; // total in Mains Bank
+  totalQuizSeriesCount?: number;
+  isHighYield?: boolean;
+  groupTag?: string;
+  rawItems?: KeywordItem[];
+}
+
 interface KeywordGroup {
   id: string;
   name: string;
-  items: UPSCKeyword[];
+  items: KeywordItem[];
   totalSolved: number;
   totalAvailable: number;
   isAttempted: boolean;
@@ -110,7 +125,7 @@ export default function SyllabusScreen({ navigation }: any) {
   const { user } = useAuth();
 
   // Data states
-  const [allKeywords, setAllKeywords] = useState<UPSCKeyword[]>([]);
+  const [allKeywords, setAllKeywords] = useState<KeywordItem[]>([]);
   const [userAttendance, setUserAttendance] = useState<Record<string, UserKeywordAttendance>>({});
   const [isLoading, setIsLoading] = useState(true);
 
@@ -123,21 +138,46 @@ export default function SyllabusScreen({ navigation }: any) {
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
 
   // Selected Detail Modal state
-  const [selectedKeyword, setSelectedKeyword] = useState<UPSCKeyword | null>(null);
+  const [selectedKeyword, setSelectedKeyword] = useState<KeywordItem | null>(null);
   const [associatedQuestions, setAssociatedQuestions] = useState<AssociatedQuestionItem[]>([]);
   const [loadingQuestions, setLoadingQuestions] = useState(false);
   const [questionFilter, setQuestionFilter] = useState<"all" | "prelims" | "quiz" | "mains">("all");
 
-  // 1. Fetch syllabus keywords once on mount
+  // 1. Fetch syllabus keywords once on mount & calculate occurrences identically to website
   useEffect(() => {
     let isMounted = true;
     async function loadKeywords() {
       try {
         setIsLoading(true);
-        const kws = await fetchAllUpscKeywords();
+        const firestoreKws = await fetchAllUpscKeywords();
         if (isMounted) {
-          kws.sort((a, b) => a.keyword.localeCompare(b.keyword));
-          setAllKeywords(kws);
+          if (firestoreKws && firestoreKws.length > 0) {
+            const mapped: KeywordItem[] = firestoreKws.map((k) => {
+              const occ =
+                (k.totalPrelimsCount || 0) +
+                  (k.totalMainsCount || 0) +
+                  ((k as any).totalQuizSeriesCount || 0) ||
+                k.totalOccurrences ||
+                1;
+              return {
+                id: k.id,
+                name: k.keyword,
+                keyword: k.keyword,
+                topic: (k as any).topic || k.keyword || "General Topic",
+                paper: (k.paper as any) || "General",
+                category: k.category || "General",
+                totalOccurrences: occ,
+                totalPrelimsCount: k.totalPrelimsCount || 0,
+                totalMainsCount: k.totalMainsCount || 0,
+                totalQuizSeriesCount: (k as any).totalQuizSeriesCount || 0,
+                groupTag: (k as any).groupTag || undefined,
+                isHighYield: k.isHighYield,
+              };
+            });
+            setAllKeywords(mapped);
+          } else {
+            setAllKeywords([]);
+          }
         }
       } catch (err) {
         console.error("Error loading syllabus keywords:", err);
@@ -174,7 +214,7 @@ export default function SyllabusScreen({ navigation }: any) {
     let isMounted = true;
     setLoadingQuestions(true);
     setQuestionFilter("all");
-    fetchAssociatedQuestionsForKeyword(selectedKeyword.keyword, selectedKeyword.topic)
+    fetchAssociatedQuestionsForKeyword(selectedKeyword.name, selectedKeyword.topic || selectedKeyword.name)
       .then((items) => {
         if (isMounted) {
           setAssociatedQuestions(items);
@@ -199,7 +239,7 @@ export default function SyllabusScreen({ navigation }: any) {
     }));
   };
 
-  // Filter computation
+  // Filter computation (matches Website 1-to-1)
   const filteredKeywords = useMemo(() => {
     return allKeywords.filter((k) => {
       const stats = userAttendance[k.id];
@@ -216,27 +256,58 @@ export default function SyllabusScreen({ navigation }: any) {
       if (filterCoverage === "pending" && (totalSolved === 0 || pct >= 90)) return false;
       if (filterCoverage === "unattempted" && totalSolved > 0) return false;
 
-      const matchesPaper = selectedPaper === "All" || k.paper === selectedPaper;
       const matchesCategory = selectedCategory === "All" || k.category === selectedCategory;
+      const matchesPaper = selectedPaper === "All" || k.paper === selectedPaper;
 
       const q = searchQuery.toLowerCase().trim();
       const matchesSearch =
         !q ||
-        k.keyword.toLowerCase().includes(q) ||
+        k.name.toLowerCase().includes(q) ||
         (k.topic && k.topic.toLowerCase().includes(q)) ||
         (k.category && k.category.toLowerCase().includes(q)) ||
         k.id.includes(q.replace(/\s+/g, "-"));
 
-      return matchesPaper && matchesCategory && matchesSearch;
+      return matchesCategory && matchesPaper && matchesSearch;
     });
   }, [allKeywords, searchQuery, selectedPaper, selectedCategory, filterCoverage, userAttendance]);
 
-  // Group keywords by groupTag / Subtopic
+  // Group keywords into 2-stage Subtopics + Accordion Groups (Exact Website Mirror)
   const groupedKeywords = useMemo(() => {
-    const baseGroups: Record<string, UPSCKeyword[]> = {};
+    // 1. Group raw keywords by Subtopic first
+    const topicGroups: Record<string, KeywordItem> = {};
 
-    filteredKeywords.forEach((item) => {
-      let rawTag = item.groupTag || item.category || "#General";
+    filteredKeywords.forEach((item: KeywordItem) => {
+      const topicName = item.topic || item.name;
+
+      if (!topicGroups[topicName]) {
+        topicGroups[topicName] = {
+          id: "topic-" + topicName.toLowerCase().replace(/[^a-z0-9]/g, "-"),
+          name: topicName,
+          keyword: topicName,
+          paper: item.paper,
+          category: item.category,
+          totalOccurrences: 0,
+          totalPrelimsCount: 0,
+          totalMainsCount: 0,
+          totalQuizSeriesCount: 0,
+          groupTag: item.groupTag || "#General",
+          rawItems: [],
+        };
+      }
+
+      topicGroups[topicName].totalOccurrences += item.totalOccurrences || 0;
+      topicGroups[topicName].totalPrelimsCount += item.totalPrelimsCount || 0;
+      topicGroups[topicName].totalMainsCount += item.totalMainsCount || 0;
+      topicGroups[topicName].totalQuizSeriesCount =
+        (topicGroups[topicName].totalQuizSeriesCount || 0) + (item.totalQuizSeriesCount || 0);
+      topicGroups[topicName].rawItems!.push(item);
+    });
+
+    // 2. Group these Subtopics into Accordions by groupTag
+    const baseGroups: Record<string, KeywordItem[]> = {};
+
+    Object.values(topicGroups).forEach((topicItem: KeywordItem) => {
+      let rawTag = topicItem.groupTag || "#General";
       if (rawTag.startsWith("#")) rawTag = rawTag.substring(1);
 
       // Format CamelCase with spaces
@@ -246,9 +317,10 @@ export default function SyllabusScreen({ navigation }: any) {
       if (!baseGroups[groupName]) {
         baseGroups[groupName] = [];
       }
-      baseGroups[groupName].push(item);
+      baseGroups[groupName].push(topicItem);
     });
 
+    // 3. Map into clean Accordion groups
     const finalGroups: KeywordGroup[] = [];
 
     Object.keys(baseGroups).forEach((groupName) => {
@@ -257,18 +329,20 @@ export default function SyllabusScreen({ navigation }: any) {
       let totalAvailable = 0;
       let isAttempted = false;
 
-      items.forEach((k) => {
-        const stats = userAttendance[k.id];
-        const solved = stats
-          ? (stats.prelimsUnlimitedAttended || stats.prelimsAttended || 0) +
+      items.forEach((topicItem) => {
+        let topicSolved = 0;
+        topicItem.rawItems!.forEach((rawItem) => {
+          const stats = userAttendance[rawItem.id] || { prelimsAttended: 0, quizSeriesAttended: 0 };
+          topicSolved +=
+            (stats.prelimsUnlimitedAttended || stats.prelimsAttended || 0) +
             (stats.aiPrelimsAttended || 0) +
             (stats.quizSeriesAttended || 0) +
-            (stats.mainsAttended || 0)
-          : 0;
-        const available = Math.max(solved, k.totalOccurrences || 1);
-        totalSolved += solved;
+            (stats.mainsAttended || 0);
+        });
+        const available = Math.max(topicSolved, topicItem.totalOccurrences || 1);
+        totalSolved += topicSolved;
         totalAvailable += available;
-        if (solved > 0) isAttempted = true;
+        if (topicSolved > 0) isAttempted = true;
       });
 
       finalGroups.push({
@@ -403,35 +477,47 @@ export default function SyllabusScreen({ navigation }: any) {
     };
   }, []);
 
-  // Modal metrics computation
+  // Modal metrics computation across raw subtopic items
   const modalData = useMemo(() => {
     if (!selectedKeyword) return null;
 
-    const stats = userAttendance[selectedKeyword.id] || {
-      keywordId: selectedKeyword.id,
-      prelimsAttended: 0,
-      prelimsUnlimitedAttended: 0,
-      aiPrelimsAttended: 0,
-      quizSeriesAttended: 0,
-      mainsAttended: 0,
-    };
+    let prelimsBank = 0;
+    let aiPrelims = 0;
+    let quizSeries = 0;
+    let mains = 0;
 
-    const prelimsBank = stats.prelimsUnlimitedAttended ?? stats.prelimsAttended ?? 0;
-    const aiPrelims = stats.aiPrelimsAttended ?? 0;
-    const quizSeries = stats.quizSeriesAttended ?? 0;
-    const mains = stats.mainsAttended ?? 0;
+    if (selectedKeyword.rawItems && selectedKeyword.rawItems.length > 0) {
+      selectedKeyword.rawItems.forEach((rawItem) => {
+        const stats = userAttendance[rawItem.id] || {};
+        prelimsBank += (stats.prelimsUnlimitedAttended ?? stats.prelimsAttended ?? 0);
+        aiPrelims += (stats.aiPrelimsAttended ?? 0);
+        quizSeries += (stats.quizSeriesAttended ?? 0);
+        mains += (stats.mainsAttended ?? 0);
+      });
+    } else {
+      const stats = userAttendance[selectedKeyword.id] || {};
+      prelimsBank = stats.prelimsUnlimitedAttended ?? stats.prelimsAttended ?? 0;
+      aiPrelims = stats.aiPrelimsAttended ?? 0;
+      quizSeries = stats.quizSeriesAttended ?? 0;
+      mains = stats.mainsAttended ?? 0;
+    }
 
     const totalSolved = prelimsBank + aiPrelims + quizSeries + mains;
     const totalAvailable = Math.max(
       totalSolved,
       selectedKeyword.totalOccurrences ||
-        (selectedKeyword.totalPrelimsCount || 0) + (selectedKeyword.totalMainsCount || 0) ||
+        (selectedKeyword.totalPrelimsCount || 0) +
+          (selectedKeyword.totalMainsCount || 0) +
+          (selectedKeyword.totalQuizSeriesCount || 0) ||
         1
     );
 
     const pending = Math.max(0, totalAvailable - totalSolved);
     const completionPct = Math.min(100, Math.round((totalSolved / totalAvailable) * 100));
     const isAttempted = totalSolved > 0;
+    const isCovered = completionPct >= 90;
+    const isPending = totalSolved > 0 && completionPct < 90;
+    const isNotAttempted = totalSolved === 0;
 
     const maxChartValue = Math.max(prelimsBank, aiPrelims, quizSeries, mains, 1);
 
@@ -442,10 +528,6 @@ export default function SyllabusScreen({ navigation }: any) {
 
     const mastery = getMasteryDetails(totalSolved, totalAvailable);
     const colorsScheme = getPaperColorDetails(selectedKeyword.paper);
-
-    const isCovered = completionPct >= 90;
-    const isPending = totalSolved > 0 && completionPct < 90;
-    const isNotAttempted = totalSolved === 0;
 
     return {
       prelimsBank,
@@ -537,7 +619,7 @@ export default function SyllabusScreen({ navigation }: any) {
             </View>
           </View>
 
-          {/* 5 Responsive Stat Cards Grid */}
+          {/* 5 Responsive Stat Cards in 2x2 Grid + Bottom Full Width */}
           <View style={styles.statGrid}>
             {/* Row 1 */}
             <View style={styles.statRow}>
@@ -548,7 +630,7 @@ export default function SyllabusScreen({ navigation }: any) {
               </View>
 
               {/* Covered */}
-              <View style={[styles.statCard, { backgroundColor: THEME.emeraldBg, borderColor: "rgba(16, 185, 129, 0.2)" }]}>
+              <View style={[styles.statCard, { backgroundColor: THEME.emeraldBg, borderColor: "rgba(16, 185, 129, 0.25)" }]}>
                 <Text style={[styles.statCardValue, { color: THEME.emeraldText }]}>{metrics.covered}</Text>
                 <View style={styles.statCardLabelRow}>
                   <View style={[styles.statusDot, { backgroundColor: THEME.emerald }]} />
@@ -747,12 +829,7 @@ export default function SyllabusScreen({ navigation }: any) {
                             { backgroundColor: badgeTheme.bg, borderColor: badgeTheme.border },
                           ]}
                         >
-                          <Text
-                            style={[
-                              styles.ratioBadgeText,
-                              { color: badgeTheme.text },
-                            ]}
-                          >
+                          <Text style={[styles.ratioBadgeText, { color: badgeTheme.text }]}>
                             {group.totalSolved}/{group.totalAvailable}
                           </Text>
                         </View>
@@ -764,17 +841,26 @@ export default function SyllabusScreen({ navigation }: any) {
                   {isExpanded && (
                     <View style={styles.subtopicsList}>
                       {group.items.map((item) => {
-                        const stats = userAttendance[item.id] || {
-                          prelimsAttended: 0,
-                          quizSeriesAttended: 0,
-                        };
-                        const totalSolved =
-                          (stats.prelimsUnlimitedAttended || stats.prelimsAttended || 0) +
-                          (stats.aiPrelimsAttended || 0) +
-                          (stats.quizSeriesAttended || 0) +
-                          (stats.mainsAttended || 0);
+                        let totalSolved = 0;
+                        if (item.rawItems && item.rawItems.length > 0) {
+                          item.rawItems.forEach((rawItem) => {
+                            const stats = userAttendance[rawItem.id] || {};
+                            totalSolved +=
+                              (stats.prelimsUnlimitedAttended || stats.prelimsAttended || 0) +
+                              (stats.aiPrelimsAttended || 0) +
+                              (stats.quizSeriesAttended || 0) +
+                              (stats.mainsAttended || 0);
+                          });
+                        } else {
+                          const stats = userAttendance[item.id] || {};
+                          totalSolved =
+                            (stats.prelimsUnlimitedAttended || stats.prelimsAttended || 0) +
+                            (stats.aiPrelimsAttended || 0) +
+                            (stats.quizSeriesAttended || 0) +
+                            (stats.mainsAttended || 0);
+                        }
+
                         const totalAvailable = Math.max(totalSolved, item.totalOccurrences || 1);
-                        const isAttempted = totalSolved > 0;
 
                         return (
                           <TouchableOpacity
@@ -798,7 +884,7 @@ export default function SyllabusScreen({ navigation }: any) {
                                       ]}
                                     />
                                     <Text style={styles.keywordName} numberOfLines={1}>
-                                      {item.keyword}
+                                      {item.name}
                                     </Text>
                                   </View>
                                   <View
@@ -855,7 +941,7 @@ export default function SyllabusScreen({ navigation }: any) {
             </View>
             <View style={styles.gsMatrixPctBadge}>
               <Text style={styles.gsMatrixPctBadgeText}>
-                {metrics.attempted} / {metrics.total} ({metrics.coveragePct}%)
+                {metrics.covered} / {metrics.total} ({metrics.coveragePct}%)
               </Text>
             </View>
           </View>
@@ -897,7 +983,8 @@ export default function SyllabusScreen({ navigation }: any) {
                     (stats.quizSeriesAttended || 0) +
                     (stats.mainsAttended || 0)
                   : 0;
-                if (solved > 0) paperAttempted++;
+                const avail = k.totalOccurrences || 1;
+                if ((solved / avail) * 100 >= 90) paperAttempted++;
               });
               const paperPct = paperKws.length > 0 ? Math.round((paperAttempted / paperKws.length) * 100) : 0;
 
@@ -1011,7 +1098,7 @@ export default function SyllabusScreen({ navigation }: any) {
                 </TouchableOpacity>
               </View>
 
-              <Text style={styles.modalTitle}>{selectedKeyword.keyword}</Text>
+              <Text style={styles.modalTitle}>{selectedKeyword.name}</Text>
 
               <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalScroll}>
                 {/* CIRCULAR MASTERY & SUMMARY METRIC CARD */}
@@ -1168,7 +1255,7 @@ export default function SyllabusScreen({ navigation }: any) {
                     onPress={() => {
                       Haptics.impactAsync();
                       setSelectedKeyword(null);
-                      navigation.navigate("AiPrelims", { topic: selectedKeyword.keyword });
+                      navigation.navigate("AiPrelims", { topic: selectedKeyword.name });
                     }}
                     style={styles.actionBtnOrange}
                   >
@@ -1182,7 +1269,7 @@ export default function SyllabusScreen({ navigation }: any) {
                       Haptics.impactAsync();
                       setSelectedKeyword(null);
                       navigation.navigate("EvaluateMains", {
-                        topic: selectedKeyword.keyword,
+                        topic: selectedKeyword.name,
                         prefillPaper: selectedKeyword.paper || "GS-2",
                       });
                     }}
@@ -1205,7 +1292,7 @@ export default function SyllabusScreen({ navigation }: any) {
                       onPress={() => {
                         Haptics.impactAsync();
                         setSelectedKeyword(null);
-                        navigation.navigate("AiPrelims", { topic: selectedKeyword.keyword, count: 5 });
+                        navigation.navigate("AiPrelims", { topic: selectedKeyword.name, count: 5 });
                       }}
                       style={styles.sprintTile}
                     >
@@ -1221,7 +1308,7 @@ export default function SyllabusScreen({ navigation }: any) {
                       onPress={() => {
                         Haptics.impactAsync();
                         setSelectedKeyword(null);
-                        navigation.navigate("AiPrelims", { topic: selectedKeyword.keyword, count: 10 });
+                        navigation.navigate("AiPrelims", { topic: selectedKeyword.name, count: 10 });
                       }}
                       style={styles.sprintTile}
                     >
@@ -1445,7 +1532,7 @@ const styles = StyleSheet.create({
     color: THEME.textMuted,
     marginTop: 2,
   },
-  // Stat Grid (2x2 + Full Width)
+  // Stat Grid (2x2 + Full Width Bottom Card)
   statGrid: {
     gap: 8,
     width: "100%",
@@ -1476,14 +1563,6 @@ const styles = StyleSheet.create({
     borderColor: THEME.border,
     alignItems: "center",
     justifyContent: "center",
-  },
-  statCardCovered: {
-    backgroundColor: THEME.emeraldBg,
-    borderColor: "rgba(16, 185, 129, 0.2)",
-  },
-  statCardPending: {
-    backgroundColor: THEME.roseBg,
-    borderColor: "rgba(244, 63, 94, 0.2)",
   },
   statCardValue: {
     fontSize: 20,
@@ -1655,23 +1734,9 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: 1,
   },
-  ratioBadgeAttempted: {
-    backgroundColor: THEME.emeraldBg,
-    borderColor: "rgba(16, 185, 129, 0.2)",
-  },
-  ratioBadgeUnattempted: {
-    backgroundColor: "#fff",
-    borderColor: THEME.border,
-  },
   ratioBadgeText: {
     fontSize: 11,
     fontWeight: "800",
-  },
-  ratioBadgeTextAttempted: {
-    color: THEME.emeraldText,
-  },
-  ratioBadgeTextUnattempted: {
-    color: THEME.textMuted,
   },
   // Subtopics List
   subtopicsList: {
@@ -1873,14 +1938,6 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 8,
     borderWidth: 1,
-  },
-  modalStatusBadgeCovered: {
-    backgroundColor: THEME.emeraldBg,
-    borderColor: "rgba(16, 185, 129, 0.2)",
-  },
-  modalStatusBadgeReady: {
-    backgroundColor: THEME.indigoBg,
-    borderColor: "rgba(99, 102, 241, 0.2)",
   },
   modalStatusBadgeText: {
     fontSize: 9,
