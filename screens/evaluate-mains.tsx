@@ -238,7 +238,16 @@ export default function EvaluateMainsScreen() {
         {/* Main Header */}
         <View style={styles.header}>
           {Platform.OS !== 'ios' && (
-            <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.backButton, { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 }]}>
+            <TouchableOpacity
+              onPress={() => {
+                if (navigation?.canGoBack && navigation.canGoBack()) {
+                  navigation.goBack();
+                } else {
+                  navigation.navigate('Tabs');
+                }
+              }}
+              style={[styles.backButton, { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 }]}
+            >
               <Feather name="arrow-left" size={20} color={colors.foreground} />
             </TouchableOpacity>
           )}

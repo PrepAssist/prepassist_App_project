@@ -129,7 +129,13 @@ export default function CreditLedgerScreen() {
               <Text style={styles.balanceValue}>{currentBalance.toFixed(1)} Cr</Text>
             </View>
             <TouchableOpacity
-              onPress={() => navigation.goBack()}
+              onPress={() => {
+                if (navigation?.canGoBack && navigation.canGoBack()) {
+                  navigation.goBack();
+                } else {
+                  navigation.navigate('Tabs');
+                }
+              }}
               style={[styles.closeBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
             >
               <Feather name="x" size={20} color={colors.foreground} />

@@ -215,7 +215,16 @@ export default function MainsBankScreen() {
     <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
       <View style={styles.backHeader}>
         {Platform.OS !== 'ios' && (
-        <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.backButton, { backgroundColor: colors.card }]}>
+        <TouchableOpacity
+          onPress={() => {
+            if (navigation?.canGoBack && navigation.canGoBack()) {
+              navigation.goBack();
+            } else {
+              navigation.navigate('Tabs');
+            }
+          }}
+          style={[styles.backButton, { backgroundColor: colors.card }]}
+        >
           <Feather name="arrow-left" size={20} color={colors.foreground} />
         </TouchableOpacity>
         )}

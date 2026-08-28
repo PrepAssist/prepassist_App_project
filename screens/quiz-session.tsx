@@ -168,7 +168,11 @@ export default function QuizSessionScreen() {
   };
 
   const exit = () => {
-    navigation.goBack();
+    if (navigation?.canGoBack && navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      navigation.navigate("Tabs");
+    }
   };
 
   if (finished) {

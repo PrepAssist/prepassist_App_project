@@ -265,7 +265,16 @@ export default function RAGNotesScreen() {
       <View style={[s.header, { borderBottomColor: colors.border, backgroundColor: colors.card }]}>
         <View style={s.headerTitleRow}>
           {Platform.OS !== 'ios' && (
-          <TouchableOpacity onPress={() => navigation.goBack()} style={s.backBtn}>
+          <TouchableOpacity
+            onPress={() => {
+              if (navigation?.canGoBack && navigation.canGoBack()) {
+                navigation.goBack();
+              } else {
+                navigation.navigate('Tabs');
+              }
+            }}
+            style={s.backBtn}
+          >
             <Feather name="arrow-left" size={20} color={colors.foreground} />
           </TouchableOpacity>
           )}

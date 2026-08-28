@@ -231,7 +231,16 @@ export default function XRayScreen() {
         {/* Header */}
         <View style={{ paddingHorizontal: 20, paddingTop: 16 }}>
           {Platform.OS !== 'ios' && (
-            <TouchableOpacity onPress={() => navigation.goBack()} style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, marginBottom: 16 }}>
+            <TouchableOpacity
+              onPress={() => {
+                if (navigation?.canGoBack && navigation.canGoBack()) {
+                  navigation.goBack();
+                } else {
+                  navigation.navigate('Tabs');
+                }
+              }}
+              style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, marginBottom: 16 }}
+            >
               <Feather name="arrow-left" size={20} color={colors.foreground} />
             </TouchableOpacity>
           )}

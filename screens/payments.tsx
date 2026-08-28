@@ -79,7 +79,16 @@ export default function PaymentsScreen() {
         <View style={{ flex: 1 }} />
         <Text style={[styles.title, { color: colors.foreground }]}>Payments Made</Text>
         <View style={{ flex: 1, alignItems: "flex-end" }}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.closeBtn, { backgroundColor: colors.card }]}>
+          <TouchableOpacity
+            onPress={() => {
+              if (navigation?.canGoBack && navigation.canGoBack()) {
+                navigation.goBack();
+              } else {
+                navigation.navigate('Tabs');
+              }
+            }}
+            style={[styles.closeBtn, { backgroundColor: colors.card }]}
+          >
             <Feather name="x" size={20} color={colors.foreground} />
           </TouchableOpacity>
         </View>

@@ -186,7 +186,16 @@ export default function PricingScreen() {
         <View style={{ flex: 1 }} />
         <Text style={[s.headerTitle, { color: colors.foreground }]}>Upgrade</Text>
         <View style={{ flex: 1, alignItems: "flex-end" }}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={s.closeBtn}>
+          <TouchableOpacity
+            onPress={() => {
+              if (navigation?.canGoBack && navigation.canGoBack()) {
+                navigation.goBack();
+              } else {
+                navigation.navigate('Tabs');
+              }
+            }}
+            style={s.closeBtn}
+          >
             <Feather name="x" size={24} color={colors.foreground} />
           </TouchableOpacity>
         </View>

@@ -28,7 +28,16 @@ export default function MainsResultScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: colors.background, paddingHorizontal: 20, paddingTop: 40 }}>
         {Platform.OS !== 'ios' && (
-        <TouchableOpacity onPress={() => navigation.goBack()} style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, marginBottom: 16 }}>
+        <TouchableOpacity
+          onPress={() => {
+            if (navigation?.canGoBack && navigation.canGoBack()) {
+              navigation.goBack();
+            } else {
+              navigation.navigate('Tabs');
+            }
+          }}
+          style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, marginBottom: 16 }}
+        >
           <Feather name="arrow-left" size={20} color={colors.foreground} />
         </TouchableOpacity>
         )}
@@ -57,7 +66,16 @@ export default function MainsResultScreen() {
     <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: 30 }}>
       <View style={{ paddingHorizontal: 20, paddingVertical: 12 }}>
         {Platform.OS !== 'ios' && (
-        <TouchableOpacity onPress={() => navigation.goBack()} style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
+        <TouchableOpacity
+          onPress={() => {
+            if (navigation?.canGoBack && navigation.canGoBack()) {
+              navigation.goBack();
+            } else {
+              navigation.navigate('Tabs');
+            }
+          }}
+          style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}
+        >
           <Feather name="arrow-left" size={20} color={colors.foreground} />
         </TouchableOpacity>
         )}

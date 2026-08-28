@@ -25,7 +25,7 @@ const Haptics = {
 
 export default function CoursesScreen() {
   const colors = useColors();
-  const navigation = useNavigation();
+  const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const targetUrl = route.params?.targetUrl;
   const customTitle = route.params?.title;
@@ -73,7 +73,13 @@ export default function CoursesScreen() {
         {Platform.OS !== 'ios' && (
         <TouchableOpacity 
           style={[styles.headerButton, { backgroundColor: colors.muted }]} 
-          onPress={() => navigation.goBack()}
+          onPress={() => {
+            if (navigation?.canGoBack && navigation.canGoBack()) {
+              navigation.goBack();
+            } else {
+              navigation.navigate('Tabs');
+            }
+          }}
         >
           <Feather name="arrow-left" size={20} color={colors.foreground} />
         </TouchableOpacity>

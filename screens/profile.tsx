@@ -55,7 +55,16 @@ export default function ProfileScreen() {
     <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={["top"]}>
       <View style={styles.header}>
         <Text style={[styles.title, { color: colors.foreground }]}>Profile Coordinates</Text>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.closeBtn, { backgroundColor: colors.card }]}>
+        <TouchableOpacity
+          onPress={() => {
+            if (navigation?.canGoBack && navigation.canGoBack()) {
+              navigation.goBack();
+            } else {
+              navigation.navigate('Tabs');
+            }
+          }}
+          style={[styles.closeBtn, { backgroundColor: colors.card }]}
+        >
           <Feather name="x" size={20} color={colors.foreground} />
         </TouchableOpacity>
       </View>

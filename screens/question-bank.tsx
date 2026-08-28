@@ -577,7 +577,13 @@ export default function QuestionBankScreen() {
         <View style={styles.headerTop}>
           <TouchableOpacity
             style={[styles.backButton, { backgroundColor: colors.background }]}
-            onPress={() => navigation.goBack()}
+            onPress={() => {
+              if (navigation?.canGoBack && navigation.canGoBack()) {
+                navigation.goBack();
+              } else {
+                navigation.navigate('Tabs');
+              }
+            }}
           >
             <Feather name="chevron-left" size={24} color={colors.text} />
           </TouchableOpacity>

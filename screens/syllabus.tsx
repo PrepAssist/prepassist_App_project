@@ -587,17 +587,19 @@ export default function SyllabusScreen({ navigation }: any) {
 
       {/* Header bar */}
       <View style={styles.header}>
-        {Platform.OS !== "ios" && (
-          <TouchableOpacity
-            onPress={() => {
-              Haptics.impactAsync();
+        <TouchableOpacity
+          onPress={() => {
+            Haptics.impactAsync();
+            if (navigation?.canGoBack && navigation.canGoBack()) {
               navigation.goBack();
-            }}
-            style={styles.backBtn}
-          >
-            <Feather name="arrow-left" size={20} color={THEME.textDark} />
-          </TouchableOpacity>
-        )}
+            } else {
+              navigation.navigate("Tabs", { screen: "Menu" });
+            }
+          }}
+          style={styles.backBtn}
+        >
+          <Feather name="arrow-left" size={20} color={THEME.textDark} />
+        </TouchableOpacity>
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>Syllabus Matrix</Text>
         </View>

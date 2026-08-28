@@ -69,7 +69,16 @@ export default function PrivacyPolicyScreen() {
       
       <View style={styles.header}>
         {Platform.OS !== 'ios' ? (
-        <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.backBtn, { backgroundColor: colors.card }]}>
+        <TouchableOpacity
+          onPress={() => {
+            if (navigation?.canGoBack && navigation.canGoBack()) {
+              navigation.goBack();
+            } else {
+              navigation.navigate('Tabs');
+            }
+          }}
+          style={[styles.backBtn, { backgroundColor: colors.card }]}
+        >
           <Feather name="chevron-left" size={24} color={colors.foreground} />
         </TouchableOpacity>
         ) : <View style={{ width: 44 }} />}

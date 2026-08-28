@@ -1251,7 +1251,11 @@ INSTRUCTIONS:
               if (activeSubject) {
                 setActiveSubject(null);
               } else {
-                navigation.goBack();
+                if (navigation?.canGoBack && navigation.canGoBack()) {
+                  navigation.goBack();
+                } else {
+                  navigation.navigate('Tabs');
+                }
               }
             }}
             style={s.backBtn}

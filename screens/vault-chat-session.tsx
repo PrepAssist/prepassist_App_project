@@ -98,7 +98,15 @@ export default function VaultChatScreen() {
       <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}>
         <View style={{ paddingHorizontal: 20, paddingVertical: 12 }}>
           {Platform.OS !== 'ios' && (
-          <TouchableOpacity onPress={() => navigation.goBack()}>
+          <TouchableOpacity
+            onPress={() => {
+              if (navigation?.canGoBack && navigation.canGoBack()) {
+                navigation.goBack();
+              } else {
+                navigation.navigate('Tabs');
+              }
+            }}
+          >
             <Feather name="arrow-left" size={24} color={colors.foreground} />
           </TouchableOpacity>
           )}
@@ -119,7 +127,16 @@ export default function VaultChatScreen() {
         ]}
       >
         {Platform.OS !== 'ios' && (
-        <TouchableOpacity onPress={() => navigation.goBack()} style={{ marginRight: 8 }}>
+        <TouchableOpacity
+          onPress={() => {
+            if (navigation?.canGoBack && navigation.canGoBack()) {
+              navigation.goBack();
+            } else {
+              navigation.navigate('Tabs');
+            }
+          }}
+          style={{ marginRight: 8 }}
+        >
           <Feather name="arrow-left" size={24} color={colors.foreground} />
         </TouchableOpacity>
         )}

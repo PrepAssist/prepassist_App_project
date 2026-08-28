@@ -15,7 +15,16 @@ export default function VersionScreen() {
     <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={["top"]}>
       <View style={styles.header}>
         <Text style={[styles.title, { color: colors.foreground }]}>System Version</Text>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.closeBtn, { backgroundColor: colors.card }]}>
+        <TouchableOpacity
+          onPress={() => {
+            if (navigation?.canGoBack && navigation.canGoBack()) {
+              navigation.goBack();
+            } else {
+              navigation.navigate('Tabs');
+            }
+          }}
+          style={[styles.closeBtn, { backgroundColor: colors.card }]}
+        >
           <Feather name="x" size={20} color={colors.foreground} />
         </TouchableOpacity>
       </View>
@@ -27,7 +36,7 @@ export default function VersionScreen() {
 
         <Text style={[styles.brandTitle, { color: colors.foreground }]}>PrepAssist OS</Text>
         <Text style={[styles.versionText, { color: colors.primary }]}>
-          Version {Platform.OS === 'ios' ? '1.0.8 (Build 19)' : '1.1.7 (Build 22)'}
+          Version {Platform.OS === 'ios' ? '1.0.8 (Build 20)' : '1.1.7 (Build 25)'}
         </Text>
 
         <View style={[styles.infoCard, { backgroundColor: colors.card, borderColor: colors.border }]}>

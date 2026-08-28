@@ -263,7 +263,16 @@ export default function RawNotesStaging() {
       <View style={[styles.container, { paddingTop: insets.top }]}>
         <View style={styles.header}>
           {Platform.OS !== 'ios' && (
-            <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+            <TouchableOpacity
+              onPress={() => {
+                if (navigation?.canGoBack && navigation.canGoBack()) {
+                  navigation.goBack();
+                } else {
+                  navigation.navigate('Tabs');
+                }
+              }}
+              style={styles.backBtn}
+            >
               <Feather name="arrow-left" size={24} color="#2A2A2A" />
             </TouchableOpacity>
           )}
@@ -295,7 +304,16 @@ export default function RawNotesStaging() {
 
       <View style={styles.header}>
         {Platform.OS !== 'ios' && (
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+          <TouchableOpacity
+            onPress={() => {
+              if (navigation?.canGoBack && navigation.canGoBack()) {
+                navigation.goBack();
+              } else {
+                navigation.navigate('Tabs');
+              }
+            }}
+            style={styles.backBtn}
+          >
             <Feather name="arrow-left" size={24} color="#2A2A2A" />
           </TouchableOpacity>
         )}

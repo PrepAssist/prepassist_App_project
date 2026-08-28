@@ -121,7 +121,16 @@ export default function AIMentorScreen() {
       {/* Header */}
       <View style={[s.header, { borderBottomColor: colors.border, backgroundColor: colors.card, flexDirection: "row", alignItems: "center" }]}>
         {Platform.OS !== 'ios' && (
-        <TouchableOpacity onPress={() => navigation.goBack()} style={{ marginRight: 12 }}>
+        <TouchableOpacity
+          onPress={() => {
+            if (navigation?.canGoBack && navigation.canGoBack()) {
+              navigation.goBack();
+            } else {
+              navigation.navigate('Tabs');
+            }
+          }}
+          style={{ marginRight: 12 }}
+        >
           <Feather name="arrow-left" size={24} color={colors.foreground} />
         </TouchableOpacity>
         )}

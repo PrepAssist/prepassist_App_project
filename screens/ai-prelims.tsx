@@ -97,7 +97,13 @@ export default function AiPrelimsScreen() {
       <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
         {Platform.OS !== 'ios' && (
         <TouchableOpacity
-          onPress={() => navigation.goBack()}
+          onPress={() => {
+            if (navigation?.canGoBack && navigation.canGoBack()) {
+              navigation.goBack();
+            } else {
+              navigation.navigate('Tabs');
+            }
+          }}
           style={[styles.backBtn, { backgroundColor: colors.secondary }]}
         >
           <Feather name="arrow-left" size={20} color={colors.foreground} />

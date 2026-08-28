@@ -126,7 +126,13 @@ export default function SearchReelsScreen() {
           {Platform.OS !== 'ios' && (
           <Pressable 
             style={styles.backButton} 
-            onPress={() => navigation.goBack()}
+            onPress={() => {
+              if (navigation?.canGoBack && navigation.canGoBack()) {
+                navigation.goBack();
+              } else {
+                navigation.navigate('Tabs');
+              }
+            }}
           >
             <Feather name="chevron-left" size={28} color="#000" />
           </Pressable>

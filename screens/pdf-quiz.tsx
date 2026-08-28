@@ -245,7 +245,15 @@ export default function PdfQuizScreen() {
         }}
       >
         <Pressable
-          onPress={() => !processing && navigation.goBack()}
+          onPress={() => {
+            if (!processing) {
+              if (navigation?.canGoBack && navigation.canGoBack()) {
+                navigation.goBack();
+              } else {
+                navigation.navigate('Tabs');
+              }
+            }
+          }}
           hitSlop={10}
           style={{
             width: 38,
