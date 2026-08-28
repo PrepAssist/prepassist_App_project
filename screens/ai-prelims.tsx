@@ -73,7 +73,7 @@ export default function AiPrelimsScreen() {
         source: "topic",
         questions,
         score: 0,
-        answers: [],
+        answers: questions.map(() => null),
         completed: false,
         durationSec: 0,
       });

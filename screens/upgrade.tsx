@@ -88,9 +88,9 @@ export default function UpgradeScreen() {
             };
 
             navigation.replace("PaymentSuccess", {
-              plan: getPlanName(result.productId),
-              amount: (result.amount || 0).toString(),
-              credits: (result.creditsAdded || 0).toString()
+              plan: getPlanName(result?.productId || purchase?.productId || ''),
+              amount: (result?.amount || 0).toString(),
+              credits: (result?.creditsAdded || 0).toString()
             });
           },
           (error) => {

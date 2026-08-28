@@ -1,7 +1,7 @@
 import Feather from 'react-native-vector-icons/Feather';
 import ReactNativeHapticFeedback from "react-native-haptic-feedback";
 const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") };
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { collection, query, where, getDocs, Timestamp, doc, getDoc, setDoc, updateDoc, onSnapshot, limit, startAfter, getCountFromServer } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
+import { extractUPSCKeywords, recordUserKeywordAttendance } from "@/lib/keywords";
 
 const memoryCache: Record<string, any[]> = {};
 
@@ -29,6 +30,7 @@ export interface Question {
   id?: string;
   language?: 'English' | 'Hindi';
   question: string;
+  keywords?: string[];
   optionA: string;
   optionB: string;
   optionC: string;
@@ -42,6 +44,7 @@ export default function QuestionBankScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
+  const route = useRoute<any>();
   const { user } = useAuth();
 
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -132,6 +135,20 @@ export default function QuestionBankScreen() {
         // Filter out solved questions
         const unsolved = fetched.filter(q => !currentRevealed[q.id!]);
         loadedQuestions = [...loadedQuestions, ...unsolved];
+
+        // If target initialQuestionId was requested, ensure it is at the front
+        if (route.params?.initialQuestionId) {
+          try {
+            const targetDocRef = doc(db, "question_bank", route.params.initialQuestionId);
+            const targetSnap = await getDoc(targetDocRef);
+            if (targetSnap.exists()) {
+              const targetQ = { id: targetSnap.id, ...targetSnap.data() } as Question;
+              loadedQuestions = [targetQ, ...loadedQuestions.filter(q => q.id !== targetQ.id)];
+            }
+          } catch (err) {
+            console.error("Failed to load target initial question:", err);
+          }
+        }
 
         if (tempHasMore && tempLastDocSnapshot) {
           currentQuery = query(

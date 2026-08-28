@@ -22,6 +22,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useApp, type MainsEvaluation } from "@/contexts/AppContext";
 import { useColors } from "@/hooks/useColors";
+import { extractUPSCKeywords, recordUserKeywordAttendance } from "@/lib/keywords";
 import { evaluateMains } from "@/lib/ai";
 import { safeReadFileBase64 } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
@@ -193,6 +194,14 @@ export default function EvaluateMainsScreen() {
         await updateDoc(doc(db, "users", auth.currentUser.uid), {
           credits: increment(-3)
         });
+
+        // Real-time syllabus keyword attendance recording
+        const kws = topic ? [topic.trim()] : extractUPSCKeywords(question, answerText);
+        if (kws.length > 0) {
+          recordUserKeywordAttendance(auth.currentUser.uid, kws, "mains").catch((err) =>
+            console.error("Error recording keyword attendance in EvaluateMains:", err)
+          );
+        }
       }
 
       navigation.navigate("MainsResultDetail", { id: e.id });

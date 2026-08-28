@@ -16,15 +16,61 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, GradientButton, ProgressBar } from "@/components/ui";
 import { useApp } from "@/contexts/AppContext";
 import { useColors } from "@/hooks/useColors";
+import { useAuth } from "@/contexts/AuthContext";
+import { extractUPSCKeywords, recordUserKeywordAttendance } from "@/lib/keywords";
 
 export default function QuizSessionScreen() {
+  const { user } = useAuth();
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const id = route.params?.id;
+  const directQuestion = route.params?.directQuestion;
   const { quizzes, updateQuiz } = useApp();
-  const quiz = useMemo(() => quizzes.find((q) => q.id === id), [quizzes, id]);
+
+  const directQuiz = useMemo(() => {
+    if (!directQuestion) return null;
+    const opts: string[] = (directQuestion.options && directQuestion.options.length > 0)
+      ? directQuestion.options
+      : [
+          directQuestion.optionA || "Option A",
+          directQuestion.optionB || "Option B",
+          directQuestion.optionC || "Option C",
+          directQuestion.optionD || "Option D",
+        ];
+    let correctIdx = directQuestion.correctIndex ?? 0;
+    if (typeof directQuestion.correctAnswer === "string") {
+      const c = directQuestion.correctAnswer.trim().toUpperCase();
+      if (c === "B") correctIdx = 1;
+      else if (c === "C") correctIdx = 2;
+      else if (c === "D") correctIdx = 3;
+      else correctIdx = 0;
+    }
+    return {
+      id: directQuestion.id || "direct-mcq",
+      topic: directQuestion.topic || "Syllabus Quiz Drill",
+      source: "topic" as const,
+      subject: "UPSC Syllabus Drill",
+      completed: false,
+      score: 0,
+      durationSec: 0,
+      createdAt: Date.now(),
+      questions: [
+        {
+          id: directQuestion.id || "q1",
+          prompt: directQuestion.questionText || directQuestion.question || "",
+          options: opts,
+          correctIndex: correctIdx,
+          explanation: directQuestion.explanation || "Detailed UPSC explanation.",
+          subtopic: directQuestion.topic,
+        },
+      ],
+      answers: [null],
+    };
+  }, [directQuestion]);
+
+  const quiz = useMemo(() => directQuiz || quizzes.find((q) => q.id === id), [quizzes, id, directQuiz]);
 
   const startedAtRef = useRef(Date.now());
   const [index, setIndex] = useState(0);
@@ -79,6 +125,22 @@ export default function QuizSessionScreen() {
         Haptics.notificationAsync();
       }
     }
+
+    // Real-time syllabus keyword attendance recording
+    if (user?.uid && current) {
+      const kws = current.subtopic
+        ? [current.subtopic]
+        : extractUPSCKeywords(
+            current.prompt || "",
+            (current.options || []).join(" "),
+            current.explanation || ""
+          );
+      if (kws.length > 0) {
+        recordUserKeywordAttendance(user.uid, kws, "quiz_series").catch((err) =>
+          console.error("Error recording keyword attendance in QuizSession:", err)
+        );
+      }
+    }
   };
 
   const goNext = () => {
@@ -89,7 +151,7 @@ export default function QuizSessionScreen() {
         0,
       );
       const dur = (Date.now() - startedAtRef.current) / 1000;
-      updateQuiz(quiz.id, {
+      if (!directQuiz && updateQuiz) updateQuiz(quiz.id, {
         answers,
         score,
         durationSec: dur,
@@ -349,7 +411,7 @@ export default function QuizSessionScreen() {
         </Text>
 
         <View style={{ gap: 10 }}>
-          {current.options.map((opt, i) => {
+          {current.options.map((opt: string, i: number) => {
             const isSelected = selected === i;
             const isCorrect = i === current.correctIndex;
             const showCorrect = revealed && isCorrect;

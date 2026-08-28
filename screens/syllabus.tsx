@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo, useCallback } from "react";
 import {
   View,
   Text,
@@ -11,16 +11,20 @@ import {
   Platform,
   ActivityIndicator,
   StatusBar,
+  Pressable,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import Feather from "react-native-vector-icons/Feather";
-import { LinearGradient } from "react-native-linear-gradient";
+import LinearGradient from "react-native-linear-gradient";
 import Svg, { Circle, Defs, LinearGradient as SvgGradient, Stop } from "react-native-svg";
 import { useColors } from "@/hooks/useColors";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   fetchAllUpscKeywords,
   fetchUserKeywordAttendanceMap,
+  subscribeUserKeywordAttendance,
+  fetchAssociatedQuestionsForKeyword,
+  AssociatedQuestionItem,
   getMasteryDetails,
   UPSCKeyword,
   UserKeywordAttendance,
@@ -28,11 +32,34 @@ import {
 import ReactNativeHapticFeedback from "react-native-haptic-feedback";
 
 const Haptics = {
-  impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"),
-  notificationAsync: () => ReactNativeHapticFeedback.trigger("selection"),
+  impactAsync: () => {
+    try {
+      ReactNativeHapticFeedback.trigger("impactLight");
+    } catch (e) {}
+  },
+  notificationAsync: () => {
+    try {
+      ReactNativeHapticFeedback.trigger("notificationSuccess");
+    } catch (e) {}
+  },
+  selectionAsync: () => {
+    try {
+      ReactNativeHapticFeedback.trigger("selection");
+    } catch (e) {}
+  },
 };
 
-const { width, height } = Dimensions.get("window");
+const { width } = Dimensions.get("window");
+
+interface KeywordGroup {
+  id: string;
+  name: string;
+  items: UPSCKeyword[];
+  totalSolved: number;
+  totalAvailable: number;
+  isAttempted: boolean;
+  paper: string;
+}
 
 const CATEGORIES = [
   "All",
@@ -47,20 +74,40 @@ const CATEGORIES = [
 
 const PAPERS = ["All", "GS1", "GS2", "GS3", "GS4"] as const;
 
+// ─── COLOR COMBINATIONS (Exact PrepAssist Dashboard Theme) ─────────
+const THEME = {
+  bg: "#fff9f2",
+  card: "#fdfbf7",
+  cardHover: "#f3efe9",
+  cardSecondary: "#f9f7f4",
+  border: "#e5e0d8",
+  borderLight: "rgba(229, 224, 216, 0.6)",
+  textDark: "#2a2a2a",
+  textMuted: "#8b5a2b",
+  primary: "#f97316",
+  primaryLight: "rgba(249, 115, 22, 0.12)",
+  emerald: "#10b981",
+  emeraldText: "#059669",
+  emeraldBg: "#f2f8f5",
+  rose: "#f43f5e",
+  roseText: "#e11d48",
+  roseBg: "#fdf2f2",
+  amber: "#f59e0b",
+  amberText: "#d97706",
+  amberBg: "rgba(245, 158, 11, 0.1)",
+  indigo: "#6366f1",
+  indigoText: "#4f46e5",
+  indigoBg: "rgba(99, 102, 241, 0.1)",
+  purple: "#a855f7",
+  purpleText: "#7c3aed",
+  purpleBg: "rgba(168, 85, 247, 0.1)",
+  cyan: "#06b6d4",
+  cyanText: "#0891b2",
+};
+
 export default function SyllabusScreen({ navigation }: any) {
-  const baseColors = useColors();
-  const colors = {
-    ...baseColors,
-    background: "#fff9f2",
-    card: "#f9f7f4",
-    border: "#e5e0d8",
-    text: "#333333",
-    mutedForeground: "#8b5a2b",
-    primary: "#f97316",
-    tint: "#f97316"
-  };
+  const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
 
   // Data states
   const [allKeywords, setAllKeywords] = useState<UPSCKeyword[]>([]);
@@ -71,39 +118,86 @@ export default function SyllabusScreen({ navigation }: any) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedPaper, setSelectedPaper] = useState<string>("All");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
-  const [filterCoverage, setFilterCoverage] = useState<"all" | "attempted" | "unattempted">("all");
+  const [filterCoverage, setFilterCoverage] = useState<"all" | "covered" | "pending" | "unattempted">("all");
   const [visibleCount, setVisibleCount] = useState(24);
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
 
   // Selected Detail Modal state
   const [selectedKeyword, setSelectedKeyword] = useState<UPSCKeyword | null>(null);
+  const [associatedQuestions, setAssociatedQuestions] = useState<AssociatedQuestionItem[]>([]);
+  const [loadingQuestions, setLoadingQuestions] = useState(false);
+  const [questionFilter, setQuestionFilter] = useState<"all" | "prelims" | "quiz" | "mains">("all");
 
-  // Fetch keywords and user attendance
+  // 1. Fetch syllabus keywords once on mount
   useEffect(() => {
-    async function loadData() {
+    let isMounted = true;
+    async function loadKeywords() {
       try {
         setIsLoading(true);
-        const [kws, attMap] = await Promise.all([
-          fetchAllUpscKeywords(),
-          user ? fetchUserKeywordAttendanceMap(user.uid) : Promise.resolve({}),
-        ]);
-
-        // Sort keywords alphabetically
-        kws.sort((a, b) => a.keyword.localeCompare(b.keyword));
-        setAllKeywords(kws);
-        setUserAttendance(attMap);
+        const kws = await fetchAllUpscKeywords();
+        if (isMounted) {
+          kws.sort((a, b) => a.keyword.localeCompare(b.keyword));
+          setAllKeywords(kws);
+        }
       } catch (err) {
-        console.error("Error loading syllabus data:", err);
+        console.error("Error loading syllabus keywords:", err);
       } finally {
-        setIsLoading(false);
+        if (isMounted) setIsLoading(false);
       }
     }
-    loadData();
-  }, [user]);
+    loadKeywords();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
-  // Reset pagination on filter change
+  // 2. Real-time live synchronization for user keyword attendance
   useEffect(() => {
-    setVisibleCount(24);
-  }, [searchQuery, selectedPaper, selectedCategory, filterCoverage]);
+    if (!user?.uid) {
+      setUserAttendance({});
+      return;
+    }
+    const unsubscribe = subscribeUserKeywordAttendance(user.uid, (attMap) => {
+      setUserAttendance(attMap);
+    });
+    return () => {
+      unsubscribe();
+    };
+  }, [user?.uid]);
+
+  // Fetch associated questions when modal keyword opens
+  useEffect(() => {
+    if (!selectedKeyword) {
+      setAssociatedQuestions([]);
+      return;
+    }
+    let isMounted = true;
+    setLoadingQuestions(true);
+    setQuestionFilter("all");
+    fetchAssociatedQuestionsForKeyword(selectedKeyword.keyword, selectedKeyword.topic)
+      .then((items) => {
+        if (isMounted) {
+          setAssociatedQuestions(items);
+          setLoadingQuestions(false);
+        }
+      })
+      .catch((err) => {
+        console.error("Error fetching associated questions:", err);
+        if (isMounted) setLoadingQuestions(false);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [selectedKeyword]);
+
+  // Toggle group expansion
+  const toggleGroup = (groupId: string) => {
+    Haptics.selectionAsync();
+    setExpandedGroups((prev) => ({
+      ...prev,
+      [groupId]: !prev[groupId],
+    }));
+  };
 
   // Filter computation
   const filteredKeywords = useMemo(() => {
@@ -115,10 +209,12 @@ export default function SyllabusScreen({ navigation }: any) {
           (stats.quizSeriesAttended || 0) +
           (stats.mainsAttended || 0)
         : 0;
-      const isAttempted = totalSolved > 0;
+      const avail = k.totalOccurrences || 1;
+      const pct = (totalSolved / avail) * 100;
 
-      if (filterCoverage === "attempted" && !isAttempted) return false;
-      if (filterCoverage === "unattempted" && isAttempted) return false;
+      if (filterCoverage === "covered" && pct < 90) return false;
+      if (filterCoverage === "pending" && (totalSolved === 0 || pct >= 90)) return false;
+      if (filterCoverage === "unattempted" && totalSolved > 0) return false;
 
       const matchesPaper = selectedPaper === "All" || k.paper === selectedPaper;
       const matchesCategory = selectedCategory === "All" || k.category === selectedCategory;
@@ -127,6 +223,7 @@ export default function SyllabusScreen({ navigation }: any) {
       const matchesSearch =
         !q ||
         k.keyword.toLowerCase().includes(q) ||
+        (k.topic && k.topic.toLowerCase().includes(q)) ||
         (k.category && k.category.toLowerCase().includes(q)) ||
         k.id.includes(q.replace(/\s+/g, "-"));
 
@@ -134,13 +231,71 @@ export default function SyllabusScreen({ navigation }: any) {
     });
   }, [allKeywords, searchQuery, selectedPaper, selectedCategory, filterCoverage, userAttendance]);
 
-  // Total metrics
+  // Group keywords by groupTag / Subtopic
+  const groupedKeywords = useMemo(() => {
+    const baseGroups: Record<string, UPSCKeyword[]> = {};
+
+    filteredKeywords.forEach((item) => {
+      let rawTag = item.groupTag || item.category || "#General";
+      if (rawTag.startsWith("#")) rawTag = rawTag.substring(1);
+
+      // Format CamelCase with spaces
+      const formattedName = rawTag.replace(/([a-z])([A-Z])/g, "$1 $2").trim();
+      const groupName = "#" + formattedName;
+
+      if (!baseGroups[groupName]) {
+        baseGroups[groupName] = [];
+      }
+      baseGroups[groupName].push(item);
+    });
+
+    const finalGroups: KeywordGroup[] = [];
+
+    Object.keys(baseGroups).forEach((groupName) => {
+      const items = baseGroups[groupName]!;
+      let totalSolved = 0;
+      let totalAvailable = 0;
+      let isAttempted = false;
+
+      items.forEach((k) => {
+        const stats = userAttendance[k.id];
+        const solved = stats
+          ? (stats.prelimsUnlimitedAttended || stats.prelimsAttended || 0) +
+            (stats.aiPrelimsAttended || 0) +
+            (stats.quizSeriesAttended || 0) +
+            (stats.mainsAttended || 0)
+          : 0;
+        const available = Math.max(solved, k.totalOccurrences || 1);
+        totalSolved += solved;
+        totalAvailable += available;
+        if (solved > 0) isAttempted = true;
+      });
+
+      finalGroups.push({
+        id: groupName,
+        name: groupName,
+        items,
+        totalSolved,
+        totalAvailable,
+        isAttempted,
+        paper: items[0]?.paper || "General",
+      });
+    });
+
+    return finalGroups.sort((a, b) => b.totalAvailable - a.totalAvailable);
+  }, [filteredKeywords, userAttendance]);
+
+  // Metrics summary (Covered >=90%, Pending >0 & <90%, Not Attempted == 0)
   const metrics = useMemo(() => {
-    let attempted = 0;
-    let unattempted = 0;
-    let totalSolvedCount = 0;
+    let covered = 0;
+    let pending = 0;
+    let notAttempted = 0;
+    let totalQuestionsSolved = 0;
+    let totalAvailableInBank = 0;
 
     allKeywords.forEach((k) => {
+      const avail = k.totalOccurrences || 1;
+      totalAvailableInBank += avail;
       const stats = userAttendance[k.id];
       const total = stats
         ? (stats.prelimsUnlimitedAttended || stats.prelimsAttended || 0) +
@@ -149,22 +304,35 @@ export default function SyllabusScreen({ navigation }: any) {
           (stats.mainsAttended || 0)
         : 0;
 
-      if (total > 0) {
-        attempted += 1;
-        totalSolvedCount += total;
+      totalQuestionsSolved += total;
+      const pct = (total / avail) * 100;
+      if (pct >= 90) {
+        covered += 1;
+      } else if (total > 0) {
+        pending += 1;
       } else {
-        unattempted += 1;
+        notAttempted += 1;
       }
     });
 
     const total = allKeywords.length;
-    const coveragePct = total > 0 ? Math.round((attempted / total) * 100) : 0;
+    const coveragePct = total > 0 ? Math.round((covered / total) * 100) : 0;
 
-    return { total, attempted, unattempted, totalSolvedCount, coveragePct };
+    return {
+      total,
+      covered,
+      pending,
+      notAttempted,
+      attempted: covered,
+      unattempted: notAttempted,
+      totalQuestionsSolved,
+      totalAvailableInBank,
+      coveragePct,
+    };
   }, [allKeywords, userAttendance]);
 
-  // Color helper for GS Paper badges
-  const getPaperColorDetails = (paper?: string) => {
+  // Paper Color details helper
+  const getPaperColorDetails = useCallback((paper?: string) => {
     switch (paper) {
       case "GS1":
         return {
@@ -204,12 +372,38 @@ export default function SyllabusScreen({ navigation }: any) {
           borderColor: "rgba(99, 102, 241, 0.28)",
           textColor: "#a5b4fc",
           dotColor: "#6366f1",
-          gradient: ["#6366f1", "#3b82f6"],
+          gradient: ["#6366f1", "#4f46e5"],
         };
     }
-  };
+  }, []);
 
-  // Selected Detail Modal Metrics
+  const getRatioBadgeTheme = useCallback((solved: number, total: number) => {
+    const pct = total > 0 ? (solved / total) * 100 : 0;
+    if (pct >= 90) {
+      return {
+        bg: THEME.emeraldBg,
+        border: "rgba(16, 185, 129, 0.25)",
+        text: THEME.emeraldText,
+        dot: THEME.emerald,
+      };
+    }
+    if (solved > 0) {
+      return {
+        bg: "rgba(239, 68, 68, 0.08)",
+        border: "rgba(239, 68, 68, 0.25)",
+        text: "#dc2626",
+        dot: "#ef4444",
+      };
+    }
+    return {
+      bg: "#f1f5f9",
+      border: "#cbd5e1",
+      text: "#64748b",
+      dot: "#94a3b8",
+    };
+  }, []);
+
+  // Modal metrics computation
   const modalData = useMemo(() => {
     if (!selectedKeyword) return null;
 
@@ -241,7 +435,6 @@ export default function SyllabusScreen({ navigation }: any) {
 
     const maxChartValue = Math.max(prelimsBank, aiPrelims, quizSeries, mains, 1);
 
-    // Distribution percentages
     const unlPct = totalSolved > 0 ? Math.round((prelimsBank / totalSolved) * 100) : 0;
     const aiPct = totalSolved > 0 ? Math.round((aiPrelims / totalSolved) * 100) : 0;
     const quizPct = totalSolved > 0 ? Math.round((quizSeries / totalSolved) * 100) : 0;
@@ -249,6 +442,10 @@ export default function SyllabusScreen({ navigation }: any) {
 
     const mastery = getMasteryDetails(totalSolved, totalAvailable);
     const colorsScheme = getPaperColorDetails(selectedKeyword.paper);
+
+    const isCovered = completionPct >= 90;
+    const isPending = totalSolved > 0 && completionPct < 90;
+    const isNotAttempted = totalSolved === 0;
 
     return {
       prelimsBank,
@@ -260,6 +457,9 @@ export default function SyllabusScreen({ navigation }: any) {
       pending,
       completionPct,
       isAttempted,
+      isCovered,
+      isPending,
+      isNotAttempted,
       maxChartValue,
       unlPct,
       aiPct,
@@ -268,19 +468,20 @@ export default function SyllabusScreen({ navigation }: any) {
       mastery,
       colorsScheme,
     };
-  }, [selectedKeyword, userAttendance]);
+  }, [selectedKeyword, userAttendance, getPaperColorDetails]);
 
-  // Related keywords in same category/paper
-  const relatedKeywords = useMemo(() => {
-    if (!selectedKeyword) return [];
-    return allKeywords
-      .filter(
-        (k) =>
-          (k.category === selectedKeyword.category || k.paper === selectedKeyword.paper) &&
-          k.id !== selectedKeyword.id
-      )
-      .slice(0, 6);
-  }, [allKeywords, selectedKeyword]);
+  const filteredQuestionsList = useMemo(() => {
+    if (questionFilter === "prelims") {
+      return associatedQuestions.filter((q) => q.source === "prelims_bank");
+    }
+    if (questionFilter === "quiz") {
+      return associatedQuestions.filter((q) => q.source === "quiz_series");
+    }
+    if (questionFilter === "mains") {
+      return associatedQuestions.filter((q) => q.source === "mains_bank");
+    }
+    return associatedQuestions;
+  }, [associatedQuestions, questionFilter]);
 
   const isFiltered =
     selectedPaper !== "All" ||
@@ -290,26 +491,21 @@ export default function SyllabusScreen({ navigation }: any) {
 
   if (isLoading) {
     return (
-      <SafeAreaView style={[styles.root, { backgroundColor: colors.background, justifyContent: "center", alignItems: "center" }]}>
-        <StatusBar barStyle="dark-content" backgroundColor="#030712" />
-        <ActivityIndicator size="large" color="#6366f1" />
+      <SafeAreaView style={[styles.root, { justifyContent: "center", alignItems: "center" }]}>
+        <StatusBar barStyle="dark-content" backgroundColor={THEME.bg} />
+        <ActivityIndicator size="large" color={THEME.primary} />
         <Text style={styles.loadingText}>Mapping Syllabus Matrix...</Text>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={["top"]}>
-      <StatusBar barStyle="dark-content" backgroundColor="#030712" />
-
-      {/* Dynamic Background Glow Spotlights */}
-      <View style={styles.glowIndigo} pointerEvents="none" />
-      <View style={styles.glowFuchsia} pointerEvents="none" />
-      <View style={styles.glowEmerald} pointerEvents="none" />
+    <SafeAreaView style={styles.root} edges={["top"]}>
+      <StatusBar barStyle="dark-content" backgroundColor={THEME.bg} />
 
       {/* Header bar */}
       <View style={styles.header}>
-        {Platform.OS !== "ios" ? (
+        {Platform.OS !== "ios" && (
           <TouchableOpacity
             onPress={() => {
               Haptics.impactAsync();
@@ -317,10 +513,8 @@ export default function SyllabusScreen({ navigation }: any) {
             }}
             style={styles.backBtn}
           >
-            <Feather name="arrow-left" size={20} color="#fff" />
+            <Feather name="arrow-left" size={20} color={THEME.textDark} />
           </TouchableOpacity>
-        ) : (
-          <View style={{ width: 40 }} />
         )}
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>Syllabus Matrix</Text>
@@ -328,105 +522,333 @@ export default function SyllabusScreen({ navigation }: any) {
         <View style={{ width: 40 }} />
       </View>
 
-      <ScrollView
-        contentContainerStyle={styles.scrollContainer}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* 1. Top Header & Syllabus Mastery Banner */}
+      <ScrollView contentContainerStyle={styles.scrollContainer} showsVerticalScrollIndicator={false}>
+        {/* 1. HERO BANNER */}
         <View style={styles.heroCard}>
-          {/* Top subtle border glow */}
-          <LinearGradient
-            colors={["transparent", "rgba(99, 102, 241, 0.4)", "transparent"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.heroTopLine}
-          />
-
-
-          {/* Title and Icon */}
           <View style={styles.heroTitleRow}>
             <View style={styles.heroIconBox}>
-              <Feather name="layers" size={22} color="#818cf8" />
+              <Feather name="layers" size={22} color={THEME.indigo} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.heroMainTitle}>Syllabus Matrix</Text>
               <Text style={styles.heroSubText}>
-                Interactive diagnostic tool mapping syllabus concepts to database counts with live ratios.
+                An interactive diagnostic tool mapping syllabus concepts to database counts with live ratios.
               </Text>
             </View>
           </View>
 
-          {/* Trio Stat Cards */}
-          <View style={styles.statCardsRow}>
-            {/* Total */}
-            <View style={styles.statCard}>
-              <Text style={styles.statCardValue}>{metrics.total}</Text>
-              <Text style={styles.statCardLabel}>Total Topics</Text>
-            </View>
+          {/* 5 Responsive Stat Cards Grid */}
+          <View style={styles.statGrid}>
+            {/* Row 1 */}
+            <View style={styles.statRow}>
+              {/* Total Topics */}
+              <View style={styles.statCard}>
+                <Text style={styles.statCardValue}>{metrics.total}</Text>
+                <Text style={styles.statCardLabel}>TOTAL TOPICS</Text>
+              </View>
 
-            {/* Covered */}
-            <View style={[styles.statCard, styles.statCardCovered]}>
-              <Text style={[styles.statCardValue, { color: "#34d399" }]}>{metrics.attempted}</Text>
-              <View style={styles.statCardLabelRow}>
-                <View style={[styles.statusDot, { backgroundColor: "#34d399" }]} />
-                <Text style={[styles.statCardLabel, { color: "rgba(52, 211, 153, 0.9)" }]}>Covered</Text>
+              {/* Covered */}
+              <View style={[styles.statCard, { backgroundColor: THEME.emeraldBg, borderColor: "rgba(16, 185, 129, 0.2)" }]}>
+                <Text style={[styles.statCardValue, { color: THEME.emeraldText }]}>{metrics.covered}</Text>
+                <View style={styles.statCardLabelRow}>
+                  <View style={[styles.statusDot, { backgroundColor: THEME.emerald }]} />
+                  <Text style={[styles.statCardLabel, { color: THEME.emeraldText }]}>COVERED</Text>
+                </View>
               </View>
             </View>
 
-            {/* Pending */}
-            <View style={[styles.statCard, styles.statCardPending]}>
-              <Text style={[styles.statCardValue, { color: "#fb7185" }]}>{metrics.unattempted}</Text>
-              <View style={styles.statCardLabelRow}>
-                <View style={[styles.statusDot, { backgroundColor: "#fb7185" }]} />
-                <Text style={[styles.statCardLabel, { color: "rgba(251, 113, 133, 0.9)" }]}>Pending</Text>
+            {/* Row 2 */}
+            <View style={styles.statRow}>
+              {/* Pending */}
+              <View style={[styles.statCard, { backgroundColor: "rgba(239, 68, 68, 0.08)", borderColor: "rgba(239, 68, 68, 0.25)" }]}>
+                <Text style={[styles.statCardValue, { color: "#dc2626" }]}>{metrics.pending}</Text>
+                <View style={styles.statCardLabelRow}>
+                  <View style={[styles.statusDot, { backgroundColor: "#ef4444" }]} />
+                  <Text style={[styles.statCardLabel, { color: "#dc2626" }]}>PENDING</Text>
+                </View>
               </View>
-            </View>
-          </View>
 
-          {/* Overall Circular Coverage Meter Bar */}
-          <View style={styles.macroProgressRow}>
-            <View style={styles.macroCircularWrap}>
-              <Svg width={56} height={56} viewBox="0 0 56 56">
-                <Defs>
-                  <SvgGradient id="heroMeterGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <Stop offset="0%" stopColor="#6366f1" />
-                    <Stop offset="100%" stopColor="#10b981" />
-                  </SvgGradient>
-                </Defs>
-                <Circle cx="28" cy="28" r="23" stroke="rgba(255, 255, 255, 0.08)" strokeWidth="5" fill="none" />
-                <Circle
-                  cx="28"
-                  cy="28"
-                  r="23"
-                  stroke="url(#heroMeterGrad)"
-                  strokeWidth="5"
-                  strokeDasharray={2 * Math.PI * 23}
-                  strokeDashoffset={2 * Math.PI * 23 - (metrics.coveragePct / 100) * (2 * Math.PI * 23)}
-                  strokeLinecap="round"
-                  fill="none"
-                  transform="rotate(-90 28 28)"
-                />
-              </Svg>
-              <View style={styles.macroCircularInner}>
-                <Text style={styles.macroCircularPct}>{metrics.coveragePct}%</Text>
+              {/* Not Attempted */}
+              <View style={[styles.statCard, { backgroundColor: "#f1f5f9", borderColor: "#cbd5e1" }]}>
+                <Text style={[styles.statCardValue, { color: "#64748b" }]}>{metrics.notAttempted}</Text>
+                <View style={styles.statCardLabelRow}>
+                  <View style={[styles.statusDot, { backgroundColor: "#94a3b8" }]} />
+                  <Text style={[styles.statCardLabel, { color: "#64748b" }]}>NOT ATTEMPTED</Text>
+                </View>
               </View>
             </View>
 
-            <View style={styles.macroProgressInfo}>
-              <Text style={styles.macroProgressTitle}>Mastery Diagnostic Coverage</Text>
-              <Text style={styles.macroProgressSub}>
-                {metrics.attempted} of {metrics.total} syllabus tags practiced across question banks.
+            {/* Row 3: Topic-Wise Questions Full Width */}
+            <View style={styles.statCardFull}>
+              <Text style={[styles.statCardValue, { color: THEME.textMuted, fontSize: 16 }]}>
+                {metrics.totalQuestionsSolved} / {metrics.totalAvailableInBank}
               </Text>
+              <View style={styles.statCardLabelRow}>
+                <View style={[styles.statusDot, { backgroundColor: THEME.amber }]} />
+                <Text style={styles.statCardLabel}>TOPIC-WISE QUESTIONS</Text>
+              </View>
             </View>
           </View>
         </View>
 
-        {/* 2. GS Paper Coverage Matrix (Macro Breakdown Widget) */}
+        {/* 2. FILTER & SEARCH COMMAND CENTER */}
+        <View style={styles.filterSection}>
+          {/* Search Input */}
+          <View style={styles.searchWrap}>
+            <Feather name="search" size={16} color={THEME.textMuted} style={styles.searchIcon} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Filter syllabus tags (e.g. basic structure, inflation)..."
+              placeholderTextColor={THEME.textMuted}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity onPress={() => setSearchQuery("")} style={styles.searchClearBtn}>
+                <Feather name="x" size={14} color={THEME.textMuted} />
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {/* Status Filter Pills */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterPillsRow}>
+            {(["all", "covered", "pending", "unattempted"] as const).map((st) => {
+              const active = filterCoverage === st;
+              const label =
+                st === "all"
+                  ? `All (${metrics.total})`
+                  : st === "covered"
+                  ? `Covered (${metrics.covered})`
+                  : st === "pending"
+                  ? `Pending (${metrics.pending})`
+                  : `Not Attempted (${metrics.notAttempted})`;
+
+              return (
+                <TouchableOpacity
+                  key={st}
+                  onPress={() => {
+                    Haptics.impactAsync();
+                    setFilterCoverage(st);
+                  }}
+                  style={[styles.filterPill, active && styles.filterPillActive]}
+                >
+                  <Text style={[styles.filterPillText, active && styles.filterPillTextActive]}>{label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+
+          {/* GS Paper Pills */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterPillsRow}>
+            {PAPERS.map((paper) => {
+              const active = selectedPaper === paper;
+              return (
+                <TouchableOpacity
+                  key={paper}
+                  onPress={() => {
+                    Haptics.impactAsync();
+                    setSelectedPaper(paper);
+                  }}
+                  style={[styles.filterPill, active && styles.filterPillActive]}
+                >
+                  <Text style={[styles.filterPillText, active && styles.filterPillTextActive]}>
+                    {paper === "All" ? "All Papers" : paper}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+
+          {/* Categories Horizontal Scroll */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterPillsRow}>
+            {CATEGORIES.map((cat) => {
+              const active = selectedCategory === cat;
+              return (
+                <TouchableOpacity
+                  key={cat}
+                  onPress={() => {
+                    Haptics.impactAsync();
+                    setSelectedCategory(cat);
+                  }}
+                  style={[styles.filterPill, active && styles.filterPillActive]}
+                >
+                  <Text style={[styles.filterPillText, active && styles.filterPillTextActive]}>
+                    {cat === "All" ? "All Subjects" : cat}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+
+          {/* Clear Filters button */}
+          {isFiltered && (
+            <TouchableOpacity
+              onPress={() => {
+                Haptics.impactAsync();
+                setSelectedCategory("All");
+                setSelectedPaper("All");
+                setFilterCoverage("all");
+                setSearchQuery("");
+              }}
+              style={styles.clearFiltersBtn}
+            >
+              <Feather name="refresh-cw" size={12} color={THEME.amberText} style={{ marginRight: 6 }} />
+              <Text style={styles.clearFiltersText}>Clear All Filters</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {/* 3. SYLLABUS CONCEPTS (ACCORDION GROUPS) */}
+        <View style={styles.sectionHeaderRow}>
+          <Text style={styles.sectionHeading}>
+            SYLLABUS CONCEPTS ({filteredKeywords.length})
+          </Text>
+          <Text style={styles.sectionSubHeading}>Attempted / Database Total</Text>
+        </View>
+
+        {filteredKeywords.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Feather name="hash" size={32} color={THEME.textMuted} />
+            <Text style={styles.emptyTitle}>No Concepts Found</Text>
+            <Text style={styles.emptySub}>Try clearing your search or filters to locate other syllabus items.</Text>
+          </View>
+        ) : (
+          <View style={styles.groupsContainer}>
+            {groupedKeywords.slice(0, visibleCount).map((group) => {
+              const isExpanded = !!expandedGroups[group.id];
+
+              return (
+                <View key={group.id} style={styles.groupCard}>
+                  {/* Group Accordion Header */}
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={() => toggleGroup(group.id)}
+                    style={styles.groupHeader}
+                  >
+                    <View style={styles.groupHeaderLeft}>
+                      <Feather
+                        name={isExpanded ? "chevron-up" : "chevron-down"}
+                        size={16}
+                        color={THEME.textMuted}
+                        style={{ marginRight: 6 }}
+                      />
+                      <Text style={styles.groupName} numberOfLines={1}>
+                        {group.name}
+                      </Text>
+                    </View>
+                    {(() => {
+                      const badgeTheme = getRatioBadgeTheme(group.totalSolved, group.totalAvailable);
+                      return (
+                        <View
+                          style={[
+                            styles.ratioBadge,
+                            { backgroundColor: badgeTheme.bg, borderColor: badgeTheme.border },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.ratioBadgeText,
+                              { color: badgeTheme.text },
+                            ]}
+                          >
+                            {group.totalSolved}/{group.totalAvailable}
+                          </Text>
+                        </View>
+                      );
+                    })()}
+                  </TouchableOpacity>
+
+                  {/* Expanded Subtopics List */}
+                  {isExpanded && (
+                    <View style={styles.subtopicsList}>
+                      {group.items.map((item) => {
+                        const stats = userAttendance[item.id] || {
+                          prelimsAttended: 0,
+                          quizSeriesAttended: 0,
+                        };
+                        const totalSolved =
+                          (stats.prelimsUnlimitedAttended || stats.prelimsAttended || 0) +
+                          (stats.aiPrelimsAttended || 0) +
+                          (stats.quizSeriesAttended || 0) +
+                          (stats.mainsAttended || 0);
+                        const totalAvailable = Math.max(totalSolved, item.totalOccurrences || 1);
+                        const isAttempted = totalSolved > 0;
+
+                        return (
+                          <TouchableOpacity
+                            key={item.id}
+                            activeOpacity={0.7}
+                            onPress={() => {
+                              Haptics.impactAsync();
+                              setSelectedKeyword(item);
+                            }}
+                            style={styles.keywordRow}
+                          >
+                            {(() => {
+                              const itemTheme = getRatioBadgeTheme(totalSolved, totalAvailable);
+                              return (
+                                <>
+                                  <View style={styles.keywordRowLeft}>
+                                    <View
+                                      style={[
+                                        styles.statusDotSmall,
+                                        { backgroundColor: itemTheme.dot },
+                                      ]}
+                                    />
+                                    <Text style={styles.keywordName} numberOfLines={1}>
+                                      {item.keyword}
+                                    </Text>
+                                  </View>
+                                  <View
+                                    style={[
+                                      styles.ratioBadgeSmall,
+                                      { backgroundColor: itemTheme.bg, borderColor: itemTheme.border },
+                                    ]}
+                                  >
+                                    <Text
+                                      style={[
+                                        styles.ratioBadgeTextSmall,
+                                        { color: itemTheme.text },
+                                      ]}
+                                    >
+                                      {totalSolved}/{totalAvailable}
+                                    </Text>
+                                  </View>
+                                </>
+                              );
+                            })()}
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  )}
+                </View>
+              );
+            })}
+
+            {/* Load More Button */}
+            {groupedKeywords.length > visibleCount && (
+              <TouchableOpacity
+                onPress={() => {
+                  Haptics.impactAsync();
+                  setVisibleCount((c) => c + 24);
+                }}
+                style={styles.loadMoreBtn}
+              >
+                <Text style={styles.loadMoreBtnText}>Load More Topics (+24)</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
+
+        {/* 4. GS PAPER COVERAGE MATRIX WIDGET */}
         <View style={styles.gsMatrixCard}>
           <View style={styles.gsMatrixHeader}>
             <View>
               <View style={styles.gsMatrixTitleRow}>
-                <Feather name="activity" size={16} color="#34d399" style={{ marginRight: 6 }} />
+                <Feather name="activity" size={16} color={THEME.emerald} style={{ marginRight: 6 }} />
                 <Text style={styles.gsMatrixTitle}>GS Paper Coverage Matrix</Text>
               </View>
               <Text style={styles.gsMatrixSub}>Completed syllabus tags per GS paper</Text>
@@ -477,8 +899,7 @@ export default function SyllabusScreen({ navigation }: any) {
                   : 0;
                 if (solved > 0) paperAttempted++;
               });
-              const paperPct =
-                paperKws.length > 0 ? Math.round((paperAttempted / paperKws.length) * 100) : 0;
+              const paperPct = paperKws.length > 0 ? Math.round((paperAttempted / paperKws.length) * 100) : 0;
 
               return (
                 <View key={p.paper} style={styles.gsPaperItem}>
@@ -499,10 +920,7 @@ export default function SyllabusScreen({ navigation }: any) {
                       colors={p.colors}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 0 }}
-                      style={[
-                        styles.gsProgressBarFill,
-                        { width: `${Math.max(paperPct, paperAttempted > 0 ? 5 : 0)}%` },
-                      ]}
+                      style={[styles.gsProgressBarFill, { width: `${Math.max(paperPct, paperAttempted > 0 ? 5 : 0)}%` }]}
                     />
                   </View>
                 </View>
@@ -510,357 +928,31 @@ export default function SyllabusScreen({ navigation }: any) {
             })}
           </View>
         </View>
-
-        {/* 3. Filter & Search Matrix Command Center */}
-        <View style={styles.filterCommandCenter}>
-          {/* Search Input */}
-          <View style={styles.searchInputWrap}>
-            <Feather name="search" size={16} color="#64748b" style={{ marginRight: 10 }} />
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Filter syllabus tags (e.g. basic structure, inflation)..."
-              placeholderTextColor="#64748b"
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              autoCorrect={false}
-            />
-            {searchQuery.length > 0 && (
-              <TouchableOpacity
-                onPress={() => {
-                  Haptics.impactAsync();
-                  setSearchQuery("");
-                }}
-                style={{ padding: 4 }}
-              >
-                <Feather name="x" size={16} color="#94a3b8" />
-              </TouchableOpacity>
-            )}
-          </View>
-
-          {/* Segmented Status Pill Control */}
-          <View style={styles.statusSegmentWrap}>
-            <TouchableOpacity
-              onPress={() => {
-                Haptics.impactAsync();
-                setFilterCoverage("all");
-              }}
-              style={[
-                styles.statusSegmentBtn,
-                filterCoverage === "all" && styles.statusSegmentBtnActiveAll,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.statusSegmentText,
-                  filterCoverage === "all" && styles.statusSegmentTextActive,
-                ]}
-              >
-                All ({metrics.total})
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => {
-                Haptics.impactAsync();
-                setFilterCoverage("attempted");
-              }}
-              style={[
-                styles.statusSegmentBtn,
-                filterCoverage === "attempted" && styles.statusSegmentBtnActiveCovered,
-              ]}
-            >
-              <View style={[styles.statusDotSmall, { backgroundColor: filterCoverage === "attempted" ? "#030712" : "#34d399" }]} />
-              <Text
-                style={[
-                  styles.statusSegmentText,
-                  filterCoverage === "attempted"
-                    ? styles.statusSegmentTextActiveDark
-                    : { color: "#34d399" },
-                ]}
-              >
-                Covered ({metrics.attempted})
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => {
-                Haptics.impactAsync();
-                setFilterCoverage("unattempted");
-              }}
-              style={[
-                styles.statusSegmentBtn,
-                filterCoverage === "unattempted" && styles.statusSegmentBtnActivePending,
-              ]}
-            >
-              <View style={[styles.statusDotSmall, { backgroundColor: filterCoverage === "unattempted" ? "#fff" : "#fb7185" }]} />
-              <Text
-                style={[
-                  styles.statusSegmentText,
-                  filterCoverage === "unattempted"
-                    ? styles.statusSegmentTextActive
-                    : { color: "#fb7185" },
-                ]}
-              >
-                Pending ({metrics.unattempted})
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Horizontal GS Papers Selector */}
-          <View style={styles.filterSectionRow}>
-            <Text style={styles.filterSectionLabel}>PAPERS</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.horizontalPills}
-            >
-              {PAPERS.map((paper) => {
-                const active = selectedPaper === paper;
-                return (
-                  <TouchableOpacity
-                    key={paper}
-                    onPress={() => {
-                      Haptics.impactAsync();
-                      setSelectedPaper(paper);
-                    }}
-                    style={[styles.paperPill, active && styles.paperPillActive]}
-                  >
-                    <Text style={[styles.paperPillText, active && styles.paperPillTextActive]}>
-                      {paper === "All" ? "All Papers" : paper}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
-
-          {/* Horizontal Subject Category Pills */}
-          <View style={styles.filterSectionRow}>
-            <Text style={styles.filterSectionLabel}>SUBJECTS</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.horizontalPills}
-            >
-              {CATEGORIES.map((cat) => {
-                const active = selectedCategory === cat;
-                return (
-                  <TouchableOpacity
-                    key={cat}
-                    onPress={() => {
-                      Haptics.impactAsync();
-                      setSelectedCategory(cat);
-                    }}
-                    style={[styles.categoryPill, active && styles.categoryPillActive]}
-                  >
-                    <Text style={[styles.categoryPillText, active && styles.categoryPillTextActive]}>
-                      {cat === "All" ? "All Subjects" : cat}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
-
-          {/* Reset Action */}
-          {isFiltered && (
-            <TouchableOpacity
-              onPress={() => {
-                Haptics.impactAsync();
-                setSelectedPaper("All");
-                setSelectedCategory("All");
-                setFilterCoverage("all");
-                setSearchQuery("");
-              }}
-              style={styles.clearFiltersBtn}
-            >
-              <Feather name="rotate-ccw" size={12} color="#fbbf24" style={{ marginRight: 6 }} />
-              <Text style={styles.clearFiltersText}>Clear Filters</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {/* 4. Concepts Grid / List Section */}
-        <View style={styles.listSection}>
-          <View style={styles.listSectionHeader}>
-            <View style={styles.listSectionTitleWrap}>
-              <Feather name="compass" size={16} color="#818cf8" style={{ marginRight: 6 }} />
-              <Text style={styles.listSectionTitle}>
-                Syllabus Concepts ({filteredKeywords.length})
-              </Text>
-            </View>
-            <Text style={styles.listSectionSub}>Attempted / Total</Text>
-          </View>
-
-          {filteredKeywords.length === 0 ? (
-            <View style={styles.emptyBox}>
-              <View style={styles.emptyIconCircle}>
-                <Feather name="hash" size={28} color="#6366f1" />
-              </View>
-              <Text style={styles.emptyTitle}>No Concepts Found</Text>
-              <Text style={styles.emptySub}>
-                Try clearing your search or filter tags to locate other syllabus items.
-              </Text>
-            </View>
-          ) : (
-            <View style={styles.conceptsContainer}>
-              {filteredKeywords.slice(0, visibleCount).map((item) => {
-                const stats = userAttendance[item.id];
-                const solved = stats
-                  ? (stats.prelimsUnlimitedAttended || stats.prelimsAttended || 0) +
-                    (stats.aiPrelimsAttended || 0) +
-                    (stats.quizSeriesAttended || 0) +
-                    (stats.mainsAttended || 0)
-                  : 0;
-
-                const available = Math.max(
-                  solved,
-                  item.totalOccurrences ||
-                    (item.totalPrelimsCount || 0) + (item.totalMainsCount || 0) ||
-                    1
-                );
-                const isAttempted = solved > 0;
-                const pct = Math.min(100, Math.round((solved / available) * 100));
-                const paperColors = getPaperColorDetails(item.paper);
-
-                return (
-                  <TouchableOpacity
-                    key={item.id}
-                    onPress={() => {
-                      Haptics.impactAsync();
-                      setSelectedKeyword(item);
-                    }}
-                    activeOpacity={0.7}
-                    style={[
-                      styles.conceptCard,
-                      {
-                        borderLeftColor: paperColors.dotColor,
-                        borderLeftWidth: 3,
-                      },
-                    ]}
-                  >
-                    {/* Top Row: Concept Name & Ratio Badge */}
-                    <View style={styles.conceptCardHeader}>
-                      <Text style={styles.conceptTitle} numberOfLines={2}>
-                        {item.keyword}
-                      </Text>
-                      <View
-                        style={[
-                          styles.ratioBadge,
-                          isAttempted ? styles.ratioBadgeCovered : styles.ratioBadgeDefault,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.ratioBadgeText,
-                            isAttempted && { color: "#34d399" },
-                          ]}
-                        >
-                          {solved}/{available}
-                        </Text>
-                      </View>
-                    </View>
-
-                    {/* Progress Bar visualizer */}
-                    <View style={styles.conceptProgressBarTrack}>
-                      <LinearGradient
-                        colors={
-                          isAttempted
-                            ? ["#10b981", "#14b8a6"]
-                            : ["#475569", "#334155"]
-                        }
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 0 }}
-                        style={[
-                          styles.conceptProgressBarFill,
-                          {
-                            width: `${Math.max(pct, isAttempted ? 6 : 0)}%`,
-                          },
-                        ]}
-                      />
-                    </View>
-
-                    {/* Footer Row: Category & Status tag */}
-                    <View style={styles.conceptCardFooter}>
-                      <View style={styles.conceptMetaRow}>
-
-                        <Text style={styles.conceptCategoryText} numberOfLines={1}>
-                          {item.category || "General"}
-                        </Text>
-                      </View>
-
-                      {isAttempted && (
-                        <View style={styles.coveredPill}>
-                          <View style={[styles.statusDotSmall, { backgroundColor: "#34d399" }]} />
-                          <Text style={styles.coveredPillText}>COVERED</Text>
-                        </View>
-                      )}
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-
-              {filteredKeywords.length > visibleCount && (
-                <TouchableOpacity
-                  onPress={() => {
-                    Haptics.impactAsync();
-                    setVisibleCount((prev) => prev + 24);
-                  }}
-                  style={styles.loadMoreBtn}
-                >
-                  <Text style={styles.loadMoreText}>Load More Topics (+24)</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          )}
-        </View>
       </ScrollView>
 
-      {/* 5. Selected Concept Detail Bottom-Sheet Modal */}
+      {/* 5. INTERACTIVE DETAIL MODAL */}
       {selectedKeyword && modalData && (
         <Modal
           visible={!!selectedKeyword}
           animationType="slide"
-          transparent={true}
+          transparent
           onRequestClose={() => setSelectedKeyword(null)}
         >
           <View style={styles.modalOverlay}>
             <View style={styles.modalContent}>
-              {/* Drag Handle Bar */}
-              <View style={styles.modalDragHandle} />
+              {/* Modal Drag Handle */}
+              <View style={styles.modalHandle} />
 
-              {/* Close button */}
-              <TouchableOpacity
-                onPress={() => {
-                  Haptics.impactAsync();
-                  setSelectedKeyword(null);
-                }}
-                style={styles.modalCloseBtn}
-              >
-                <Feather name="x" size={18} color="#cbd5e1" />
-              </TouchableOpacity>
-
-              <ScrollView
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={styles.modalScrollContainer}
-              >
-                {/* Meta Row: Paper Badge + Status Badge */}
-                <View style={styles.modalMetaRow}>
+              {/* Modal Top Header */}
+              <View style={styles.modalHeader}>
+                <View style={styles.modalHeaderLeft}>
                   <View
                     style={[
                       styles.modalPaperBadge,
-                      {
-                        backgroundColor: modalData.colorsScheme.badgeBg,
-                        borderColor: modalData.colorsScheme.borderColor,
-                      },
+                      { backgroundColor: modalData.colorsScheme.badgeBg, borderColor: modalData.colorsScheme.borderColor },
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.modalPaperBadgeText,
-                        { color: modalData.colorsScheme.textColor },
-                      ]}
-                    >
+                    <Text style={[styles.modalPaperBadgeText, { color: modalData.colorsScheme.textColor }]}>
                       {selectedKeyword.paper || "GS"} • {selectedKeyword.category || "UPSC Core"}
                     </Text>
                   </View>
@@ -868,419 +960,398 @@ export default function SyllabusScreen({ navigation }: any) {
                   <View
                     style={[
                       styles.modalStatusBadge,
-                      modalData.isAttempted
-                        ? styles.modalStatusCovered
-                        : styles.modalStatusReady,
+                      modalData.isCovered
+                        ? { backgroundColor: THEME.emeraldBg, borderColor: "rgba(16, 185, 129, 0.25)" }
+                        : modalData.isPending
+                        ? { backgroundColor: "rgba(239, 68, 68, 0.08)", borderColor: "rgba(239, 68, 68, 0.25)" }
+                        : { backgroundColor: "#f1f5f9", borderColor: "#cbd5e1" },
                     ]}
                   >
                     <View
                       style={[
                         styles.statusDotSmall,
                         {
-                          backgroundColor: modalData.isAttempted ? "#34d399" : "#818cf8",
+                          backgroundColor: modalData.isCovered
+                            ? THEME.emerald
+                            : modalData.isPending
+                            ? "#ef4444"
+                            : "#94a3b8",
                         },
                       ]}
                     />
                     <Text
                       style={[
                         styles.modalStatusBadgeText,
-                        { color: modalData.isAttempted ? "#34d399" : "#a5b4fc" },
+                        {
+                          color: modalData.isCovered
+                            ? THEME.emeraldText
+                            : modalData.isPending
+                            ? "#dc2626"
+                            : "#64748b",
+                        },
                       ]}
                     >
-                      {modalData.isAttempted ? "Topic Covered" : "Ready to Practice"}
+                      {modalData.isCovered
+                        ? "Topic Covered"
+                        : modalData.isPending
+                        ? "Pending Practice"
+                        : "Not Attempted"}
                     </Text>
                   </View>
                 </View>
 
-                {/* Full Topic Title */}
-                <Text style={styles.modalTopicTitle}>{selectedKeyword.keyword}</Text>
+                <TouchableOpacity
+                  onPress={() => {
+                    Haptics.impactAsync();
+                    setSelectedKeyword(null);
+                  }}
+                  style={styles.modalCloseBtn}
+                >
+                  <Feather name="x" size={18} color={THEME.textDark} />
+                </TouchableOpacity>
+              </View>
 
-                {/* Hero Summary Row: Circular Mastery Gauge & Count */}
-                <View style={styles.modalHeroRow}>
-                  {/* Circular Mastery Meter */}
-                  <View style={styles.modalGaugeContainer}>
-                    <Svg width={84} height={84} viewBox="0 0 84 84">
+              <Text style={styles.modalTitle}>{selectedKeyword.keyword}</Text>
+
+              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalScroll}>
+                {/* CIRCULAR MASTERY & SUMMARY METRIC CARD */}
+                <View style={styles.modalMasteryCard}>
+                  {/* Circular Gauge */}
+                  <View style={styles.modalCircularWrap}>
+                    <Svg width={76} height={76} viewBox="0 0 76 76">
                       <Defs>
-                        <SvgGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                          <Stop
-                            offset="0%"
-                            stopColor={modalData.isAttempted ? "#10b981" : "#6366f1"}
-                          />
-                          <Stop
-                            offset="100%"
-                            stopColor={modalData.isAttempted ? "#06b6d4" : "#8b5cf6"}
-                          />
+                        <SvgGradient id="modalMeterGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                          <Stop offset="0%" stopColor={modalData.isAttempted ? "#10b981" : "#6366f1"} />
+                          <Stop offset="100%" stopColor={modalData.isAttempted ? "#06b6d4" : "#8b5cf6"} />
                         </SvgGradient>
                       </Defs>
+                      <Circle cx="38" cy="38" r="31" stroke="#e5e0d8" strokeWidth="6" fill="none" />
                       <Circle
-                        cx="42"
-                        cy="42"
-                        r="34"
-                        stroke="rgba(255, 255, 255, 0.08)"
-                        strokeWidth="7"
-                        fill="none"
-                      />
-                      <Circle
-                        cx="42"
-                        cy="42"
-                        r="34"
-                        stroke="url(#gaugeGrad)"
-                        strokeWidth="7"
-                        strokeDasharray={2 * Math.PI * 34}
-                        strokeDashoffset={
-                          2 * Math.PI * 34 - (modalData.completionPct / 100) * (2 * Math.PI * 34)
-                        }
+                        cx="38"
+                        cy="38"
+                        r="31"
+                        stroke="url(#modalMeterGrad)"
+                        strokeWidth="6"
+                        strokeDasharray={2 * Math.PI * 31}
+                        strokeDashoffset={2 * Math.PI * 31 - (modalData.completionPct / 100) * (2 * Math.PI * 31)}
                         strokeLinecap="round"
                         fill="none"
-                        transform="rotate(-90 42 42)"
+                        transform="rotate(-90 38 38)"
                       />
                     </Svg>
-                    <View style={styles.modalGaugeInner}>
-                      <Text style={styles.modalGaugePct}>{modalData.completionPct}%</Text>
-                      <Text style={styles.modalGaugeSub}>
-                        {modalData.isAttempted ? "Coverage" : "Ready"}
-                      </Text>
+                    <View style={styles.modalCircularInner}>
+                      <Text style={styles.modalCircularPct}>{modalData.completionPct}%</Text>
+                      <Text style={styles.modalCircularLabel}>{modalData.isAttempted ? "Coverage" : "Ready"}</Text>
                     </View>
                   </View>
 
-                  {/* Summary Breakdown */}
-                  <View style={styles.modalHeroStats}>
-                    <Text style={styles.modalHeroValue}>
-                      <Text
-                        style={{
-                          color: modalData.isAttempted ? "#34d399" : "#a5b4fc",
-                        }}
-                      >
+                  {/* Ratio & Details */}
+                  <View style={styles.modalMasteryRight}>
+                    <Text style={styles.modalMasteryRatio}>
+                      <Text style={{ color: modalData.isAttempted ? THEME.emeraldText : THEME.indigoText }}>
                         {modalData.totalSolved}
-                      </Text>{" "}
-                      / {modalData.totalAvailable}
+                      </Text>
+                      <Text style={{ color: THEME.textMuted, fontSize: 16 }}> / {modalData.totalAvailable}</Text>
                     </Text>
-                    <Text style={styles.modalHeroLabel}>Syllabus Drill Count</Text>
-
-                    <View style={styles.modalPillRow}>
-                      <View style={styles.modalPendingPill}>
-                        <Text style={styles.modalPendingPillText}>
-                          {modalData.pending} Pending Questions
-                        </Text>
+                    <Text style={styles.modalMasterySub}>Syllabus Drill Count</Text>
+                    <View style={styles.modalBadgesRow}>
+                      <View style={styles.modalPendingBadge}>
+                        <Text style={styles.modalPendingBadgeText}>{modalData.pending} Pending</Text>
                       </View>
                       <View
                         style={[
-                          styles.modalMasteryPill,
+                          styles.modalTierBadge,
                           {
                             backgroundColor: modalData.mastery.bgColor,
                             borderColor: modalData.mastery.borderColor,
                           },
                         ]}
                       >
-                        <Text
-                          style={[
-                            styles.modalMasteryPillText,
-                            { color: modalData.mastery.textColor },
-                          ]}
-                        >
-                          {modalData.mastery.tier}
+                        <Text style={[styles.modalTierBadgeText, { color: modalData.mastery.textColor }]}>
+                          {modalData.isAttempted ? modalData.mastery.tier : "Ready"}
                         </Text>
                       </View>
                     </View>
                   </View>
                 </View>
 
-                {/* GRAPHICAL REPRESENTATION: ATTEMPTED VS UNATTEMPTED */}
+                {/* GRAPHICAL REPRESENTATION: 4-MODE COMPARATIVE PILLARS */}
                 <View style={styles.modalChartCard}>
-                  {modalData.isAttempted ? (
-                    /* ATTEMPTED: 4-MODE DISTRIBUTION COLUMNS */
-                    <View style={styles.chartInner}>
-                      <View style={styles.chartHeader}>
-                        <View style={styles.chartHeaderLeft}>
-                          <Feather name="bar-chart-2" size={14} color="#34d399" style={{ marginRight: 6 }} />
-                          <Text style={styles.chartHeaderTitle}>PRACTICE DISTRIBUTION</Text>
-                        </View>
-                        <Text style={styles.chartHeaderCount}>
-                          {modalData.totalSolved} Total Solved
-                        </Text>
-                      </View>
-
-                      {/* 4 Vertical Columns */}
-                      <View style={styles.chartColumnsRow}>
-                        <ChartColumn
-                          label="Bank"
-                          value={modalData.prelimsBank}
-                          maxValue={modalData.maxChartValue}
-                          colors={["#6366f1", "#4f46e5"]}
-                        />
-                        <ChartColumn
-                          label="AI Drill"
-                          value={modalData.aiPrelims}
-                          maxValue={modalData.maxChartValue}
-                          colors={["#f59e0b", "#d97706"]}
-                        />
-                        <ChartColumn
-                          label="Quiz"
-                          value={modalData.quizSeries}
-                          maxValue={modalData.maxChartValue}
-                          colors={["#10b981", "#059669"]}
-                        />
-                        <ChartColumn
-                          label="Mains"
-                          value={modalData.mains}
-                          maxValue={modalData.maxChartValue}
-                          colors={["#06b6d4", "#0284c7"]}
-                        />
-                      </View>
-
-                      {/* Multi-Track Distribution Bar */}
-                      <View style={styles.multiTrackWrap}>
-                        <View style={styles.multiTrackHeader}>
-                          <Text style={styles.multiTrackLabel}>Solved Ratios</Text>
-                          <Text style={styles.multiTrackValues}>
-                            {modalData.unlPct}% / {modalData.aiPct}% / {modalData.quizPct}% /{" "}
-                            {modalData.mainsPct}%
-                          </Text>
-                        </View>
-                        <View style={styles.multiTrackBar}>
-                          <View
-                            style={[
-                              styles.multiTrackSegment,
-                              { width: `${modalData.unlPct}%`, backgroundColor: "#6366f1" },
-                            ]}
-                          />
-                          <View
-                            style={[
-                              styles.multiTrackSegment,
-                              { width: `${modalData.aiPct}%`, backgroundColor: "#f59e0b" },
-                            ]}
-                          />
-                          <View
-                            style={[
-                              styles.multiTrackSegment,
-                              { width: `${modalData.quizPct}%`, backgroundColor: "#10b981" },
-                            ]}
-                          />
-                          <View
-                            style={[
-                              styles.multiTrackSegment,
-                              { width: `${modalData.mainsPct}%`, backgroundColor: "#06b6d4" },
-                            ]}
-                          />
-                        </View>
-                      </View>
-                    </View>
-                  ) : (
-                    /* UNATTEMPTED: 4 INVENTORY TILES */
-                    <View style={styles.chartInner}>
-                      <View style={styles.chartHeader}>
-                        <View style={styles.chartHeaderLeft}>
-                          <Feather name="layers" size={14} color="#818cf8" style={{ marginRight: 6 }} />
-                          <Text style={styles.chartHeaderTitle}>DATABASE BREAKDOWN</Text>
-                        </View>
-                        <Text style={[styles.chartHeaderCount, { color: "#fbbf24" }]}>
-                          {modalData.totalAvailable} Available
-                        </Text>
-                      </View>
-
-                      <View style={styles.inventoryGrid}>
-                        <View style={styles.inventoryTile}>
-                          <Text style={[styles.inventoryValue, { color: "#a5b4fc" }]}>
-                            {selectedKeyword.totalPrelimsCount || 20}
-                          </Text>
-                          <Text style={styles.inventoryLabel}>Prelims</Text>
-                        </View>
-
-                        <View style={styles.inventoryTile}>
-                          <Text style={[styles.inventoryValue, { color: "#fbbf24" }]}>Active</Text>
-                          <Text style={styles.inventoryLabel}>AI Drill</Text>
-                        </View>
-
-                        <View style={styles.inventoryTile}>
-                          <Text style={[styles.inventoryValue, { color: "#34d399" }]}>Daily</Text>
-                          <Text style={styles.inventoryLabel}>Quiz</Text>
-                        </View>
-
-                        <View style={styles.inventoryTile}>
-                          <Text style={[styles.inventoryValue, { color: "#67e8f9" }]}>
-                            {selectedKeyword.totalMainsCount || 5}
-                          </Text>
-                          <Text style={styles.inventoryLabel}>Mains</Text>
-                        </View>
-                      </View>
-
-                      <View style={styles.targetBanner}>
-                        <View style={styles.targetBannerLeft}>
-                          <Feather name="target" size={14} color="#818cf8" style={{ marginRight: 8 }} />
-                          <Text style={styles.targetBannerText}>
-                            Complete <Text style={{ fontWeight: "bold", color: colors.text }}>3 drills</Text> to trigger Tier II Rank
-                          </Text>
-                        </View>
-                        <Text style={styles.targetBenchmark}>Target: 85%</Text>
-                      </View>
-                    </View>
-                  )}
-                </View>
-
-                {/* SPEED PRACTICE MATRIX (1-Click Launchers) */}
-                <View style={styles.speedMatrixCard}>
-                  <View style={styles.speedMatrixHeader}>
-                    <View style={styles.speedMatrixTitleRow}>
-                      <Feather name="zap" size={14} color="#fbbf24" style={{ marginRight: 6 }} />
-                      <Text style={styles.speedMatrixTitle}>SPEED PRACTICE MATRIX</Text>
-                    </View>
-                    <Text style={styles.speedMatrixTag}>1-Click Drill</Text>
+                  <View style={styles.modalChartHeader}>
+                    <Text style={styles.modalChartTitle}>PRACTICE DISTRIBUTION</Text>
+                    <Text style={styles.modalChartTotal}>{modalData.totalSolved} Total Solved</Text>
                   </View>
 
-                  <View style={styles.speedButtonsRow}>
-                    <TouchableOpacity
-                      onPress={() => {
-                        Haptics.impactAsync();
-                        setSelectedKeyword(null);
-                        navigation.navigate("AiPrelims", {
-                          topic: selectedKeyword.keyword,
-                          count: 5,
-                        });
-                      }}
-                      style={styles.speedBtn}
-                    >
-                      <View style={styles.speedBtnTop}>
-                        <View style={styles.speedBtnTitleRow}>
-                          <Feather name="zap" size={14} color="#fb923c" style={{ marginRight: 6 }} />
-                          <Text style={styles.speedBtnTitle}>5-MCQ Sprint</Text>
-                        </View>
-                        <Feather name="chevron-right" size={14} color="#64748b" />
+                  <View style={styles.modalPillarsRow}>
+                    {/* Pillar 1: Bank */}
+                    <View style={styles.pillarCol}>
+                      <Text style={[styles.pillarVal, { color: THEME.indigoText }]}>{modalData.prelimsBank}</Text>
+                      <View style={styles.pillarTrack}>
+                        <LinearGradient
+                          colors={["#4f46e5", "#6366f1"]}
+                          style={[
+                            styles.pillarFill,
+                            { height: `${Math.max((modalData.prelimsBank / modalData.maxChartValue) * 100, 10)}%` },
+                          ]}
+                        />
                       </View>
-                      <Text style={styles.speedBtnSub}>7-Min quick evaluation</Text>
-                    </TouchableOpacity>
+                      <Text style={styles.pillarLabel}>Bank</Text>
+                    </View>
 
-                    <TouchableOpacity
-                      onPress={() => {
-                        Haptics.impactAsync();
-                        setSelectedKeyword(null);
-                        navigation.navigate("AiPrelims", {
-                          topic: selectedKeyword.keyword,
-                          count: 10,
-                        });
-                      }}
-                      style={styles.speedBtn}
-                    >
-                      <View style={styles.speedBtnTop}>
-                        <View style={styles.speedBtnTitleRow}>
-                          <Feather name="target" size={14} color="#818cf8" style={{ marginRight: 6 }} />
-                          <Text style={styles.speedBtnTitle}>10-MCQ Exam</Text>
-                        </View>
-                        <Feather name="chevron-right" size={14} color="#64748b" />
+                    {/* Pillar 2: AI Drill */}
+                    <View style={styles.pillarCol}>
+                      <Text style={[styles.pillarVal, { color: THEME.amberText }]}>{modalData.aiPrelims}</Text>
+                      <View style={styles.pillarTrack}>
+                        <LinearGradient
+                          colors={["#d97706", "#f59e0b"]}
+                          style={[
+                            styles.pillarFill,
+                            { height: `${Math.max((modalData.aiPrelims / modalData.maxChartValue) * 100, 10)}%` },
+                          ]}
+                        />
                       </View>
-                      <Text style={styles.speedBtnSub}>Comprehensive concept drill</Text>
-                    </TouchableOpacity>
+                      <Text style={styles.pillarLabel}>AI Drill</Text>
+                    </View>
+
+                    {/* Pillar 3: Quiz */}
+                    <View style={styles.pillarCol}>
+                      <Text style={[styles.pillarVal, { color: THEME.emeraldText }]}>{modalData.quizSeries}</Text>
+                      <View style={styles.pillarTrack}>
+                        <LinearGradient
+                          colors={["#059669", "#10b981"]}
+                          style={[
+                            styles.pillarFill,
+                            { height: `${Math.max((modalData.quizSeries / modalData.maxChartValue) * 100, 10)}%` },
+                          ]}
+                        />
+                      </View>
+                      <Text style={styles.pillarLabel}>Quiz</Text>
+                    </View>
+
+                    {/* Pillar 4: Mains */}
+                    <View style={styles.pillarCol}>
+                      <Text style={[styles.pillarVal, { color: THEME.cyanText }]}>{modalData.mains}</Text>
+                      <View style={styles.pillarTrack}>
+                        <LinearGradient
+                          colors={["#0891b2", "#06b6d4"]}
+                          style={[
+                            styles.pillarFill,
+                            { height: `${Math.max((modalData.mains / modalData.maxChartValue) * 100, 10)}%` },
+                          ]}
+                        />
+                      </View>
+                      <Text style={styles.pillarLabel}>Mains</Text>
+                    </View>
+                  </View>
+
+                  {/* Multi-Track Distribution Bar */}
+                  <View style={styles.modalMultiTrackWrap}>
+                    <View style={styles.modalMultiTrackHeader}>
+                      <Text style={styles.modalMultiTrackLabel}>SOLVED RATIOS</Text>
+                      <Text style={styles.modalMultiTrackRatios}>
+                        {modalData.unlPct}% / {modalData.aiPct}% / {modalData.quizPct}% / {modalData.mainsPct}%
+                      </Text>
+                    </View>
+                    <View style={styles.modalMultiTrackBar}>
+                      <View style={{ width: `${modalData.unlPct}%`, backgroundColor: THEME.indigo }} />
+                      <View style={{ width: `${modalData.aiPct}%`, backgroundColor: THEME.amber }} />
+                      <View style={{ width: `${modalData.quizPct}%`, backgroundColor: THEME.emerald }} />
+                      <View style={{ width: `${modalData.mainsPct}%`, backgroundColor: THEME.cyan }} />
+                    </View>
                   </View>
                 </View>
 
-                {/* DUAL ACTION MAIN CTAS */}
-                <View style={styles.mainCtaRow}>
+                {/* DUAL ACTION CTAS: AI Prelims Drill & Mains Portal */}
+                <View style={styles.modalActionsRow}>
                   <TouchableOpacity
+                    activeOpacity={0.8}
                     onPress={() => {
                       Haptics.impactAsync();
                       setSelectedKeyword(null);
-                      navigation.navigate("AiPrelims", {
-                        topic: selectedKeyword.keyword,
-                      });
+                      navigation.navigate("AiPrelims", { topic: selectedKeyword.keyword });
                     }}
-                    style={{ flex: 1 }}
+                    style={styles.actionBtnOrange}
                   >
-                    <LinearGradient
-                      colors={["#f59e0b", "#ea580c"]}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 0 }}
-                      style={styles.mainCtaBtn}
-                    >
-                      <Feather name="play" size={16} color="#030712" style={{ marginRight: 6 }} />
-                      <Text style={styles.mainCtaText}>AI Prelims Drill</Text>
-                    </LinearGradient>
+                    <Feather name="play" size={14} color="#fff" style={{ marginRight: 6 }} />
+                    <Text style={styles.actionBtnOrangeText}>AI Prelims Drill</Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
+                    activeOpacity={0.8}
                     onPress={() => {
                       Haptics.impactAsync();
                       setSelectedKeyword(null);
                       navigation.navigate("EvaluateMains", {
                         topic: selectedKeyword.keyword,
-                        prefillQuestion: `Analyze the key issues and strategic significance of ${selectedKeyword.keyword} in modern Indian governance and development.`,
+                        prefillPaper: selectedKeyword.paper || "GS-2",
                       });
                     }}
-                    style={{ flex: 1 }}
+                    style={styles.actionBtnCyan}
                   >
-                    <LinearGradient
-                      colors={["#06b6d4", "#2563eb"]}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 0 }}
-                      style={styles.mainCtaBtn}
-                    >
-                      <Feather name="edit-3" size={16} color="#030712" style={{ marginRight: 6 }} />
-                      <Text style={styles.mainCtaText}>Mains Portal</Text>
-                    </LinearGradient>
+                    <Feather name="edit-3" size={14} color="#fff" style={{ marginRight: 6 }} />
+                    <Text style={styles.actionBtnCyanText}>Mains Portal</Text>
                   </TouchableOpacity>
                 </View>
 
-                {/* RELATED SYLLABUS ITEMS */}
-                {relatedKeywords.length > 0 && (
-                  <View style={styles.relatedCard}>
-                    <View style={styles.relatedHeader}>
-                      <View style={styles.relatedTitleRow}>
-                        <Feather name="compass" size={14} color="#c084fc" style={{ marginRight: 6 }} />
-                        <Text style={styles.relatedTitle}>RELATED SYLLABUS ITEMS</Text>
+                {/* SPEED PRACTICE SPRINT LAUNCHERS */}
+                <View style={styles.speedSprintCard}>
+                  <View style={styles.speedSprintHeader}>
+                    <Text style={styles.speedSprintTitle}>SPEED PRACTICE MATRIX</Text>
+                    <Text style={styles.speedSprintBadge}>1-Click Drill</Text>
+                  </View>
+                  <View style={styles.speedSprintRow}>
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      onPress={() => {
+                        Haptics.impactAsync();
+                        setSelectedKeyword(null);
+                        navigation.navigate("AiPrelims", { topic: selectedKeyword.keyword, count: 5 });
+                      }}
+                      style={styles.sprintTile}
+                    >
+                      <View style={styles.sprintTileTop}>
+                        <Feather name="zap" size={12} color={THEME.primary} />
+                        <Text style={styles.sprintTileTitle}>5-MCQ Sprint</Text>
                       </View>
-                      <Text style={styles.relatedTag}>Category View</Text>
-                    </View>
+                      <Text style={styles.sprintTileDesc}>7-Min evaluation</Text>
+                    </TouchableOpacity>
 
-                    <View style={styles.relatedGrid}>
-                      {relatedKeywords.map((rel) => {
-                        const relStats = userAttendance[rel.id];
-                        const relSolved = relStats
-                          ? (relStats.prelimsUnlimitedAttended || relStats.prelimsAttended || 0) +
-                            (relStats.aiPrelimsAttended || 0) +
-                            (relStats.quizSeriesAttended || 0) +
-                            (relStats.mainsAttended || 0)
-                          : 0;
-                        const relTotal = rel.totalOccurrences || 25;
-                        const relAttempted = relSolved > 0;
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      onPress={() => {
+                        Haptics.impactAsync();
+                        setSelectedKeyword(null);
+                        navigation.navigate("AiPrelims", { topic: selectedKeyword.keyword, count: 10 });
+                      }}
+                      style={styles.sprintTile}
+                    >
+                      <View style={styles.sprintTileTop}>
+                        <Feather name="target" size={12} color={THEME.indigo} />
+                        <Text style={styles.sprintTileTitle}>10-MCQ Exam</Text>
+                      </View>
+                      <Text style={styles.sprintTileDesc}>Comprehensive drill</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                {/* ASSOCIATED QUESTIONS SECTION */}
+                <View style={styles.associatedCard}>
+                  <View style={styles.associatedHeader}>
+                    <View style={styles.associatedTitleRow}>
+                      <Feather name="help-circle" size={14} color={THEME.primary} style={{ marginRight: 6 }} />
+                      <Text style={styles.associatedTitle}>Associated Questions</Text>
+                    </View>
+                    <Text style={styles.associatedCountBadge}>{associatedQuestions.length} Available</Text>
+                  </View>
+
+                  {/* Question Filter Tabs */}
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.qFilterTabsRow}>
+                    {(["all", "prelims", "quiz", "mains"] as const).map((tab) => {
+                      const active = questionFilter === tab;
+                      const count =
+                        tab === "all"
+                          ? associatedQuestions.length
+                          : tab === "prelims"
+                          ? associatedQuestions.filter((q) => q.source === "prelims_bank").length
+                          : tab === "quiz"
+                          ? associatedQuestions.filter((q) => q.source === "quiz_series").length
+                          : associatedQuestions.filter((q) => q.source === "mains_bank").length;
+
+                      const label =
+                        tab === "all"
+                          ? `All (${count})`
+                          : tab === "prelims"
+                          ? `Prelims Bank (${count})`
+                          : tab === "quiz"
+                          ? `Quiz Series (${count})`
+                          : `Mains (${count})`;
+
+                      return (
+                        <TouchableOpacity
+                          key={tab}
+                          onPress={() => {
+                            Haptics.selectionAsync();
+                            setQuestionFilter(tab);
+                          }}
+                          style={[styles.qFilterTab, active && styles.qFilterTabActive]}
+                        >
+                          <Text style={[styles.qFilterTabText, active && styles.qFilterTabTextActive]}>{label}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+
+                  {/* Question Cards List */}
+                  {loadingQuestions ? (
+                    <View style={styles.qLoadingWrap}>
+                      <ActivityIndicator size="small" color={THEME.primary} />
+                      <Text style={styles.qLoadingText}>Loading syllabus questions...</Text>
+                    </View>
+                  ) : filteredQuestionsList.length === 0 ? (
+                    <View style={styles.qEmptyWrap}>
+                      <Text style={styles.qEmptyText}>
+                        No questions in this category. Tap 'AI Prelims Drill' above to generate custom MCQs!
+                      </Text>
+                    </View>
+                  ) : (
+                    <View style={styles.qListWrap}>
+                      {filteredQuestionsList.map((q, idx) => {
+                        const isPrelims = q.source === "prelims_bank";
+                        const isQuiz = q.source === "quiz_series";
+                        const isMains = q.source === "mains_bank";
 
                         return (
                           <TouchableOpacity
-                            key={rel.id}
+                            key={q.id || `q-${idx}`}
+                            activeOpacity={0.7}
                             onPress={() => {
                               Haptics.impactAsync();
-                              setSelectedKeyword(rel);
+                              setSelectedKeyword(null);
+                              if (isPrelims) {
+                                navigation.navigate("QuestionBank", { initialQuestionId: q.id });
+                              } else if (isQuiz) {
+                                navigation.navigate("QuizSession", { directQuestion: q });
+                              } else {
+                                navigation.navigate("EvaluateMains", { prefillQuestion: q.questionText });
+                              }
                             }}
-                            style={[
-                              styles.relatedItem,
-                              relAttempted && styles.relatedItemAttempted,
-                            ]}
+                            style={styles.qItemCard}
                           >
-                            <View style={styles.relatedItemLeft}>
+                            <View style={styles.qItemHeader}>
                               <View
                                 style={[
-                                  styles.statusDotSmall,
-                                  {
-                                    backgroundColor: relAttempted ? "#34d399" : "#475569",
-                                  },
+                                  styles.qSourceBadge,
+                                  isPrelims
+                                    ? { backgroundColor: THEME.indigoBg, borderColor: "rgba(99, 102, 241, 0.2)" }
+                                    : isQuiz
+                                    ? { backgroundColor: THEME.emeraldBg, borderColor: "rgba(16, 185, 129, 0.2)" }
+                                    : { backgroundColor: "rgba(6, 182, 212, 0.1)", borderColor: "rgba(6, 182, 212, 0.2)" },
                                 ]}
-                              />
-                              <Text
-                                style={[
-                                  styles.relatedItemName,
-                                  relAttempted && { color: "#34d399" },
-                                ]}
-                                numberOfLines={1}
                               >
-                                {rel.keyword}
-                              </Text>
+                                <Text
+                                  style={[
+                                    styles.qSourceBadgeText,
+                                    isPrelims
+                                      ? { color: THEME.indigoText }
+                                      : isQuiz
+                                      ? { color: THEME.emeraldText }
+                                      : { color: THEME.cyanText },
+                                  ]}
+                                >
+                                  {q.sourceLabel}
+                                </Text>
+                              </View>
+                              <Text style={styles.qActionLink}>{isMains ? "Write Answer →" : "Solve MCQ →"}</Text>
                             </View>
-                            <Text style={styles.relatedItemRatio}>
-                              {relSolved}/{relTotal}
+                            <Text style={styles.qItemText} numberOfLines={2}>
+                              {q.questionText}
                             </Text>
                           </TouchableOpacity>
                         );
                       })}
                     </View>
-                  </View>
-                )}
+                  )}
+                </View>
               </ScrollView>
             </View>
           </View>
@@ -1290,222 +1361,139 @@ export default function SyllabusScreen({ navigation }: any) {
   );
 }
 
-// Subcomponent: Animated Chart Column
-function ChartColumn({
-  label,
-  value,
-  maxValue,
-  colors: gradientColors,
-}: {
-  label: string;
-  value: number;
-  maxValue: number;
-  colors: string[];
-}) {
-  const baseColors = useColors();
-  const themeColors = {
-    ...baseColors,
-    background: "#fff9f2",
-    card: "#f9f7f4",
-    border: "#e5e0d8",
-    text: "#333333",
-    mutedForeground: "#8b5a2b",
-    primary: "#f97316",
-    tint: "#f97316"
-  };
-  const styles = useMemo(() => makeStyles(themeColors), [themeColors]);
-  const heightPct = maxValue > 0 ? Math.min(100, Math.max(12, (value / maxValue) * 100)) : 12;
-
-  return (
-    <View style={styles.chartColWrap}>
-      <Text style={styles.chartColValue}>{value}</Text>
-      <View style={styles.chartColTrack}>
-        <LinearGradient
-          colors={gradientColors}
-          start={{ x: 0, y: 1 }}
-          end={{ x: 0, y: 0 }}
-          style={[styles.chartColFill, { height: `${heightPct}%` }]}
-        />
-      </View>
-      <Text style={styles.chartColLabel}>{label}</Text>
-    </View>
-  );
-}
-
-function makeStyles(colors: any) {
-  return StyleSheet.create({
-  root: { flex: 1 },
+// ─── STYLES (Exact Color Combo & Dashboard Typography) ───────────────
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: THEME.bg,
+  },
   loadingText: {
-    color: colors.mutedForeground,
-    fontSize: 13,
-    fontFamily: "Outfit-Medium",
-    marginTop: 14,
-    letterSpacing: 0.5,
-  },
-  glowIndigo: {
-    position: "absolute",
-    top: -120,
-    left: -80,
-    width: 320,
-    height: 320,
-    borderRadius: 160,
-    backgroundColor: "rgba(99, 102, 241, 0.12)",
-  },
-  glowFuchsia: {
-    position: "absolute",
-    top: 240,
-    right: -100,
-    width: 300,
-    height: 300,
-    borderRadius: 150,
-    backgroundColor: "rgba(192, 132, 252, 0.08)",
-  },
-  glowEmerald: {
-    position: "absolute",
-    bottom: -100,
-    left: 40,
-    width: 320,
-    height: 320,
-    borderRadius: 160,
-    backgroundColor: "rgba(16, 185, 129, 0.06)",
+    marginTop: 12,
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 1,
+    textTransform: "uppercase",
+    color: THEME.textMuted,
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingVertical: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: THEME.bg,
     borderBottomWidth: 1,
-    borderBottomColor: "rgba(255, 255, 255, 0.05)",
+    borderBottomColor: THEME.borderLight,
   },
   backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: THEME.card,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.1)",
+    borderColor: THEME.border,
     alignItems: "center",
     justifyContent: "center",
   },
   headerCenter: {
+    flex: 1,
     alignItems: "center",
   },
   headerTitle: {
-    fontSize: 18,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.text,
-    letterSpacing: -0.3,
+    fontSize: 17,
+    fontWeight: "800",
+    color: THEME.textDark,
   },
   scrollContainer: {
-    padding: 16,
-    paddingBottom: 48,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 100,
     gap: 16,
   },
   // Hero Card
   heroCard: {
-    backgroundColor: "rgba(17, 24, 39, 0.8)",
+    backgroundColor: THEME.card,
+    borderRadius: 20,
+    padding: 16,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.1)",
-    borderRadius: 24,
-    padding: 20,
-    position: "relative",
-    overflow: "hidden",
-  },
-  heroTopLine: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 2,
-  },
-  engineBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-    backgroundColor: "rgba(99, 102, 241, 0.12)",
-    borderWidth: 1,
-    borderColor: "rgba(99, 102, 241, 0.25)",
-    marginBottom: 12,
-  },
-  engineBadgeText: {
-    fontSize: 9,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: "#a5b4fc",
-    letterSpacing: 1,
+    borderColor: THEME.border,
+    gap: 14,
   },
   heroTitleRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 14,
-    marginBottom: 18,
+    gap: 12,
   },
   heroIconBox: {
-    width: 48,
-    height: 48,
+    width: 44,
+    height: 44,
     borderRadius: 14,
-    backgroundColor: "rgba(99, 102, 241, 0.15)",
+    backgroundColor: THEME.indigoBg,
     borderWidth: 1,
-    borderColor: "rgba(99, 102, 241, 0.3)",
+    borderColor: "rgba(99, 102, 241, 0.2)",
     alignItems: "center",
     justifyContent: "center",
   },
   heroMainTitle: {
-    fontSize: 22,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.text,
-    letterSpacing: -0.5,
+    fontSize: 20,
+    fontWeight: "800",
+    color: THEME.textDark,
   },
   heroSubText: {
-    fontSize: 11,
-    fontFamily: "Outfit-Medium",
-    color: colors.mutedForeground,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 17,
+    color: THEME.textMuted,
     marginTop: 2,
   },
-  statCardsRow: {
+  // Stat Grid (2x2 + Full Width)
+  statGrid: {
+    gap: 8,
+    width: "100%",
+  },
+  statRow: {
     flexDirection: "row",
-    gap: 10,
-    marginBottom: 16,
+    gap: 8,
+    width: "100%",
   },
   statCard: {
     flex: 1,
-    backgroundColor: "rgba(11, 15, 25, 0.8)",
+    backgroundColor: "#fff",
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
-    borderRadius: 16,
-    padding: 12,
+    borderColor: THEME.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  statCardFull: {
+    width: "100%",
+    backgroundColor: "#fff",
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: THEME.border,
     alignItems: "center",
     justifyContent: "center",
   },
   statCardCovered: {
-    backgroundColor: "rgba(6, 78, 59, 0.15)",
-    borderColor: "rgba(16, 185, 129, 0.25)",
+    backgroundColor: THEME.emeraldBg,
+    borderColor: "rgba(16, 185, 129, 0.2)",
   },
   statCardPending: {
-    backgroundColor: "rgba(136, 19, 55, 0.15)",
-    borderColor: "rgba(244, 63, 94, 0.25)",
+    backgroundColor: THEME.roseBg,
+    borderColor: "rgba(244, 63, 94, 0.2)",
   },
   statCardValue: {
-    fontSize: 22,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.text,
-  },
-  statCardLabel: {
-    fontSize: 9,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.mutedForeground,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-    marginTop: 2,
+    fontSize: 20,
+    fontWeight: "900",
+    color: THEME.textDark,
   },
   statCardLabelRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: 5,
     marginTop: 2,
   },
   statusDot: {
@@ -1514,350 +1502,152 @@ function makeStyles(colors: any) {
     borderRadius: 3,
   },
   statusDotSmall: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
-  macroProgressRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(3, 7, 18, 0.6)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.06)",
-    borderRadius: 16,
-    padding: 12,
-    gap: 14,
-  },
-  macroCircularWrap: {
-    position: "relative",
-    width: 56,
-    height: 56,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  macroCircularInner: {
-    position: "absolute",
-    alignItems: "center",
-  },
-  macroCircularPct: {
-    fontSize: 12,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.text,
-  },
-  macroProgressInfo: {
-    flex: 1,
-  },
-  macroProgressTitle: {
-    fontSize: 13,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.text,
-  },
-  macroProgressSub: {
-    fontSize: 10,
-    fontFamily: "Outfit-Medium",
-    color: colors.mutedForeground,
-    marginTop: 2,
-    lineHeight: 14,
-  },
-  // GS Matrix Macro Breakdown
-  gsMatrixCard: {
-    backgroundColor: "rgba(15, 23, 42, 0.5)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
-    borderRadius: 24,
-    padding: 18,
-  },
-  gsMatrixHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    marginBottom: 14,
-  },
-  gsMatrixTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  gsMatrixTitle: {
-    fontSize: 14,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.text,
-  },
-  gsMatrixSub: {
-    fontSize: 10,
-    fontFamily: "Outfit-Medium",
-    color: colors.mutedForeground,
-    marginTop: 2,
-  },
-  gsMatrixPctBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    backgroundColor: "rgba(16, 185, 129, 0.12)",
-    borderWidth: 1,
-    borderColor: "rgba(16, 185, 129, 0.25)",
-  },
-  gsMatrixPctBadgeText: {
+  statCardLabel: {
     fontSize: 9,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: "#34d399",
+    fontWeight: "800",
+    letterSpacing: 0.8,
+    color: THEME.textMuted,
   },
-  gsPaperList: {
+  // Filters Section
+  filterSection: {
+    backgroundColor: THEME.card,
+    borderRadius: 18,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: THEME.border,
     gap: 10,
   },
-  gsPaperItem: {
-    backgroundColor: "rgba(3, 7, 18, 0.5)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.05)",
-    borderRadius: 14,
-    padding: 12,
-    gap: 8,
-  },
-  gsPaperItemHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  gsPaperLabelWrap: {
+  searchWrap: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    flex: 1,
-    paddingRight: 10,
-  },
-  gsPaperCode: {
-    fontSize: 12,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    letterSpacing: 0.5,
-  },
-  gsPaperDesc: {
-    fontSize: 11,
-    fontFamily: "Outfit-Medium",
-    color: colors.mutedForeground,
-    flex: 1,
-  },
-  gsPaperCount: {
-    fontSize: 10,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.text,
-  },
-  gsProgressBarTrack: {
-    height: 5,
-    backgroundColor: "rgba(255, 255, 255, 0.05)",
-    borderRadius: 3,
-    overflow: "hidden",
-  },
-  gsProgressBarFill: {
-    height: "100%",
-    borderRadius: 3,
-  },
-  // Filter & Search Center
-  filterCommandCenter: {
-    backgroundColor: "rgba(15, 23, 42, 0.6)",
+    backgroundColor: "#fff",
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
-    borderRadius: 24,
-    padding: 16,
-    gap: 14,
+    borderColor: THEME.border,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    height: 42,
   },
-  searchInputWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(11, 15, 25, 0.9)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.1)",
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    height: 48,
+  searchIcon: {
+    marginRight: 8,
   },
   searchInput: {
     flex: 1,
-    fontSize: 12,
-    fontFamily: "Outfit-Medium",
-    color: colors.text,
+    fontSize: 13,
+    color: THEME.textDark,
     paddingVertical: 0,
   },
-  statusSegmentWrap: {
-    flexDirection: "row",
-    backgroundColor: "rgba(11, 15, 25, 0.8)",
-    borderRadius: 14,
+  searchClearBtn: {
     padding: 4,
-    gap: 4,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.05)",
   },
-  statusSegmentBtn: {
-    flex: 1,
+  filterPillsRow: {
     flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 8,
-    borderRadius: 10,
-    gap: 4,
+    gap: 6,
+    paddingVertical: 2,
   },
-  statusSegmentBtnActiveAll: {
-    backgroundColor: "#6366f1",
-  },
-  statusSegmentBtnActiveCovered: {
-    backgroundColor: "#34d399",
-  },
-  statusSegmentBtnActivePending: {
-    backgroundColor: "#f43f5e",
-  },
-  statusSegmentText: {
-    fontSize: 10,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.mutedForeground,
-  },
-  statusSegmentTextActive: {
-    color: colors.text,
-  },
-  statusSegmentTextActiveDark: {
-    color: "#030712",
-  },
-  filterSectionRow: {
-    gap: 8,
-  },
-  filterSectionLabel: {
-    fontSize: 9,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.mutedForeground,
-    letterSpacing: 1,
-    marginLeft: 4,
-  },
-  horizontalPills: {
-    gap: 8,
-    paddingBottom: 2,
-  },
-  paperPill: {
+  filterPill: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 10,
-    backgroundColor: "rgba(11, 15, 25, 0.8)",
+    backgroundColor: "#fff",
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
+    borderColor: THEME.border,
   },
-  paperPillActive: {
-    backgroundColor: "rgba(99, 102, 241, 0.25)",
-    borderColor: "#6366f1",
+  filterPillActive: {
+    backgroundColor: THEME.primary,
+    borderColor: THEME.primary,
   },
-  paperPillText: {
+  filterPillText: {
     fontSize: 11,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.mutedForeground,
+    fontWeight: "600",
+    color: THEME.textMuted,
   },
-  paperPillTextActive: {
-    color: colors.text,
-  },
-  categoryPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 10,
-    backgroundColor: "rgba(11, 15, 25, 0.8)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
-  },
-  categoryPillActive: {
-    backgroundColor: "#6366f1",
-    borderColor: "#818cf8",
-  },
-  categoryPillText: {
-    fontSize: 11,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.mutedForeground,
-  },
-  categoryPillTextActive: {
-    color: colors.text,
+  filterPillTextActive: {
+    color: "#fff",
+    fontWeight: "800",
   },
   clearFiltersBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 6,
-    alignSelf: "flex-end",
+    paddingVertical: 4,
   },
   clearFiltersText: {
     fontSize: 11,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: "#fbbf24",
+    fontWeight: "700",
+    color: THEME.amberText,
   },
-  // Concepts List
-  listSection: {
-    gap: 12,
-  },
-  listSectionHeader: {
+  // Section Headings
+  sectionHeaderRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
+    justifyContent: "space-between",
     paddingHorizontal: 4,
   },
-  listSectionTitleWrap: {
-    flexDirection: "row",
-    alignItems: "center",
+  sectionHeading: {
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 1,
+    color: THEME.textMuted,
   },
-  listSectionTitle: {
-    fontSize: 14,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.text,
-  },
-  listSectionSub: {
+  sectionSubHeading: {
     fontSize: 10,
-    fontFamily: "Outfit-Medium",
-    color: colors.mutedForeground,
+    color: THEME.textMuted,
   },
-  emptyBox: {
+  // Empty State
+  emptyCard: {
+    backgroundColor: THEME.card,
+    borderRadius: 16,
     padding: 32,
-    borderRadius: 20,
-    backgroundColor: "rgba(15, 23, 42, 0.4)",
+    alignItems: "center",
+    justifyContent: "center",
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  emptyIconCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: "rgba(99, 102, 241, 0.1)",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 12,
+    borderColor: THEME.border,
+    gap: 8,
   },
   emptyTitle: {
-    fontSize: 16,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.text,
-    marginBottom: 4,
+    fontSize: 15,
+    fontWeight: "800",
+    color: THEME.textDark,
   },
   emptySub: {
     fontSize: 12,
-    fontFamily: "Outfit-Medium",
-    color: colors.mutedForeground,
+    color: THEME.textMuted,
     textAlign: "center",
     maxWidth: 240,
   },
-  conceptsContainer: {
-    gap: 10,
+  // Accordion Groups
+  groupsContainer: {
+    gap: 8,
   },
-  conceptCard: {
-    backgroundColor: "rgba(15, 23, 42, 0.7)",
+  groupCard: {
+    backgroundColor: THEME.card,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
-    borderRadius: 18,
-    padding: 14,
-    gap: 10,
+    borderColor: THEME.border,
+    overflow: "hidden",
   },
-  conceptCardHeader: {
+  groupHeader: {
     flexDirection: "row",
+    alignItems: "center",
     justifyContent: "space-between",
-    alignItems: "flex-start",
-    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
-  conceptTitle: {
+  groupHeaderLeft: {
+    flexDirection: "row",
+    alignItems: "center",
     flex: 1,
-    fontSize: 14,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.text,
-    lineHeight: 19,
+    marginRight: 8,
+  },
+  groupName: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: THEME.textDark,
+    flex: 1,
   },
   ratioBadge: {
     paddingHorizontal: 8,
@@ -1865,550 +1655,627 @@ function makeStyles(colors: any) {
     borderRadius: 8,
     borderWidth: 1,
   },
-  ratioBadgeDefault: {
-    backgroundColor: "rgba(255, 255, 255, 0.05)",
-    borderColor: "rgba(255, 255, 255, 0.08)",
+  ratioBadgeAttempted: {
+    backgroundColor: THEME.emeraldBg,
+    borderColor: "rgba(16, 185, 129, 0.2)",
   },
-  ratioBadgeCovered: {
-    backgroundColor: "rgba(16, 185, 129, 0.12)",
-    borderColor: "rgba(16, 185, 129, 0.25)",
+  ratioBadgeUnattempted: {
+    backgroundColor: "#fff",
+    borderColor: THEME.border,
   },
   ratioBadgeText: {
-    fontSize: 10,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.mutedForeground,
+    fontSize: 11,
+    fontWeight: "800",
   },
-  conceptProgressBarTrack: {
-    height: 3.5,
-    backgroundColor: "rgba(255, 255, 255, 0.05)",
-    borderRadius: 2,
-    overflow: "hidden",
+  ratioBadgeTextAttempted: {
+    color: THEME.emeraldText,
   },
-  conceptProgressBarFill: {
-    height: "100%",
-    borderRadius: 2,
+  ratioBadgeTextUnattempted: {
+    color: THEME.textMuted,
   },
-  conceptCardFooter: {
+  // Subtopics List
+  subtopicsList: {
+    paddingHorizontal: 14,
+    paddingBottom: 10,
+    gap: 6,
+    borderTopWidth: 1,
+    borderTopColor: THEME.borderLight,
+    paddingTop: 8,
+  },
+  keywordRow: {
     flexDirection: "row",
+    alignItems: "center",
     justifyContent: "space-between",
+    backgroundColor: "#fff",
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: THEME.borderLight,
+  },
+  keywordRowLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+    gap: 8,
+    marginRight: 8,
+  },
+  keywordName: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: THEME.textDark,
+    flex: 1,
+  },
+  ratioBadgeSmall: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  ratioBadgeTextSmall: {
+    fontSize: 10,
+    fontWeight: "700",
+  },
+  loadMoreBtn: {
+    backgroundColor: THEME.card,
+    borderRadius: 14,
+    paddingVertical: 12,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: THEME.border,
+    marginTop: 4,
+  },
+  loadMoreBtnText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: THEME.textMuted,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+  },
+  // GS Matrix Widget
+  gsMatrixCard: {
+    backgroundColor: THEME.card,
+    borderRadius: 20,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    gap: 12,
+  },
+  gsMatrixHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  gsMatrixTitleRow: {
+    flexDirection: "row",
     alignItems: "center",
   },
-  conceptMetaRow: {
+  gsMatrixTitle: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: THEME.textDark,
+  },
+  gsMatrixSub: {
+    fontSize: 11,
+    color: THEME.textMuted,
+    marginTop: 1,
+  },
+  gsMatrixPctBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: THEME.emeraldBg,
+    borderWidth: 1,
+    borderColor: "rgba(16, 185, 129, 0.2)",
+  },
+  gsMatrixPctBadgeText: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: THEME.emeraldText,
+  },
+  gsPaperList: {
+    gap: 8,
+  },
+  gsPaperItem: {
+    backgroundColor: "#fff",
+    borderRadius: 12,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    gap: 6,
+  },
+  gsPaperItemHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  gsPaperLabelWrap: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
     flex: 1,
   },
-  paperMicroBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    borderWidth: 1,
+  gsPaperCode: {
+    fontSize: 11,
+    fontWeight: "900",
   },
-  paperMicroText: {
-    fontSize: 9,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-  },
-  conceptCategoryText: {
-    fontSize: 10,
-    fontFamily: "Outfit-Medium",
-    color: colors.mutedForeground,
+  gsPaperDesc: {
+    fontSize: 11,
+    color: THEME.textMuted,
     flex: 1,
   },
-  coveredPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    backgroundColor: "rgba(16, 185, 129, 0.12)",
+  gsPaperCount: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: THEME.textDark,
   },
-  coveredPillText: {
-    fontSize: 8,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: "#34d399",
-    letterSpacing: 0.5,
+  gsProgressBarTrack: {
+    height: 5,
+    backgroundColor: THEME.borderLight,
+    borderRadius: 3,
+    overflow: "hidden",
   },
-  loadMoreBtn: {
-    paddingVertical: 14,
-    borderRadius: 16,
-    backgroundColor: "rgba(15, 23, 42, 0.8)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.1)",
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 4,
-  },
-  loadMoreText: {
-    fontSize: 12,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: "#a5b4fc",
-    letterSpacing: 0.5,
+  gsProgressBarFill: {
+    height: "100%",
+    borderRadius: 3,
   },
   // Modal Styles
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(3, 7, 18, 0.85)",
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
     justifyContent: "flex-end",
   },
   modalContent: {
-    backgroundColor: "#0b0f19",
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.12)",
-    borderBottomWidth: 0,
-    paddingTop: 14,
-    paddingHorizontal: 20,
-    maxHeight: height * 0.88,
+    backgroundColor: THEME.bg,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    maxHeight: "90%",
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 24,
   },
-  modalDragHandle: {
-    width: 36,
+  modalHandle: {
+    width: 40,
     height: 4,
+    backgroundColor: THEME.border,
     borderRadius: 2,
-    backgroundColor: "rgba(255, 255, 255, 0.2)",
     alignSelf: "center",
-    marginBottom: 14,
+    marginBottom: 10,
   },
-  modalCloseBtn: {
-    position: "absolute",
-    top: 14,
-    right: 18,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "rgba(255, 255, 255, 0.06)",
-    alignItems: "center",
-    justifyContent: "center",
-    zIndex: 10,
-  },
-  modalScrollContainer: {
-    paddingBottom: 40,
-    gap: 16,
-  },
-  modalMetaRow: {
+  modalHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingRight: 40,
+    marginBottom: 8,
+  },
+  modalHeaderLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flex: 1,
   },
   modalPaperBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderRadius: 8,
     borderWidth: 1,
   },
   modalPaperBadgeText: {
-    fontSize: 10,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
+    fontSize: 9,
+    fontWeight: "800",
     textTransform: "uppercase",
-    letterSpacing: 0.5,
   },
   modalStatusBadge: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 20,
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
     borderWidth: 1,
   },
-  modalStatusCovered: {
-    backgroundColor: "rgba(16, 185, 129, 0.12)",
-    borderColor: "rgba(16, 185, 129, 0.25)",
+  modalStatusBadgeCovered: {
+    backgroundColor: THEME.emeraldBg,
+    borderColor: "rgba(16, 185, 129, 0.2)",
   },
-  modalStatusReady: {
-    backgroundColor: "rgba(99, 102, 241, 0.12)",
-    borderColor: "rgba(99, 102, 241, 0.25)",
+  modalStatusBadgeReady: {
+    backgroundColor: THEME.indigoBg,
+    borderColor: "rgba(99, 102, 241, 0.2)",
   },
   modalStatusBadgeText: {
     fontSize: 9,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    textTransform: "uppercase",
+    fontWeight: "800",
   },
-  modalTopicTitle: {
-    fontSize: 20,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.text,
-    lineHeight: 26,
-    letterSpacing: -0.3,
-  },
-  modalHeroRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(3, 7, 18, 0.7)",
+  modalCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: THEME.card,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
-    borderRadius: 20,
-    padding: 16,
-    gap: 16,
-  },
-  modalGaugeContainer: {
-    position: "relative",
-    width: 84,
-    height: 84,
+    borderColor: THEME.border,
     alignItems: "center",
     justifyContent: "center",
   },
-  modalGaugeInner: {
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: "800",
+    color: THEME.textDark,
+    marginBottom: 12,
+  },
+  modalScroll: {
+    gap: 12,
+    paddingBottom: 20,
+  },
+  // Modal Mastery Card
+  modalMasteryCard: {
+    backgroundColor: THEME.card,
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+  },
+  modalCircularWrap: {
+    position: "relative",
+    width: 76,
+    height: 76,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalCircularInner: {
     position: "absolute",
     alignItems: "center",
+    justifyContent: "center",
   },
-  modalGaugePct: {
+  modalCircularPct: {
     fontSize: 16,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.text,
+    fontWeight: "900",
+    color: THEME.textDark,
   },
-  modalGaugeSub: {
+  modalCircularLabel: {
     fontSize: 8,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.mutedForeground,
+    fontWeight: "800",
+    color: THEME.textMuted,
     textTransform: "uppercase",
-    marginTop: 1,
   },
-  modalHeroStats: {
+  modalMasteryRight: {
     flex: 1,
+    gap: 3,
   },
-  modalHeroValue: {
-    fontSize: 24,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.text,
-    lineHeight: 28,
+  modalMasteryRatio: {
+    fontSize: 22,
+    fontWeight: "900",
   },
-  modalHeroLabel: {
-    fontSize: 10,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.mutedForeground,
+  modalMasterySub: {
+    fontSize: 9,
+    fontWeight: "700",
+    color: THEME.textMuted,
     textTransform: "uppercase",
     letterSpacing: 0.5,
-    marginTop: 2,
-    marginBottom: 8,
   },
-  modalPillRow: {
+  modalBadgesRow: {
     flexDirection: "row",
-    flexWrap: "wrap",
+    alignItems: "center",
     gap: 6,
+    marginTop: 4,
   },
-  modalPendingPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+  modalPendingBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
     borderRadius: 6,
-    backgroundColor: "rgba(245, 158, 11, 0.12)",
+    backgroundColor: THEME.amberBg,
     borderWidth: 1,
-    borderColor: "rgba(245, 158, 11, 0.25)",
+    borderColor: "rgba(245, 158, 11, 0.2)",
   },
-  modalPendingPillText: {
+  modalPendingBadgeText: {
     fontSize: 9,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: "#fbbf24",
+    fontWeight: "800",
+    color: THEME.amberText,
   },
-  modalMasteryPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+  modalTierBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
     borderRadius: 6,
     borderWidth: 1,
   },
-  modalMasteryPillText: {
+  modalTierBadgeText: {
     fontSize: 9,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
+    fontWeight: "800",
   },
   // Modal Chart Card
   modalChartCard: {
-    backgroundColor: "rgba(3, 7, 18, 0.5)",
+    backgroundColor: THEME.card,
+    borderRadius: 16,
+    padding: 14,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
-    borderRadius: 20,
-    padding: 16,
+    borderColor: THEME.border,
+    gap: 10,
   },
-  chartInner: {
-    gap: 12,
-  },
-  chartHeader: {
+  modalChartHeader: {
     flexDirection: "row",
+    alignItems: "center",
     justifyContent: "space-between",
-    alignItems: "center",
   },
-  chartHeaderLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  chartHeaderTitle: {
+  modalChartTitle: {
     fontSize: 10,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.mutedForeground,
-    letterSpacing: 1,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+    color: THEME.textMuted,
   },
-  chartHeaderCount: {
+  modalChartTotal: {
     fontSize: 10,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: "#34d399",
+    fontWeight: "800",
+    color: THEME.emeraldText,
   },
-  chartColumnsRow: {
+  modalPillarsRow: {
     flexDirection: "row",
-    height: 100,
-    alignItems: "flex-end",
     justifyContent: "space-around",
-    paddingTop: 10,
+    height: 90,
+    alignItems: "flex-end",
+    paddingTop: 6,
     borderBottomWidth: 1,
-    borderBottomColor: "rgba(255, 255, 255, 0.05)",
-    paddingBottom: 8,
+    borderBottomColor: THEME.borderLight,
+    paddingBottom: 6,
   },
-  chartColWrap: {
+  pillarCol: {
     alignItems: "center",
-    width: 55,
-  },
-  chartColValue: {
-    fontSize: 11,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.text,
-    marginBottom: 4,
-  },
-  chartColTrack: {
-    width: 22,
-    height: 60,
-    backgroundColor: "rgba(255, 255, 255, 0.04)",
-    borderRadius: 6,
+    height: "100%",
     justifyContent: "flex-end",
-    overflow: "hidden",
+    gap: 3,
+    flex: 1,
   },
-  chartColFill: {
+  pillarVal: {
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  pillarTrack: {
+    width: 24,
+    height: 48,
+    backgroundColor: THEME.borderLight,
+    borderRadius: 6,
+    overflow: "hidden",
+    justifyContent: "flex-end",
+  },
+  pillarFill: {
     width: "100%",
     borderRadius: 6,
   },
-  chartColLabel: {
+  pillarLabel: {
     fontSize: 9,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.mutedForeground,
-    marginTop: 6,
+    fontWeight: "700",
+    color: THEME.textMuted,
   },
-  multiTrackWrap: {
-    gap: 6,
-    paddingTop: 4,
+  modalMultiTrackWrap: {
+    gap: 4,
   },
-  multiTrackHeader: {
+  modalMultiTrackHeader: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
+    justifyContent: "space-between",
   },
-  multiTrackLabel: {
+  modalMultiTrackLabel: {
+    fontSize: 8,
+    fontWeight: "800",
+    color: THEME.textMuted,
+    letterSpacing: 0.5,
+  },
+  modalMultiTrackRatios: {
     fontSize: 9,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.mutedForeground,
-    textTransform: "uppercase",
+    fontWeight: "700",
+    color: THEME.textMuted,
   },
-  multiTrackValues: {
-    fontSize: 9,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.mutedForeground,
-  },
-  multiTrackBar: {
+  modalMultiTrackBar: {
     height: 6,
-    backgroundColor: "rgba(255, 255, 255, 0.04)",
+    backgroundColor: "#fff",
     borderRadius: 3,
-    flexDirection: "row",
     overflow: "hidden",
+    flexDirection: "row",
+    borderWidth: 1,
+    borderColor: THEME.borderLight,
   },
-  multiTrackSegment: {
-    height: "100%",
-  },
-  inventoryGrid: {
+  // Modal Action Buttons
+  modalActionsRow: {
     flexDirection: "row",
     gap: 8,
   },
-  inventoryTile: {
+  actionBtnOrange: {
     flex: 1,
-    backgroundColor: "rgba(15, 23, 42, 0.6)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.05)",
-    borderRadius: 12,
-    padding: 10,
-    alignItems: "center",
-  },
-  inventoryValue: {
-    fontSize: 16,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-  },
-  inventoryLabel: {
-    fontSize: 9,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.mutedForeground,
-    marginTop: 2,
-    textTransform: "uppercase",
-  },
-  targetBanner: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    backgroundColor: "rgba(99, 102, 241, 0.08)",
-    borderWidth: 1,
-    borderColor: "rgba(99, 102, 241, 0.2)",
-    borderRadius: 12,
-    padding: 10,
-  },
-  targetBannerLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    flex: 1,
-    paddingRight: 8,
-  },
-  targetBannerText: {
-    fontSize: 10,
-    fontFamily: "Outfit-Medium",
-    color: colors.mutedForeground,
-  },
-  targetBenchmark: {
-    fontSize: 9,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: "#818cf8",
-  },
-  // Speed Matrix Card
-  speedMatrixCard: {
-    backgroundColor: "rgba(15, 23, 42, 0.6)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
-    borderRadius: 20,
-    padding: 16,
-    gap: 12,
-  },
-  speedMatrixHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  speedMatrixTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  speedMatrixTitle: {
-    fontSize: 10,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.mutedForeground,
-    letterSpacing: 1,
-  },
-  speedMatrixTag: {
-    fontSize: 9,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: "#fbbf24",
-    textTransform: "uppercase",
-  },
-  speedButtonsRow: {
-    flexDirection: "row",
-    gap: 10,
-  },
-  speedBtn: {
-    flex: 1,
-    backgroundColor: "rgba(3, 7, 18, 0.7)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.06)",
-    borderRadius: 14,
-    padding: 12,
-    gap: 4,
-  },
-  speedBtnTop: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  speedBtnTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  speedBtnTitle: {
-    fontSize: 12,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.text,
-  },
-  speedBtnSub: {
-    fontSize: 9,
-    fontFamily: "Outfit-Medium",
-    color: colors.mutedForeground,
-  },
-  // Dual CTAs
-  mainCtaRow: {
-    flexDirection: "row",
-    gap: 12,
-  },
-  mainCtaBtn: {
-    height: 48,
-    borderRadius: 16,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: THEME.primary,
+    paddingVertical: 12,
+    borderRadius: 12,
   },
-  mainCtaText: {
+  actionBtnOrangeText: {
+    color: "#fff",
     fontSize: 12,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: "#030712",
+    fontWeight: "800",
     textTransform: "uppercase",
     letterSpacing: 0.5,
   },
-  // Related Items
-  relatedCard: {
-    backgroundColor: "rgba(15, 23, 42, 0.5)",
+  actionBtnCyan: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: THEME.cyan,
+    paddingVertical: 12,
+    borderRadius: 12,
+  },
+  actionBtnCyanText: {
+    color: "#fff",
+    fontSize: 12,
+    fontWeight: "800",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  // Speed Sprint Card
+  speedSprintCard: {
+    backgroundColor: THEME.card,
+    borderRadius: 16,
+    padding: 12,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
-    borderRadius: 20,
-    padding: 16,
-    gap: 12,
-  },
-  relatedHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  relatedTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  relatedTitle: {
-    fontSize: 10,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.mutedForeground,
-    letterSpacing: 1,
-  },
-  relatedTag: {
-    fontSize: 9,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.mutedForeground,
-  },
-  relatedGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
+    borderColor: THEME.border,
     gap: 8,
   },
-  relatedItem: {
-    width: (width - 80) / 2,
-    backgroundColor: "rgba(3, 7, 18, 0.6)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.06)",
-    borderRadius: 12,
-    padding: 10,
+  speedSprintHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 6,
   },
-  relatedItemAttempted: {
-    backgroundColor: "rgba(6, 78, 59, 0.15)",
-    borderColor: "rgba(16, 185, 129, 0.2)",
+  speedSprintTitle: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: THEME.textMuted,
+    letterSpacing: 0.8,
   },
-  relatedItemLeft: {
+  speedSprintBadge: {
+    fontSize: 9,
+    fontWeight: "800",
+    color: THEME.primary,
+  },
+  speedSprintRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  sprintTile: {
+    flex: 1,
+    backgroundColor: "#fff",
+    borderRadius: 10,
+    padding: 8,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    gap: 2,
+  },
+  sprintTileTop: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    flex: 1,
+    gap: 4,
   },
-  relatedItemName: {
+  sprintTileTitle: {
     fontSize: 11,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.mutedForeground,
-    flex: 1,
+    fontWeight: "800",
+    color: THEME.textDark,
   },
-  relatedItemRatio: {
+  sprintTileDesc: {
     fontSize: 9,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: colors.mutedForeground,
+    color: THEME.textMuted,
+  },
+  // Associated Questions Section
+  associatedCard: {
+    backgroundColor: THEME.card,
+    borderRadius: 16,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    gap: 8,
+  },
+  associatedHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  associatedTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  associatedTitle: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: THEME.textDark,
+  },
+  associatedCountBadge: {
+    fontSize: 9,
+    fontWeight: "800",
+    color: THEME.primary,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    backgroundColor: THEME.primaryLight,
+  },
+  qFilterTabsRow: {
+    flexDirection: "row",
+    gap: 6,
+    paddingVertical: 2,
+  },
+  qFilterTab: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: "#fff",
+    borderWidth: 1,
+    borderColor: THEME.border,
+  },
+  qFilterTabActive: {
+    backgroundColor: THEME.primary,
+    borderColor: THEME.primary,
+  },
+  qFilterTabText: {
+    fontSize: 10,
+    fontWeight: "600",
+    color: THEME.textMuted,
+  },
+  qFilterTabTextActive: {
+    color: "#fff",
+    fontWeight: "800",
+  },
+  qLoadingWrap: {
+    paddingVertical: 16,
+    alignItems: "center",
+    gap: 6,
+  },
+  qLoadingText: {
+    fontSize: 11,
+    color: THEME.textMuted,
+  },
+  qEmptyWrap: {
+    paddingVertical: 14,
+    paddingHorizontal: 8,
+    alignItems: "center",
+  },
+  qEmptyText: {
+    fontSize: 11,
+    color: THEME.textMuted,
+    textAlign: "center",
+  },
+  qListWrap: {
+    gap: 6,
+  },
+  qItemCard: {
+    backgroundColor: "#fff",
+    borderRadius: 10,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    gap: 4,
+  },
+  qItemHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  qSourceBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    borderWidth: 1,
+  },
+  qSourceBadgeText: {
+    fontSize: 8,
+    fontWeight: "800",
+    textTransform: "uppercase",
+  },
+  qActionLink: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: THEME.primary,
+  },
+  qItemText: {
+    fontSize: 11,
+    lineHeight: 16,
+    color: THEME.textDark,
   },
 });
-}
