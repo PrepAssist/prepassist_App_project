@@ -64,9 +64,9 @@ type AuthState = {
 const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<User | null>(() => auth.currentUser);
   const [profile, setProfile] = useState<{ credits: number; tier: string; storageLimitBytes?: number; hasCloudNotes?: boolean; isUnlimitedStorage?: boolean; storageUsedBytes?: number; fullName?: string; phoneNumber?: string } | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !auth.currentUser);
 
   useEffect(() => {
     let unsubscribeProfile: (() => void) | undefined;
@@ -112,26 +112,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const code = error?.code || "";
     switch (code) {
       case "auth/invalid-email":
-        return "The email address is badly formatted.";
+        return "Please enter a valid email address.";
       case "auth/user-not-found":
+        return "No account found matching this email. Please check your address or sign up.";
       case "auth/invalid-credential":
       case "auth/wrong-password":
-        return "Incorrect email or password. Please try again.";
+        return "Incorrect email or password. Please verify your details or reset your password.";
       case "auth/email-already-in-use":
-        return "An account already exists with this email address.";
+        return "An account is already registered with this email address. Please sign in instead.";
       case "auth/network-request-failed":
-        return `Network error (${error?.code || 'auth/network-request-failed'}): ${error?.message || 'Check connection'}`;
+        return "Unable to connect to PrepAssist. Please check your internet connection and try again.";
       case "auth/too-many-requests":
-        return "Too many failed login attempts. Please try again later.";
+        return "Too many unsuccessful attempts. For your security, please wait a few moments before trying again.";
+      case "auth/user-disabled":
+        return "This account has been deactivated. Please contact support@prepassist.com.";
       default: {
-        const msg = error?.message ?? "An unexpected authentication error occurred.";
+        const msg = error?.message ?? "";
+        if (msg.includes("auth/network-request-failed")) {
+          return "Unable to connect to PrepAssist. Please check your internet connection and try again.";
+        }
         if (msg.includes("auth/")) {
-            return "Authentication failed. Please check your credentials and try again.";
+          return "We couldn't sign you in with those credentials. Please check your details and try again.";
         }
         if (msg.includes("Firebase:")) {
-            return msg.replace(/Firebase:\s*Error\s*\(.*?\)\.?/i, "").trim() || "An unexpected error occurred.";
+          const cleaned = msg.replace(/Firebase:\s*Error\s*\(.*?\)\.?/i, "").trim();
+          return cleaned || "We couldn't sign you in right now. Please try again.";
         }
-        return msg;
+        return msg || "We couldn't sign you in right now. Please try again.";
       }
     }
   };

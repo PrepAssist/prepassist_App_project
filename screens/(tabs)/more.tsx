@@ -98,7 +98,7 @@ export default function MoreScreen() {
         <View style={styles.footerInfo}>
           <Feather name="shield" size={24} color={colors.mutedForeground} style={{ opacity: 0.3, marginBottom: 8 }} />
           <Text style={[styles.versionText, { color: colors.mutedForeground }]}>
-            Version {Platform.OS === 'ios' ? '1.0.8' : '1.1.7'}
+            Version {Platform.OS === 'ios' ? '1.0.8' : '1.1.8'}
           </Text>
           <Text style={[styles.versionText, { color: colors.mutedForeground }]}>Powered by PrepAssist</Text>
         </View>

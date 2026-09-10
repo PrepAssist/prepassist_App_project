@@ -15,6 +15,7 @@ import {
   Platform,
 } from "react-native";
 import Markdown from "react-native-markdown-display";
+import { getMarkdownContent } from "@/lib/normalize-content";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 // Removed @react-native-community/datetimepicker to avoid native linking issues
@@ -250,7 +251,7 @@ function ArticleModal({
           <View style={[ms.divider, { backgroundColor: colors.border }]} />
 
           {/* Markdown content */}
-          <Markdown style={mdStyles}>{article.content}</Markdown>
+          <Markdown style={mdStyles}>{getMarkdownContent(article.content)}</Markdown>
         </ScrollView>
       </SafeAreaView>
     </Modal>

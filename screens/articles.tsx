@@ -3,7 +3,7 @@ import ReactNativeHapticFeedback from "react-native-haptic-feedback";
 const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") };
 
 import Clipboard from '@react-native-clipboard/clipboard';
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { 
   ActivityIndicator,
   Alert,
@@ -23,6 +23,7 @@ import {
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import Markdown from "react-native-markdown-display";
+import { getMarkdownContent } from "@/lib/normalize-content";
 
 import {
   CORE_SUBJECTS,
@@ -30,7 +31,8 @@ import {
   useApp,
 } from "@/contexts/AppContext";
 import { useColors } from "@/hooks/useColors";
-import { useNavigation } from '@react-navigation/native';
+import { useAuth } from "@/contexts/AuthContext";
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { notesExtractUrl } from "@/lib/ai";
 
 function getDomain(url: string): string {
@@ -49,7 +51,11 @@ function getFaviconUrl(url: string): string {
 function titleFromUrl(url: string): string {
   try {
     const u = new URL(url);
-    const slug = u.pathname.replace(/\/$/, "").split("/").pop() ?? "";
+    const segments = u.pathname.replace(/\/$/, "").split("/").filter(Boolean);
+    let slug = segments.pop() ?? "";
+    if (/^(article\d+|\d+)$/i.test(slug.replace(/\.\w+$/, "")) && segments.length > 0) {
+      slug = segments.pop() ?? slug;
+    }
     const readable = slug.replace(/[-_]/g, " ").replace(/\.\w+$/, "").trim();
     return readable || u.hostname.replace(/^www\./, "");
   } catch {
@@ -75,6 +81,48 @@ function isValidUrl(url: string): boolean {
   }
 }
 
+export interface ContentValidation {
+  isValid: boolean;
+  reason?: "FIREWALL" | "TOO_SHORT" | "EMPTY";
+  message: string;
+}
+
+export function validateArticleContent(text?: string | null): ContentValidation {
+  if (!text || !text.trim()) {
+    return { isValid: false, reason: "EMPTY", message: "No content extracted." };
+  }
+
+  const cleaned = text.trim();
+  const lower = cleaned.toLowerCase();
+
+  const firewallKeywords = [
+    "cloudflare", "just a moment", "cf-ray", "attention required",
+    "access denied", "403 forbidden", "security check", "verify you are human",
+    "verifying you are human", "perimeterx", "incapsula", "ddos-guard",
+    "bot detection", "turnstile", "firewall security", "shieldsquare",
+    "imperva", "akamai", "please enable cookies", "checking your browser"
+  ];
+
+  const hasFirewall = firewallKeywords.some(kw => lower.includes(kw));
+  if (hasFirewall) {
+    return {
+      isValid: false,
+      reason: "FIREWALL",
+      message: "This webpage is protected by firewall security (e.g. Cloudflare, anti-bot verification, or paywall)."
+    };
+  }
+
+  if (cleaned.length < 500) {
+    return {
+      isValid: false,
+      reason: "TOO_SHORT",
+      message: "Extracted content contains less than 500 characters."
+    };
+  }
+
+  return { isValid: true, message: "Valid content" };
+}
+
 export default function ArticlesScreen() {
   const {
     savedArticles,
@@ -89,6 +137,46 @@ export default function ArticlesScreen() {
   } = useApp();
   const colors = useColors();
   const navigation = useNavigation<any>();
+  const route = useRoute<any>();
+  const { user, loading: authLoading } = useAuth();
+  const handledSharedUrlRef = React.useRef<string | null>(null);
+
+  // Auth guard is placed below state declarations (line ~217)
+  // so isExtracting and isSavingNote are in scope.
+
+  useEffect(() => {
+    const sharedUrl = route?.params?.sharedUrl;
+    if (sharedUrl && handledSharedUrlRef.current !== sharedUrl) {
+      handledSharedUrlRef.current = sharedUrl;
+      let url = sharedUrl.trim();
+      if (!url.startsWith('http')) {
+        url = 'https://' + url;
+      }
+      if (isValidUrl(url)) {
+        const articleTitle = titleFromUrl(url);
+        const newArt = addSavedArticle({ url, title: articleTitle });
+        Haptics.notificationAsync();
+
+        // Auto-open extract modal and immediately start extraction
+        const artId = (newArt as any)?.id;
+        if (artId) {
+          setExtractIds([artId]);
+          setNoteTitle(articleTitle);
+          setExtractSubject("None");
+          setExtractError("");
+          setExtractDone(false);
+          setExtractedContent(null);
+          setIsViewOnly(false);
+          setIsExtracting(true);
+          setShowExtractModal(true);
+          performExtraction([artId], [newArt]);
+        }
+      } else {
+        setUrlInput(sharedUrl);
+        setShowAddModal(true);
+      }
+    }
+  }, [route?.params?.sharedUrl]);
   const insets = useSafeAreaInsets();
   const s = useMemo(() => styles(colors), [colors]);
 
@@ -117,6 +205,33 @@ export default function ArticlesScreen() {
   const [extractedContent, setExtractedContent] = useState<string | null>(null);
   const [extractDone, setExtractDone] = useState(false);
   const [isViewOnly, setIsViewOnly] = useState(false);
+
+  // Strict Authentication Guard — skip redirect while article is extracting or saving
+  useEffect(() => {
+    if (!authLoading && !user && !isExtracting && !isSavingNote) {
+      navigation.reset({
+        index: 0,
+        routes: [{ name: "Login" }],
+      });
+    }
+  }, [user, authLoading, navigation, isExtracting, isSavingNote]);
+
+  // Dedicated security / status popup state
+  const [securityPopup, setSecurityPopup] = useState<{
+    visible: boolean;
+    type: "FIREWALL" | "INVALID_URL" | "TOO_SHORT";
+    title: string;
+    articleTitle: string;
+    url: string;
+    message: string;
+  }>({
+    visible: false,
+    type: "FIREWALL",
+    title: "",
+    articleTitle: "",
+    url: "",
+    message: "",
+  });
 
   function toggleSelect(id: string) {
     setSelected((prev) =>
@@ -171,20 +286,42 @@ export default function ArticlesScreen() {
     performExtraction(ids);
   }
 
-  async function performExtraction(ids: string[]) {
+  async function performExtraction(ids: string[], overrideArticles?: SavedArticle[]) {
     setIsExtracting(true);
     setExtractError("");
     setExtractedContent(null);
 
-    const articles = savedArticles.filter((a) => ids.includes(a.id));
+    let articles = savedArticles.filter((a) => ids.includes(a.id));
+    if (articles.length === 0 && overrideArticles && overrideArticles.length > 0) {
+      articles = overrideArticles;
+    }
     const combinedParts: string[] = [];
 
     for (const article of articles) {
       try {
         let text = article.content ?? "";
-        if (!text) {
+        let validation = validateArticleContent(text);
+        if (!validation.isValid) {
           const result = await notesExtractUrl(article.url);
-          text = result.text;
+          text = (result.text || "").trim();
+          validation = validateArticleContent(text);
+          if (!validation.isValid) {
+            const isFw = validation.reason === "FIREWALL";
+            closeExtractModal();
+            setSecurityPopup({
+              visible: true,
+              type: isFw ? "FIREWALL" : "TOO_SHORT",
+              title: isFw ? "Firewall Security Detected" : "Content Restricted",
+              articleTitle: article.title,
+              url: article.url,
+              message: isFw
+                ? "This webpage is protected by firewall security (Cloudflare, anti-bot challenge, or paywall). Automated text extraction cannot bypass this security restriction."
+                : "The webpage returned less than 500 characters of readable text. The content may be paywalled, require login, or be restricted.",
+            });
+            setIsExtracting(false);
+            return;
+          }
+
           updateSavedArticle(article.id, {
             content: text,
             extractedAt: Date.now(),
@@ -197,17 +334,54 @@ export default function ArticlesScreen() {
         );
       } catch (err: any) {
         let msg = err.message || "Unknown error";
-        if (msg.includes("The link you provided is invalid")) {
-           setExtractError("The link you provided is invalid.");
-        } else {
-           if (msg.includes('Could not extract meaningful content')) {
-             msg = "The page may require login, be paywalled, or block bots.";
-           } else if (msg.includes('Network request failed')) {
-             msg = "Network timed out. The URL might be taking too long to extract.";
-           }
-           setExtractError(`Failed to extract "${article.title}". ${msg}`);
-        }
+        const lowerMsg = msg.toLowerCase();
+
+        closeExtractModal();
         setIsExtracting(false);
+
+        const is404 = lowerMsg.includes("404") || lowerMsg.includes("not found");
+        const isMedia = lowerMsg.includes("media") || lowerMsg.includes("image");
+        const isShort = lowerMsg.includes("insufficient_content") || 
+                        lowerMsg.includes("less than") ||
+                        lowerMsg.includes("short");
+        const isInvalid = lowerMsg.includes("invalid") || 
+                          lowerMsg.includes("network request failed") ||
+                          lowerMsg.includes("network timed out");
+
+        let type: "FIREWALL" | "INVALID_URL" | "TOO_SHORT" = "FIREWALL";
+        let title = "Firewall Security Detected";
+        let message = "This webpage is protected by website security (Cloudflare, anti-bot challenge, or paywall). Automated text extraction cannot bypass this security restriction.";
+
+        if (is404) {
+          type = "INVALID_URL";
+          title = "Article Page Not Found (404)";
+          message = "The website is online, but this specific article URL was not found (HTTP 404). The article path may be misspelled, truncated, or removed.";
+        } else if (isMedia) {
+          type = "INVALID_URL";
+          title = "Media Link Detected";
+          message = "The link provided points to an image or media file rather than a readable text article.";
+        } else if (isInvalid) {
+          type = "INVALID_URL";
+          title = "Invalid Webpage Link";
+          message = "The link provided is invalid or broken. Please check the URL and try again.";
+        } else if (isShort) {
+          type = "TOO_SHORT";
+          title = "Content Restricted";
+          message = "We could not extract sufficient readable article text (less than 500 characters). The webpage may be paywalled or require a subscription.";
+        } else {
+          type = "FIREWALL";
+          title = "Firewall Security Detected";
+          message = "This webpage is protected by website security (Cloudflare, anti-bot challenge, or paywall). Automated text extraction cannot bypass this security restriction.";
+        }
+
+        setSecurityPopup({
+          visible: true,
+          type,
+          title,
+          articleTitle: article.title,
+          url: article.url,
+          message,
+        });
         return;
       }
     }
@@ -263,7 +437,10 @@ export default function ArticlesScreen() {
 
   function renderArticle({ item }: { item: SavedArticle }) {
     const isSelected = selected.includes(item.id);
-    const extracted = !!item.extractedAt;
+    const contentVal = validateArticleContent(item.content);
+    const isExtracted = contentVal.isValid && !!item.extractedAt;
+    const isFirewallBlocked = !contentVal.isValid && !!item.content && contentVal.reason === "FIREWALL";
+    const isTooShort = !contentVal.isValid && !!item.content && contentVal.reason === "TOO_SHORT";
 
     return (
       <TouchableOpacity
@@ -276,10 +453,21 @@ export default function ArticlesScreen() {
         onPress={() => {
           if (multiSelect) {
             toggleSelect(item.id);
-          } else if (extracted || item.content) {
+          } else if (isExtracted) {
             openExtractModal([item.id], true);
+          } else if (isFirewallBlocked || isTooShort) {
+            setSecurityPopup({
+              visible: true,
+              type: isFirewallBlocked ? "FIREWALL" : "TOO_SHORT",
+              title: isFirewallBlocked ? "Firewall Security Detected" : "Content Restricted",
+              articleTitle: item.title,
+              url: item.url,
+              message: isFirewallBlocked
+                ? "This webpage is protected by firewall security (such as Cloudflare or anti-bot verification). Automated extraction was blocked."
+                : "The extracted content contains less than 500 characters and cannot be displayed.",
+            });
           } else {
-            Linking.openURL(item.url).catch(e => console.error(e));
+            openExtractModal([item.id]);
           }
         }}
         onLongPress={() => handleLongPress(item)}
@@ -298,7 +486,6 @@ export default function ArticlesScreen() {
         <Image
           source={{ uri: getFaviconUrl(item.url) }}
           style={s.favicon}
-          
         />
 
         <View style={s.articleInfo}>
@@ -315,10 +502,20 @@ export default function ArticlesScreen() {
             <TouchableOpacity onPress={() => removeSavedArticle(item.id)} style={{ padding: 4 }}>
               <Feather name="trash-2" size={14} color="#EF4444" />
             </TouchableOpacity>
-            {extracted || item.content ? (
+            {isExtracted ? (
               <View style={[s.statusBadge, { backgroundColor: "#10B98120" }]}>
                 <Feather name="check-circle" size={11} color="#10B981" />
                 <Text style={[s.statusText, { color: "#10B981" }]}>Extracted</Text>
+              </View>
+            ) : isFirewallBlocked ? (
+              <View style={[s.statusBadge, { backgroundColor: "#EF444420" }]}>
+                <Feather name="shield" size={11} color="#EF4444" />
+                <Text style={[s.statusText, { color: "#EF4444" }]}>Firewall</Text>
+              </View>
+            ) : isTooShort ? (
+              <View style={[s.statusBadge, { backgroundColor: "#F59E0B20" }]}>
+                <Feather name="alert-triangle" size={11} color="#F59E0B" />
+                <Text style={[s.statusText, { color: "#F59E0B" }]}>Protected</Text>
               </View>
             ) : (
               <View style={[s.statusBadge, { backgroundColor: colors.primary + "18" }]}>
@@ -327,12 +524,14 @@ export default function ArticlesScreen() {
               </View>
             )}
           </View>
-          {!multiSelect && !(extracted || item.content) && (
+          {!multiSelect && !isExtracted && (
             <TouchableOpacity
-              style={[s.extractBtn, { borderColor: colors.primary }]}
+              style={[s.extractBtn, { borderColor: isFirewallBlocked || isTooShort ? colors.border : colors.primary }]}
               onPress={() => openExtractModal([item.id])}
             >
-              <Text style={[s.extractBtnText, { color: colors.primary }]}>Extract</Text>
+              <Text style={[s.extractBtnText, { color: isFirewallBlocked || isTooShort ? colors.mutedForeground : colors.primary }]}>
+                {isFirewallBlocked || isTooShort ? "Retry" : "Extract"}
+              </Text>
             </TouchableOpacity>
           )}
         </View>
@@ -611,7 +810,7 @@ export default function ArticlesScreen() {
                             heading3: { marginTop: 0, lineHeight: 28 }
                           }}
                         >
-                          {extractedContent}
+                          {getMarkdownContent(extractedContent)}
                         </Markdown>
                       </ScrollView>
                     </View>
@@ -698,6 +897,103 @@ export default function ArticlesScreen() {
             )}
           </View>
         </SafeAreaView>
+      </Modal>
+
+      {/* ── Firewall & Security Alert Popup ── */}
+      <Modal
+        visible={securityPopup.visible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setSecurityPopup((prev) => ({ ...prev, visible: false }))}
+      >
+        <View style={s.securityModalBackdrop}>
+          <View style={[s.securityModalCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View
+              style={[
+                s.securityIconCircle,
+                {
+                  backgroundColor:
+                    securityPopup.type === "FIREWALL"
+                      ? "rgba(239, 68, 68, 0.12)"
+                      : securityPopup.type === "INVALID_URL"
+                      ? "rgba(244, 63, 94, 0.12)"
+                      : "rgba(245, 158, 11, 0.12)",
+                },
+              ]}
+            >
+              <Feather
+                name={
+                  securityPopup.type === "FIREWALL"
+                    ? "shield"
+                    : securityPopup.type === "INVALID_URL"
+                    ? "slash"
+                    : "alert-triangle"
+                }
+                size={34}
+                color={
+                  securityPopup.type === "FIREWALL"
+                    ? "#EF4444"
+                    : securityPopup.type === "INVALID_URL"
+                    ? "#F43F5E"
+                    : "#F59E0B"
+                }
+              />
+            </View>
+
+            <Text style={[s.securityModalTitle, { color: colors.foreground }]}>
+              {securityPopup.title}
+            </Text>
+
+            {securityPopup.url ? (
+              <View style={[s.securityDomainBadge, { backgroundColor: colors.muted, borderColor: colors.border }]}>
+                <Feather name="globe" size={12} color={colors.mutedForeground} />
+                <Text style={[s.securityDomainText, { color: colors.mutedForeground }]} numberOfLines={1}>
+                  {getDomain(securityPopup.url)}
+                </Text>
+              </View>
+            ) : null}
+
+            <Text style={[s.securityModalMessage, { color: colors.mutedForeground }]}>
+              {securityPopup.message}
+            </Text>
+
+            <View style={[s.securityTipBox, { backgroundColor: colors.background, borderColor: colors.border }]}>
+              <Feather name="info" size={14} color={colors.primary} style={{ marginTop: 2 }} />
+              <Text style={[s.securityTipText, { color: colors.foreground }]}>
+                {securityPopup.title.includes("404")
+                  ? "The website domain is active, but the article path returned 404 Not Found. Make sure you are sharing the full article URL."
+                  : securityPopup.type === "INVALID_URL"
+                  ? "Make sure you paste a link to an actual article or blog post, not an image or media link."
+                  : securityPopup.type === "TOO_SHORT"
+                  ? "Incomplete snippets under 500 characters are hidden for quality. You can open and read the original article directly."
+                  : "You can open and read the original article directly in your browser."}
+              </Text>
+            </View>
+
+            <View style={s.securityActions}>
+              <TouchableOpacity
+                style={[s.securityPrimaryBtn, { backgroundColor: colors.primary }]}
+                onPress={() => {
+                  const targetUrl = securityPopup.url;
+                  setSecurityPopup((prev) => ({ ...prev, visible: false }));
+                  if (targetUrl) {
+                    Linking.openURL(targetUrl).catch((e) => console.error("Could not open URL:", e));
+                  }
+                }}
+              >
+                <Feather name="external-link" size={16} color="#fff" />
+                <Text style={s.securityPrimaryBtnText}>Open in Browser</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[s.securitySecondaryBtn, { borderColor: colors.border }]}
+                onPress={() => setSecurityPopup((prev) => ({ ...prev, visible: false }))}
+              >
+                <Text style={[s.securitySecondaryBtnText, { color: colors.mutedForeground }]}>Dismiss</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
       </Modal>
     </View>
   );
@@ -1048,6 +1344,103 @@ function styles(colors: ReturnType<typeof useColors>) {
       fontSize: 14,
       textAlign: "center",
       lineHeight: 21,
+    },
+    securityModalBackdrop: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.65)",
+      justifyContent: "center",
+      alignItems: "center",
+      padding: 24,
+    },
+    securityModalCard: {
+      width: "100%",
+      maxWidth: 360,
+      borderRadius: 24,
+      padding: 24,
+      alignItems: "center",
+      borderWidth: 1,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.25,
+      shadowRadius: 16,
+      elevation: 12,
+    },
+    securityIconCircle: {
+      width: 68,
+      height: 68,
+      borderRadius: 34,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 16,
+    },
+    securityModalTitle: {
+      fontSize: 18,
+      fontWeight: "700",
+      textAlign: "center",
+      marginBottom: 8,
+    },
+    securityDomainBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 20,
+      borderWidth: 1,
+      marginBottom: 14,
+    },
+    securityDomainText: {
+      fontSize: 12,
+      fontWeight: "500",
+    },
+    securityModalMessage: {
+      fontSize: 13,
+      lineHeight: 20,
+      textAlign: "center",
+      marginBottom: 16,
+    },
+    securityTipBox: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: 8,
+      padding: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+      marginBottom: 20,
+      width: "100%",
+    },
+    securityTipText: {
+      flex: 1,
+      fontSize: 12,
+      lineHeight: 17,
+    },
+    securityActions: {
+      width: "100%",
+      gap: 10,
+    },
+    securityPrimaryBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      borderRadius: 14,
+      paddingVertical: 13,
+    },
+    securityPrimaryBtnText: {
+      color: "#fff",
+      fontSize: 15,
+      fontWeight: "600",
+    },
+    securitySecondaryBtn: {
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: 14,
+      paddingVertical: 11,
+      borderWidth: 1,
+    },
+    securitySecondaryBtnText: {
+      fontSize: 14,
+      fontWeight: "500",
     },
   });
 }

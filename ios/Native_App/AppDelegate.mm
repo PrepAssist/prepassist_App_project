@@ -2,7 +2,9 @@
 
 #import <React/RCTBundleURLProvider.h>
 #import <ReactAppDependencyProvider/RCTAppDependencyProvider.h>
+#import <React/RCTLinkingManager.h>
 #import <Firebase.h>
+#import "ShareIntentModule.h"
 
 @implementation AppDelegate
 
@@ -16,9 +18,38 @@
   self.dependencyProvider = [RCTAppDependencyProvider new];
   self.initialProps = @{};
 
+  if (launchOptions[UIApplicationLaunchOptionsURLKey]) {
+    NSURL *launchUrl = launchOptions[UIApplicationLaunchOptionsURLKey];
+    [ShareIntentModule handleIncomingURL:launchUrl];
+  }
+
   BOOL success = [super application:application didFinishLaunchingWithOptions:launchOptions];
   self.window.backgroundColor = [UIColor blackColor];
   return success;
+}
+
+- (BOOL)application:(UIApplication *)app
+            openURL:(NSURL *)url
+            options:(NSDictionary<UIApplicationOpenURLOptionsKey,id> *)options
+{
+  [ShareIntentModule handleIncomingURL:url];
+  [ShareIntentModule handleAppGroupShare];
+  return [RCTLinkingManager application:app openURL:url options:options];
+}
+
+- (BOOL)application:(UIApplication *)application
+continueUserActivity:(nonnull NSUserActivity *)userActivity
+ restorationHandler:(nonnull void (^)(NSArray<id<UIUserActivityRestoring>> * _Nullable))restorationHandler
+{
+  [ShareIntentModule handleAppGroupShare];
+  return [RCTLinkingManager application:application
+                   continueUserActivity:userActivity
+                     restorationHandler:restorationHandler];
+}
+
+- (void)applicationDidBecomeActive:(UIApplication *)application
+{
+  [ShareIntentModule handleAppGroupShare];
 }
 
 - (NSURL *)sourceURLForBridge:(RCTBridge *)bridge

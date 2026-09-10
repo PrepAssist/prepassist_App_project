@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Feather from 'react-native-vector-icons/Feather';
 import Markdown from "react-native-markdown-display";
+import { getMarkdownContent } from "@/lib/normalize-content";
 import ReactNativeHapticFeedback from "react-native-haptic-feedback";
 
 const Haptics = { 
@@ -121,7 +122,7 @@ export default function RAGNotesScreen() {
 
       // Call Extractor LangChain RAG Generation API
       const result = await notesGenerateAPI(userQ, selectedSubject, 5);
-      let resultText = result.markdownContext || result.resultText || result.text || "";
+      let resultText = getMarkdownContent(result.markdownContext || result.resultText || result.text || "");
       
       resultText = resultText.replace(/^```[a-z]*\n/i, "").replace(/\n```$/, "").trim();
       if (!resultText) throw new Error("AI Returned Null Output Mapping");
@@ -378,7 +379,7 @@ export default function RAGNotesScreen() {
                               heading3: { fontSize: 16, color: colors.foreground, marginTop: 8, marginBottom: 4 },
                             }}
                           >
-                            {m.content}
+                            {getMarkdownContent(m.content)}
                           </Markdown>
                           
                           {m.sources && m.sources.length > 0 && (

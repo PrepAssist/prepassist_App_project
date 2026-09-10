@@ -1,8 +1,9 @@
 import Feather from 'react-native-vector-icons/Feather';
+import LinearGradient from 'react-native-linear-gradient';
 import DocumentPicker, { types } from 'react-native-document-picker';
 import * as FileSystem from 'react-native-fs';
 import ReactNativeHapticFeedback from "react-native-haptic-feedback";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute } from "@react-navigation/native";
 const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") };
 import * as ImagePicker from 'react-native-image-picker';
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -35,7 +36,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import { useNotesSync, type NoteUpdate } from "@/hooks/useNotesSync";
 import cacheManager from "@/lib/cacheManager";
-import { prepareFileForUpload, API_BASE_URL, aiMergeNotesAPI } from "@/lib/api";
+import { prepareFileForUpload, API_BASE_URL, aiMergeNotesAPI, safeReadFileBase64 } from "@/lib/api";
 import {
   notesExtractOcr,
   notesExtractDocument,
@@ -177,198 +178,17 @@ function subjectColor(subject: string): string {
   );
 }
 
-function parseObjectToMarkdown(val: any, depth = 1): string {
-  if (!val) return '';
-  if (typeof val === 'string') return val;
-
-  if (Array.isArray(val)) {
-    return val.map(item => {
-      if (typeof item === 'string') {
-        const cleanItem = item.replace(/^[-\*\u2022]\s*/, '').trim();
-        return `- ${cleanItem}`;
-      }
-      return parseObjectToMarkdown(item, depth);
-    }).join('\n');
-  }
-
-  if (typeof val === 'object') {
-    const lines: string[] = [];
-    for (const [key, value] of Object.entries(val)) {
-      if (key.toLowerCase() === 'notes' && Array.isArray(value)) {
-        lines.push(parseObjectToMarkdown(value, depth));
-        continue;
-      }
-
-      const prefix = '#'.repeat(Math.min(depth + 1, 4));
-      lines.push(`${prefix} ${key}`);
-
-      if (typeof value === 'string') {
-        lines.push(value);
-      } else if (Array.isArray(value) || typeof value === 'object') {
-        lines.push(parseObjectToMarkdown(value, depth + 1));
-      }
-    }
-    return lines.join('\n\n');
-  }
-
-  return String(val);
-}
-
-function parsePythonDictFallback(raw: string): string {
-  let clean = raw;
-  clean = clean.replace(/\{'([^']+)'\s*:\s*/g, '### $1\n\n');
-  clean = clean.replace(/,\s*'([^']+)'\s*:\s*/g, '\n\n### $1\n\n');
-  clean = clean.replace(/["']\s*,\s*["']/g, '\n- ');
-  clean = clean.replace(/[\{\}\[\]']/g, '');
-  return clean.trim();
-}
-
-function parsePythonLiteralToMarkdown(raw: string): string {
-  if (!raw || typeof raw !== 'string') return '';
-  let text = raw.trim();
-
-  // Pattern 1: Plain python stringified list: ['- item 1', '- item 2']
-  if (text.startsWith('[') && text.endsWith(']')) {
-    const items: string[] = [];
-    const strRegex = /(?:'([^'\\]*(?:\\.[^'\\]*)*)'|"([^"\\]*(?:\\.[^"\\]*)*)")/g;
-    let match;
-    while ((match = strRegex.exec(text)) !== null) {
-      const val = (match[1] !== undefined ? match[1] : match[2]).replace(/\\'/g, "'").replace(/\\"/g, '"');
-      const cleanVal = val.replace(/^[-\*\u2022]\s*/, '').trim();
-      if (cleanVal) items.push(`- ${cleanVal}`);
-    }
-    if (items.length > 0) return items.join('\n');
-  }
-
-  // Pattern 2: Python dictionary string: {'Header': 'Content' or ['Item'], ...}
-  if (text.startsWith('{') && text.endsWith('}')) {
-    const blocks: string[] = [];
-    const pairRegex = /(?:'([^'\\]*(?:\\.[^'\\]*)*)'|"([^"\\]*(?:\\.[^"\\]*)*)")\s*:\s*(?:'([^'\\]*(?:\\.[^'\\]*)*)'|"([^"\\]*(?:\\.[^"\\]*)*)"|(\[[^\]]*\]|\{[^\}]*\}))/g;
-    let match;
-    while ((match = pairRegex.exec(text)) !== null) {
-      const key = (match[1] !== undefined ? match[1] : match[2]).replace(/\\'/g, "'");
-      const valStr = match[3] !== undefined ? match[3] : (match[4] !== undefined ? match[4] : match[5]);
-
-      if (!valStr) continue;
-
-      if (key.toLowerCase() !== 'notes' && key.toLowerCase() !== 'description') {
-        blocks.push(`### ${key}\n`);
-      }
-
-      if (valStr.startsWith('[') && valStr.endsWith(']')) {
-        const listItems: string[] = [];
-        const itemRegex = /(?:'([^'\\]*(?:\\.[^'\\]*)*)'|"([^"\\]*(?:\\.[^"\\]*)*)")/g;
-        let itemMatch;
-        while ((itemMatch = itemRegex.exec(valStr)) !== null) {
-          const itemVal = (itemMatch[1] !== undefined ? itemMatch[1] : itemMatch[2]).replace(/\\'/g, "'");
-          const cleanItem = itemVal.replace(/^[-\*\u2022]\s*/, '').trim();
-          if (cleanItem) listItems.push(`- ${cleanItem}`);
-        }
-        blocks.push(listItems.join('\n'));
-      } else if (valStr.startsWith('{') && valStr.endsWith('}')) {
-        blocks.push(parsePythonLiteralToMarkdown(valStr));
-      } else {
-        const cleanVal = valStr.replace(/\\'/g, "'").replace(/\\"/g, '"').trim();
-        blocks.push(cleanVal);
-      }
-    }
-
-    if (blocks.length > 0) return blocks.join('\n\n');
-  }
-
-  return parsePythonDictFallback(text);
-}
-
-export function cleanPythonDictOrJsonToMarkdown(raw: string): string {
-  if (!raw || typeof raw !== 'string') return '';
-  let trimmed = raw.trim();
-
-  if ((trimmed.startsWith('{') && trimmed.endsWith('}')) || (trimmed.startsWith('[') && trimmed.endsWith(']'))) {
-    try {
-      let jsonParsable = trimmed;
-      if (trimmed.includes("'")) {
-        jsonParsable = trimmed
-          .replace(/'/g, '"')
-          .replace(/True/g, 'true')
-          .replace(/False/g, 'false')
-          .replace(/None/g, 'null');
-      }
-      const parsed = JSON.parse(jsonParsable);
-      return parseObjectToMarkdown(parsed);
-    } catch (e) {
-      return parsePythonLiteralToMarkdown(trimmed);
-    }
-  }
-
-  return raw;
-}
-
-export function getMarkdownContent(content: string): string {
-  if (!content) return "";
-
-  // Step 0a: Unescape literal \n and \t sequences that may be double‑escaped in stored JSON
-  content = content
-    .replace(/\\n/g, '\n')
-    .replace(/\\t/g, '  ')
-    .replace(/\\r/g, '');
-
-  // Step 0b. Clean Python dict or array strings before rendering
-  content = cleanPythonDictOrJsonToMarkdown(content);
-
-  // If it doesn't have common HTML tags, return as is.
-  if (!/<[a-z][\s\S]*>/i.test(content)) {
-    return content;
-  }
-
-  let md = content;
-
-  // Replace Headers
-  md = md.replace(/<h1[^>]*>([\s\S]*?)<\/h1>/gi, '# $1\n\n');
-  md = md.replace(/<h2[^>]*>([\s\S]*?)<\/h2>/gi, '## $1\n\n');
-  md = md.replace(/<h3[^>]*>([\s\S]*?)<\/h3>/gi, '### $1\n\n');
-  md = md.replace(/<h4[^>]*>([\s\S]*?)<\/h4>/gi, '#### $1\n\n');
-  md = md.replace(/<h5[^>]*>([\s\S]*?)<\/h5>/gi, '##### $1\n\n');
-  md = md.replace(/<h6[^>]*>([\s\S]*?)<\/h6>/gi, '###### $1\n\n');
-
-  // Replace Bold
-  md = md.replace(/<strong[^>]*>([\s\S]*?)<\/strong>/gi, '**$1**');
-  md = md.replace(/<b[^>]*>([\s\S]*?)<\/b>/gi, '**$1**');
-
-  // Replace Italic
-  md = md.replace(/<em[^>]*>([\s\S]*?)<\/em>/gi, '*$1*');
-  md = md.replace(/<i[^>]*>([\s\S]*?)<\/i>/gi, '*$1*');
-
-  // Replace Paragraphs
-  md = md.replace(/<p[^>]*>([\s\S]*?)<\/p>/gi, '$1\n\n');
-
-  // Replace List Items
-  md = md.replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, '- $1\n');
-
-  // Replace Lists (strip wrappers)
-  md = md.replace(/<ul[^>]*>/gi, '\n');
-  md = md.replace(/<\/ul>/gi, '\n');
-  md = md.replace(/<ol[^>]*>/gi, '\n');
-  md = md.replace(/<\/ol>/gi, '\n');
-
-  // Replace br
-  md = md.replace(/<br\s*\/?>/gi, '\n');
-
-  // Remove lingering HTML tags safely without destroying math symbols
-  md = md.replace(/<\/?(?:div|span|section|article|header|footer|nav|aside|main)[^>]*>/gi, '');
-
-  // Decode HTML entities
-  md = md.replace(/&nbsp;/g, ' ');
-  md = md.replace(/&amp;/g, '&');
-  md = md.replace(/&lt;/g, '<');
-  md = md.replace(/&gt;/g, '>');
-  md = md.replace(/&quot;/g, '"');
-  md = md.replace(/&#39;/g, "'");
-
-  // Clean up excessive newlines
-  md = md.replace(/\n{3,}/g, '\n\n').trim();
-
-  return md;
-}
+// Delegated to universal normalization engine
+export {
+  getMarkdownContent,
+  cleanPythonDictOrJsonToMarkdown,
+  cleanHtmlTagsToMarkdown,
+  sanitizeXrayMarkdown,
+  parseObjectToMarkdown,
+  parsePythonLiteralToMarkdown,
+  parsePythonDictFallback
+} from '@/lib/normalize-content';
+import { getMarkdownContent, cleanRawFilenameToTitle, deriveAiNoteTitleFromContent, formatNoteTitle } from '@/lib/normalize-content';
 
 export function getHtmlFromMarkdown(md: string): string {
   if (!md) return "";
@@ -425,7 +245,12 @@ export default function NotesScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
-  const { user, profile, signOut } = useAuth();
+  const route = useRoute<any>();
+  const handledSharedNotesUriRef = useRef<string | null>(null);
+  const { user, profile, signOut, loading: authLoading } = useAuth();
+  // Strict Authentication Guard is placed BELOW state declarations (line ~347)
+  // so isExtracting/isExtractingMulti are in scope when the deps array is evaluated.
+
   const {
     fetchCloudNotes,
     createCloudNote,
@@ -514,13 +339,34 @@ export default function NotesScreen() {
   const [showContentPreview, setShowContentPreview] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
+  // Strict Authentication Guard — placed here (after isExtracting + isExtractingMulti)
+  // so both state variables are fully declared when the deps array is evaluated.
+  // Do NOT redirect during active extraction: Firebase Auth token refresh can briefly
+  // set user=null mid-processing, which would eject the user at 95% and discard all work.
+  useEffect(() => {
+    if (!authLoading && !user && !isExtracting && !isExtractingMulti) {
+      navigation.reset({
+        index: 0,
+        routes: [{ name: "Login" }],
+      });
+    }
+  }, [user, authLoading, navigation, isExtracting, isExtractingMulti]);
+
   const [editTitle, setEditTitle] = useState("");
   const [editContent, setEditContent] = useState("");
   const [editTags, setEditTags] = useState("");
 
   const [customOptional, setCustomOptional] = useState("");
   const [newCustomSubject, setNewCustomSubject] = useState("");
-  const [extractedSubjectsAlert, setExtractedSubjectsAlert] = useState<string[] | null>(null);
+  const [splitResultModal, setSplitResultModal] = useState<{
+    documentName: string;
+    notes: Array<{
+      id: string;
+      subject: string;
+      title: string;
+      snippet?: string;
+    }>;
+  } | null>(null);
 
   const [expandedSources, setExpandedSources] = useState<Record<string, boolean>>({});
   const [expandedSourcesFull, setExpandedSourcesFull] = useState<Record<string, boolean>>({});
@@ -862,9 +708,14 @@ INSTRUCTIONS:
     setAddImage(asset.uri || null);
     setIsExtracting(true);
     try {
-      const b64 = `data:image/jpeg;base64,${await FileSystem.readFile(asset.uri!, "base64")}`;
+      const b64 = `data:image/jpeg;base64,${await safeReadFileBase64(asset.uri!)}`;
       const text = await notesExtractOcr(b64);
-      if (text) setAddContent(text);
+      if (text) {
+        setAddContent(text);
+        if (!addTitle.trim() || addTitle === "Untitled" || addTitle.includes("_")) {
+          setAddTitle(deriveAiNoteTitleFromContent(text, activeSubject || "Study Note"));
+        }
+      }
     } catch (e: any) {
       Alert.alert("OCR failed", e?.message ?? "Could not read image. Please try again.");
     } finally {
@@ -884,9 +735,14 @@ INSTRUCTIONS:
     setAddImage(asset.uri || null);
     setIsExtracting(true);
     try {
-      const b64 = `data:image/jpeg;base64,${await FileSystem.readFile(asset.uri!, "base64")}`;
+      const b64 = `data:image/jpeg;base64,${await safeReadFileBase64(asset.uri!)}`;
       const text = await notesExtractOcr(b64);
-      if (text) setAddContent(text);
+      if (text) {
+        setAddContent(text);
+        if (!addTitle.trim() || addTitle === "Untitled" || addTitle.includes("_")) {
+          setAddTitle(deriveAiNoteTitleFromContent(text, activeSubject || "Study Note"));
+        }
+      }
     } catch (e: any) {
       Alert.alert("OCR failed", e?.message ?? "Could not read image. Please try again.");
     } finally {
@@ -946,6 +802,11 @@ INSTRUCTIONS:
       return;
     }
 
+    // Immediately clean filename and auto-populate title
+    if (!addTitle.trim() || addTitle === "Untitled" || addTitle.includes("_")) {
+      setAddTitle(cleanRawFilenameToTitle(asset.name));
+    }
+
     try {
       if (!user) throw new Error("User not authenticated.");
 
@@ -985,12 +846,12 @@ INSTRUCTIONS:
       }
 
       setAddContent(extractedText);
-      if (!addTitle.trim()) {
-        let defaultTitle = asset.name || "Extracted Note";
-        if (defaultTitle.toLowerCase().endsWith(".pdf") || defaultTitle.toLowerCase().endsWith(".doc") || defaultTitle.toLowerCase().endsWith(".docx")) {
-          defaultTitle = defaultTitle.split(".").slice(0, -1).join(".");
-        }
-        setAddTitle(defaultTitle);
+      // Derive contextual AI note title from the extracted Markdown content
+      const aiTitle = deriveAiNoteTitleFromContent(extractedText, cleanRawFilenameToTitle(asset.name));
+      if (aiTitle) {
+        setAddTitle(aiTitle);
+      } else if (!addTitle.trim()) {
+        setAddTitle(cleanRawFilenameToTitle(asset.name));
       }
 
     } catch (e: any) {
@@ -1001,6 +862,316 @@ INSTRUCTIONS:
       setExtractingProgress("");
     }
   };
+
+  const handleProcessSharedFile = async (sharedFile: { uri: string; name: string; size?: number; mimeType?: string }) => {
+    if (!sharedFile || !sharedFile.uri) return;
+    const isImage = (sharedFile.mimeType?.startsWith("image/") ?? false) || /\.(jpg|jpeg|png|webp)$/i.test(sharedFile.name || "");
+
+    if (isImage) {
+      setAddImage(sharedFile.uri);
+      setShowAddModal(true);
+      setIsExtracting(true);
+      try {
+        const b64 = `data:image/jpeg;base64,${await safeReadFileBase64(sharedFile.uri)}`;
+        const text = await notesExtractOcr(b64);
+        if (text) {
+          setAddContent(text);
+          if (!addTitle.trim() || addTitle === "Untitled" || addTitle.includes("_")) {
+            setAddTitle(deriveAiNoteTitleFromContent(text, activeSubject || "Study Note"));
+          }
+        }
+      } catch (e: any) {
+        Alert.alert("OCR failed", e?.message ?? "Could not read image. Please try again.");
+      } finally {
+        setIsExtracting(false);
+      }
+    } else {
+      setShowAddModal(true);
+      const asset = {
+        uri: sharedFile.uri,
+        name: sharedFile.name || "document.pdf",
+        size: sharedFile.size || 0,
+        mimeType: sharedFile.mimeType || "application/pdf",
+      };
+
+      if (asset.size && asset.size > 100 * 1024 * 1024) {
+        Alert.alert("File Too Large", "Please select a document smaller than 100 MB.");
+        return;
+      }
+
+      if (!addTitle.trim() || addTitle === "Untitled" || addTitle.includes("_")) {
+        setAddTitle(cleanRawFilenameToTitle(asset.name));
+      }
+
+      try {
+        if (!user) throw new Error("User not authenticated.");
+
+        const storageLimitBytes = calculateStorageLimit(profile, user.email);
+        const usedStorageBytes = profile?.storageUsedBytes || 0;
+
+        if (user.email !== "business8281@gmail.com" && (usedStorageBytes + (asset.size || 0)) > storageLimitBytes) {
+          Alert.alert("Storage Limit Exceeded", "You have exceeded your Cloud Vault storage capacity. Please upgrade your subscription to upload more documents.");
+          return;
+        }
+
+        const jobId = `job_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+
+        setExtractingProgressValue(5);
+        setExtractingProgress("Uploading to AI Engine...");
+        setIsExtracting(true);
+
+        const jobRef = doc(db, "extraction_jobs", jobId);
+        const unsubProgress = onSnapshot(jobRef, (snap) => {
+          if (!snap.exists()) return;
+          const data = snap.data();
+          if (typeof data?.progress === 'number') {
+            setExtractingProgressValue(data.progress);
+          }
+          if (typeof data?.status === 'string') {
+            setExtractingProgress(data.status);
+          }
+        });
+
+        let extractedText = "";
+        try {
+          const result = await notesExtractDocument({ ...asset, jobId });
+          extractedText = result.text;
+        } finally {
+          unsubProgress();
+        }
+
+        setAddContent(extractedText);
+        const aiTitle = deriveAiNoteTitleFromContent(extractedText, cleanRawFilenameToTitle(asset.name));
+        if (aiTitle) {
+          setAddTitle(aiTitle);
+        } else if (!addTitle.trim()) {
+          setAddTitle(cleanRawFilenameToTitle(asset.name));
+        }
+      } catch (e: any) {
+        Alert.alert("Extraction failed", e?.message ?? "Could not extract document.");
+      } finally {
+        setIsExtracting(false);
+        setExtractingProgressValue(0);
+        setExtractingProgress("");
+      }
+    }
+  };
+
+  const processAndSaveSplits = async (
+    data: any,
+    asset: { name: string; size?: number }
+  ) => {
+    const chunksMap: Record<string, string> = {};
+    if (data?.chunks && typeof data.chunks === "object") {
+      for (const [subj, val] of Object.entries(data.chunks)) {
+        if (typeof val === "string" && val.trim().length > 0) {
+          chunksMap[subj] = val;
+        }
+      }
+    } else if (Array.isArray(data?.splits)) {
+      for (const s of data.splits) {
+        if (s?.subject && s?.content) {
+          chunksMap[s.subject] = s.content;
+        }
+      }
+    }
+
+    if (Object.keys(chunksMap).length === 0) {
+      throw new Error("AI could not extract any subject sections from this document.");
+    }
+
+    setExtractingProgressValue(95);
+    setExtractingProgress("Saving notes to your subjects...");
+
+    const createdList: Array<{ id: string; subject: string; title: string; snippet?: string }> = [];
+
+    const cloudSyncPromises: Promise<any>[] = [];
+
+    for (const [subject, rawContent] of Object.entries(chunksMap)) {
+      const content = getMarkdownContent(rawContent || "");
+      const title = deriveAiNoteTitleFromContent(
+        content,
+        `${cleanRawFilenameToTitle(asset.name)} - ${subject}`
+      );
+
+      const notePayload = {
+        title,
+        subject: subject || "General",
+        content,
+        isStarred: false,
+        tags: [subject || "General", "AI Split"],
+      };
+
+      const localNote = addTrackerNote(notePayload);
+      const finalId = localNote.id;
+
+      if (user) {
+        cloudSyncPromises.push(
+          createCloudNote(notePayload).catch((cloudErr) => {
+            console.warn("Cloud sync error for split note:", cloudErr);
+          })
+        );
+      }
+
+      createdList.push({
+        id: finalId,
+        subject: subject || "General",
+        title,
+        snippet: content.replace(/[#*`_]/g, "").slice(0, 90).trim(),
+      });
+    }
+
+    if (cloudSyncPromises.length > 0) {
+      Promise.all(cloudSyncPromises).catch((e) => console.warn("Background cloud sync error:", e));
+    }
+
+    setExtractingProgressValue(100);
+    setExtractingProgress("Complete!");
+    Haptics.notificationAsync();
+
+    setSplitResultModal({
+      documentName: asset.name,
+      notes: createdList,
+    });
+  };
+
+  const handleProcessSharedSplitPdf = async (sharedFile: { uri: string; name: string; size?: number; mimeType?: string }) => {
+    const asset = {
+      uri: sharedFile.uri,
+      name: sharedFile.name || 'document.pdf',
+      size: sharedFile.size || 0,
+      mimeType: sharedFile.mimeType || 'application/pdf',
+    };
+    if (asset.size && asset.size > 100 * 1024 * 1024) {
+      Alert.alert("File Too Large", "Please select a document smaller than 100 MB.");
+      return;
+    }
+    if (!addTitle.trim() || addTitle === "Untitled" || addTitle.includes("_")) {
+      setAddTitle(cleanRawFilenameToTitle(asset.name));
+    }
+    try {
+      if (!user) throw new Error("User not authenticated.");
+      const jobId = `split_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+      setExtractingProgressValue(5);
+      setExtractingProgress("Uploading to AI Engine...");
+      setIsExtractingMulti(true);
+
+      const jobRef = doc(db, "extraction_jobs", jobId);
+      const unsubProgress = onSnapshot(jobRef, (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        if (typeof data?.progress === 'number') {
+          setExtractingProgressValue(data.progress);
+        }
+        if (typeof data?.status === 'string') {
+          setExtractingProgress(data.status);
+        }
+      });
+
+      const splitCacheKey = `pdf_split_cache_${user.uid}_${asset.name}_${asset.size}`;
+      let data = await cacheManager.get<any>(splitCacheKey);
+
+      if (!data) {
+        const safeUri = await prepareFileForUpload(asset.uri);
+        const formData = new FormData();
+        formData.append("pdf", {
+          uri: safeUri,
+          name: asset.name,
+          type: asset.mimeType || 'application/pdf',
+        } as any);
+        formData.append("job_id", jobId);
+        const combinedSubjects = [...allSubjects.core, ...allSubjects.optional];
+        formData.append("allowed_subjects", combinedSubjects.join(", "));
+
+        const apiUrl = process.env.EXPO_PUBLIC_EXTRACTOR_API_URL || API_BASE_URL;
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 6 * 60 * 1000);
+
+        const token = await auth.currentUser?.getIdToken();
+        const headers: Record<string, string> = {};
+        if (token) headers["Authorization"] = `Bearer ${token}`;
+
+        let response: Response;
+        try {
+          response = await fetch(`${apiUrl}/api/extract/advanced/pdf-split`, {
+            method: "POST",
+            headers,
+            body: formData,
+            signal: controller.signal,
+          });
+        } catch (fetchErr: any) {
+          if (fetchErr.name === "AbortError" || fetchErr.message?.includes("aborted")) {
+            throw new Error("The extraction took too long and timed out. Please try a smaller PDF.");
+          }
+          throw fetchErr;
+        } finally {
+          clearTimeout(timeoutId);
+          unsubProgress();
+        }
+
+        const resText = await response.text();
+        if (!response.ok) {
+          let errMsg = "AI PDF Extraction failed.";
+          try {
+            const errData = JSON.parse(resText);
+            errMsg = errData.detail || errMsg;
+          } catch {
+            errMsg = `${errMsg} ${resText.slice(0, 150)}`;
+          }
+          throw new Error(errMsg);
+        }
+
+        try {
+          data = JSON.parse(resText);
+        } catch {
+          throw new Error(`JSON Parse error: ${resText.slice(0, 150)}`);
+        }
+
+        if (data && ((data.chunks && Object.keys(data.chunks).length > 0) || (data.splits && data.splits.length > 0))) {
+          await cacheManager.set(splitCacheKey, data, 7 * 24 * 60 * 60 * 1000);
+        }
+      } else {
+        setExtractingProgressValue(100);
+        setExtractingProgress("Loaded chunks from instant cache!");
+      }
+
+      await processAndSaveSplits(data, asset);
+    } catch (e: any) {
+      Alert.alert("Split Failed", e?.message ?? "Could not split multi-subject PDF.");
+    } finally {
+      setIsExtractingMulti(false);
+      setExtractingProgress("");
+      setExtractingProgressValue(0);
+    }
+  };
+
+  useEffect(() => {
+    if (route?.params?.sharedFile) {
+      const file = route.params.sharedFile;
+      const key = `${file?.uri}_${route?.params?.mode || 'single'}_${route?.params?.sharedAt || ''}`;
+      if (file?.uri && handledSharedNotesUriRef.current !== key) {
+        handledSharedNotesUriRef.current = key;
+        setActiveSubject(null);
+        if (route?.params?.mode === "split") {
+          handleProcessSharedSplitPdf(file);
+        } else {
+          handleProcessSharedFile(file);
+        }
+      }
+    }
+    if (route?.params?.sharedText) {
+      const text = route.params.sharedText;
+      const key = `${text}_${route?.params?.sharedAt || ''}`;
+      if (text && handledSharedNotesUriRef.current !== key) {
+        handledSharedNotesUriRef.current = key;
+        setAddContent(text);
+        setShowAddModal(true);
+        if (!addTitle.trim() || addTitle === "Untitled" || addTitle.includes("_")) {
+          setAddTitle(deriveAiNoteTitleFromContent(text, activeSubject || "Study Note"));
+        }
+      }
+    }
+  }, [route?.params?.sharedFile, route?.params?.sharedText, route?.params?.sharedAt, route?.params?.mode]);
 
   const extractPdfMultiSubject = async () => {
     let asset: any;
@@ -1019,6 +1190,11 @@ INSTRUCTIONS:
     if (asset.size && asset.size > 100 * 1024 * 1024) {
       Alert.alert("File Too Large", "Please select a document smaller than 100 MB.");
       return;
+    }
+
+    // Immediately clean filename and auto-populate title
+    if (!addTitle.trim() || addTitle === "Untitled" || addTitle.includes("_")) {
+      setAddTitle(cleanRawFilenameToTitle(asset.name));
     }
 
     try {
@@ -1109,7 +1285,7 @@ INSTRUCTIONS:
           throw new Error(`JSON Parse error: ${resText.slice(0, 150)}`);
         }
 
-        if (data && data.chunks && Object.keys(data.chunks).length > 0) {
+        if (data && ((data.chunks && Object.keys(data.chunks).length > 0) || (data.splits && data.splits.length > 0))) {
           await cacheManager.set(splitCacheKey, data, 7 * 24 * 60 * 60 * 1000);
         }
       } else {
@@ -1117,40 +1293,7 @@ INSTRUCTIONS:
         setExtractingProgress("Loaded chunks from instant cache!");
       }
 
-      setExtractingProgressValue(95);
-      setExtractingProgress("Saving chunks to your vault...");
-
-      const chunks = data.chunks || {};
-
-      if (!chunks || Object.keys(chunks).length === 0) {
-        throw new Error("AI could not extract any Core Subject information from this document.");
-      }
-
-      for (const subject of Object.keys(chunks)) {
-        const content = chunks[subject];
-        const title = `[Extracted] ${asset.name.split('.')[0]} - ${subject}`;
-
-        const noteId = `temp_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-        const notePayload = {
-          id: noteId,
-          userId: user.uid,
-          title,
-          subject,
-          categoryType: 'core' as const,
-          type: 'text' as const,
-          content,
-          fileUrl: "",
-          fileSizeBytes: asset.size || 0,
-          sourceUrl: "",
-          tags: [],
-          createdAt: Date.now()
-        };
-        await saveCloudVaultNote(notePayload as any);
-      }
-
-      setExtractingProgressValue(100);
-      setExtractingProgress("Done!");
-      setExtractedSubjectsAlert(Object.keys(chunks));
+      await processAndSaveSplits(data, asset);
     } catch (e: any) {
       Alert.alert("Extraction failed", e?.message ?? "Could not process PDF Split.");
     } finally {
@@ -1169,7 +1312,8 @@ INSTRUCTIONS:
     try {
       const { text, title } = await notesGenerate(addTopic.trim());
       if (text) setAddContent(text);
-      if (!addTitle.trim()) setAddTitle(title || addTopic.trim());
+      const derived = title || deriveAiNoteTitleFromContent(text, addTopic.trim());
+      setAddTitle(derived);
     } catch (e: any) {
       Alert.alert("Generation failed", e?.message ?? "Could not generate notes. Please try again.");
     } finally {
@@ -1190,13 +1334,14 @@ INSTRUCTIONS:
   };
 
   const saveNote = async () => {
-    if (!addTitle.trim() || !activeSubject) return;
+    const finalTitle = addTitle.trim() || deriveAiNoteTitleFromContent(addContent, activeSubject || "Study Note");
+    if (!finalTitle || !activeSubject) return;
     const tags = addTags
       .split(",")
       .map((t) => t.trim())
       .filter(Boolean);
     const notePayload = {
-      title: addTitle.trim(),
+      title: finalTitle,
       content: addContent.trim(),
       subject: activeSubject,
       tags,
@@ -1693,7 +1838,24 @@ INSTRUCTIONS:
 
               {/* ── Common fields (always shown) ── */}
 
-              <Text style={s.fieldLabel}>Title *</Text>
+              <View style={s.fieldLabelRow}>
+                <Text style={s.fieldLabel}>Title *</Text>
+                {addContent.trim().length > 0 && (
+                  <TouchableOpacity
+                    style={s.autoTitleBtn}
+                    onPress={() => {
+                      const derived = deriveAiNoteTitleFromContent(addContent, addTitle || activeSubject || undefined);
+                      if (derived) {
+                        Haptics.impactAsync();
+                        setAddTitle(derived);
+                      }
+                    }}
+                  >
+                    <Feather name="zap" size={12} color="#4f46e5" />
+                    <Text style={s.autoTitleBtnText}>Auto-Generate Title</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
               <TextInput
                 style={[s.fieldInput, { color: "#1e293b", borderColor: "#e2e8f0" }]}
                 placeholder="Note title..."
@@ -1802,11 +1964,22 @@ INSTRUCTIONS:
 
             <View style={[s.modalFooter, { borderTopColor: "#e2e8f0" }]}>
               <TouchableOpacity
-                style={[s.saveBtn, (!addTitle.trim() || !activeSubject) && s.saveBtnDisabled]}
+                style={[
+                  s.saveBtn,
+                  (!addTitle.trim() || !activeSubject || isExtracting) && s.saveBtnDisabled,
+                  isExtracting && { opacity: 0.55 },
+                ]}
                 onPress={saveNote}
-                disabled={!addTitle.trim() || !activeSubject}
+                disabled={!addTitle.trim() || !activeSubject || isExtracting}
               >
-                <Text style={s.saveBtnText}>Save Note</Text>
+                {isExtracting ? (
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                    <Text style={s.saveBtnText}>Extracting Content... Please wait</Text>
+                  </View>
+                ) : (
+                  <Text style={s.saveBtnText}>Save Note</Text>
+                )}
               </TouchableOpacity>
             </View>
           </SafeAreaView>
@@ -1824,15 +1997,31 @@ INSTRUCTIONS:
               <>
                 <View style={s.modalHeader}>
                   {isEditing ? (
-                    <TextInput
-                      style={[s.modalTitleInput, { color: "#1e293b" }]}
-                      value={editTitle}
-                      onChangeText={setEditTitle}
-                      placeholder="Title"
-                    />
+                    <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 6 }}>
+                      <TextInput
+                        style={[s.modalTitleInput, { color: "#1e293b", flex: 1 }]}
+                        value={editTitle}
+                        onChangeText={setEditTitle}
+                        placeholder="Title"
+                      />
+                      {editContent.trim().length > 0 && (
+                        <TouchableOpacity
+                          style={s.autoTitleBtnMini}
+                          onPress={() => {
+                            const derived = deriveAiNoteTitleFromContent(editContent, viewingNote?.subject);
+                            if (derived) {
+                              Haptics.impactAsync();
+                              setEditTitle(derived);
+                            }
+                          }}
+                        >
+                          <Feather name="zap" size={11} color="#4f46e5" />
+                        </TouchableOpacity>
+                      )}
+                    </View>
                   ) : (
                     <Text style={[s.modalTitle, { color: "#1e293b", flex: 1 }]} numberOfLines={2}>
-                      {viewingNote.title}
+                      {formatNoteTitle(viewingNote.title)}
                     </Text>
                   )}
                   <View style={s.modalHeaderActions}>
@@ -2264,122 +2453,130 @@ INSTRUCTIONS:
         </SafeAreaView>
       </Modal>
 
-      {/* Subject Distribution Success Modal */}
+      {/* Multi-Subject PDF Split Result Modal */}
       <Modal
-        visible={extractedSubjectsAlert !== null && extractedSubjectsAlert.length > 0}
+        visible={!!splitResultModal && splitResultModal.notes.length > 0}
         transparent
         animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setSplitResultModal(null)}
       >
-        <View style={{
-          flex: 1,
-          backgroundColor: "rgba(0,0,0,0.5)",
-          justifyContent: "center",
-          alignItems: "center",
-          padding: 24
-        }}>
-          <View style={{
-            backgroundColor: "#FDFCFB",
-            borderRadius: 24,
-            width: "100%",
-            maxWidth: 340,
-            padding: 28,
-            alignItems: "center",
-            borderWidth: 1,
-            borderColor: "#E5E0D8",
-            shadowColor: "#000",
-            shadowOffset: { width: 0, height: 10 },
-            shadowOpacity: 0.1,
-            shadowRadius: 20,
-            elevation: 10
-          }}>
-            <View style={{
-              width: 56,
-              height: 56,
-              borderRadius: 28,
-              backgroundColor: "#F3EFE9",
-              alignItems: "center",
-              justifyContent: "center",
-              marginBottom: 20,
-              borderWidth: 1,
-              borderColor: "#D1C8B8"
-            }}>
-              <Feather name="check" size={24} color="#10B981" />
+        <View style={s.splitModalOverlay}>
+          <View style={[s.splitModalCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            {/* Header Icon */}
+            <View style={s.splitModalIconWrap}>
+              <View style={s.splitModalIconInner}>
+                <Feather name="check" size={28} color="#10B981" />
+              </View>
             </View>
 
-            <Text style={{
-              fontSize: 24,
-              fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-              fontWeight: "700",
-              color: "#2A2A2A",
-              marginBottom: 12,
-              textAlign: "center"
-            }}>
-              Extraction Complete
+            {/* Title & Subtitle */}
+            <Text style={[s.splitModalTitle, { color: colors.foreground }]}>
+              Notes Organized!
+            </Text>
+            <Text style={[s.splitModalSubtitle, { color: colors.mutedForeground }]}>
+              Your document was analyzed and automatically organized into {splitResultModal?.notes.length} subject {splitResultModal?.notes.length === 1 ? 'folder' : 'folders'}:
             </Text>
 
-            <Text style={{
-              fontSize: 13,
-              fontFamily: "Inter_500Medium",
-              color: "#8B5A2B",
-              textAlign: "center",
-              marginBottom: 24,
-              lineHeight: 19
-            }}>
-              Your PDF was successfully analyzed. The information was chunked and automatically saved into the following Core Studies in your Tracker:
-            </Text>
+            {/* Document Name Badge */}
+            {splitResultModal?.documentName ? (
+              <View style={[s.splitModalDocBadge, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                <Feather name="file-text" size={13} color="#6366F1" />
+                <Text style={[s.splitModalDocText, { color: colors.foreground }]} numberOfLines={1}>
+                  {splitResultModal.documentName}
+                </Text>
+              </View>
+            ) : null}
 
-            <View style={{
-              flexDirection: "row",
-              flexWrap: "wrap",
-              justifyContent: "center",
-              gap: 8,
-              marginBottom: 28
-            }}>
-              {extractedSubjectsAlert?.map((subj) => (
-                <View
-                  key={subj}
-                  style={{
-                    paddingHorizontal: 12,
-                    paddingVertical: 7,
-                    backgroundColor: "#FDF4ED",
-                    borderRadius: 8,
-                    borderWidth: 1,
-                    borderColor: "rgba(249, 115, 22, 0.2)"
+            {/* Saved Notes List */}
+            <ScrollView
+              style={s.splitModalList}
+              contentContainerStyle={{ gap: 10, paddingVertical: 2 }}
+              showsVerticalScrollIndicator={true}
+            >
+              {splitResultModal?.notes.map((item, idx) => {
+                const accent = subjectColor(item.subject);
+                return (
+                  <TouchableOpacity
+                    key={`${item.subject}_${idx}`}
+                    style={[
+                      s.splitModalItem,
+                      { backgroundColor: colors.background, borderColor: colors.border },
+                    ]}
+                    activeOpacity={0.7}
+                    onPress={() => {
+                      Haptics.impactAsync();
+                      setActiveSubject(item.subject);
+                      setSplitResultModal(null);
+                    }}
+                  >
+                    <View style={s.splitModalItemHeader}>
+                      <View style={[s.splitModalSubjectBadge, { backgroundColor: accent + "18", borderColor: accent + "33" }]}>
+                        <View style={[s.splitModalSubjectDot, { backgroundColor: accent }]} />
+                        <Text style={[s.splitModalSubjectText, { color: accent }]}>
+                          {item.subject}
+                        </Text>
+                      </View>
+                      <View style={s.splitModalActionHint}>
+                        <Text style={[s.splitModalActionHintText, { color: accent }]}>Open Folder</Text>
+                        <Feather name="chevron-right" size={14} color={accent} />
+                      </View>
+                    </View>
+
+                    <Text style={[s.splitModalItemTitle, { color: colors.foreground }]} numberOfLines={2}>
+                      {item.title}
+                    </Text>
+
+                    {item.snippet ? (
+                      <Text style={[s.splitModalItemSnippet, { color: colors.mutedForeground }]} numberOfLines={2}>
+                        {item.snippet}
+                      </Text>
+                    ) : null}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            {/* Action Buttons */}
+            <View style={s.splitModalActions}>
+              {splitResultModal?.notes[0]?.subject && (
+                <TouchableOpacity
+                  style={s.splitModalPrimaryBtn}
+                  activeOpacity={0.85}
+                  onPress={() => {
+                    Haptics.impactAsync();
+                    setActiveSubject(splitResultModal.notes[0].subject);
+                    setSplitResultModal(null);
                   }}
                 >
-                  <Text style={{
-                    color: "#F97316",
-                    fontSize: 10,
-                    fontFamily: "Inter_700Bold",
-                    textTransform: "uppercase",
-                    letterSpacing: 0.8
-                  }}>
-                    {subj}
-                  </Text>
-                </View>
-              ))}
-            </View>
+                  <LinearGradient
+                    colors={["#4F46E5", "#3730A3"]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={s.splitModalPrimaryGradient}
+                  >
+                    <Text style={s.splitModalPrimaryText}>
+                      Open {splitResultModal.notes[0].subject} Notes
+                    </Text>
+                    <Feather name="arrow-right" size={16} color="#FFFFFF" />
+                  </LinearGradient>
+                </TouchableOpacity>
+              )}
 
-            <TouchableOpacity
-              onPress={() => setExtractedSubjectsAlert(null)}
-              style={{
-                width: "100%",
-                paddingVertical: 15,
-                backgroundColor: "#2A2A2A",
-                borderRadius: 12,
-                alignItems: "center"
-              }}
-            >
-              <Text style={{
-                color: "#fff",
-                fontSize: 13,
-                fontFamily: "Inter_700Bold",
-                textTransform: "uppercase",
-                letterSpacing: 1
-              }}>
-                Acknowledge
-              </Text>
-            </TouchableOpacity>
+              <TouchableOpacity
+                style={[s.splitModalSecondaryBtn, { borderColor: colors.border }]}
+                activeOpacity={0.7}
+                onPress={() => {
+                  Haptics.impactAsync();
+                  setActiveSubject(null);
+                  setSplitResultModal(null);
+                }}
+              >
+                <Text style={[s.splitModalSecondaryText, { color: colors.mutedForeground }]}>
+                  View All Subjects
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>
@@ -2497,7 +2694,7 @@ function NoteCard({
         <View style={s.noteCardTop}>
           <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Text style={[s.noteTitle, { color: "#1e293b", flexShrink: 1 }]} numberOfLines={1}>
-              {note.title}
+              {formatNoteTitle(note.title)}
             </Text>
             {note.isStaged && (
               <View style={[s.tag, { backgroundColor: "#FDF4ED" }]}>
@@ -2630,10 +2827,15 @@ function styles(colors: ReturnType<typeof useColors>) {
       marginHorizontal: 20,
       marginBottom: 12,
       padding: 14,
-      borderRadius: 12,
+      borderRadius: 14,
       borderWidth: 1,
-      borderColor: "#e2e8f0",
-      backgroundColor: "#ffffff",
+      borderColor: colors.border,
+      backgroundColor: colors.card,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.06,
+      shadowRadius: 10,
+      elevation: 3,
     },
     syncBanner: {
       flexDirection: "row",
@@ -2969,7 +3171,36 @@ function styles(colors: ReturnType<typeof useColors>) {
       padding: 20,
       borderTopWidth: StyleSheet.hairlineWidth,
     },
-    fieldLabel: {
+    fieldLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 6,
+  },
+  autoTitleBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "#EEF2FF",
+    borderWidth: 1,
+    borderColor: "#E0E7FF",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  autoTitleBtnText: {
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
+    color: "#4F46E5",
+  },
+  autoTitleBtnMini: {
+    backgroundColor: "#EEF2FF",
+    borderWidth: 1,
+    borderColor: "#E0E7FF",
+    padding: 6,
+    borderRadius: 8,
+  },
+  fieldLabel: {
       fontSize: 12,
       fontFamily: "Inter_700Bold",
       color: "#94A3B8",
@@ -3335,6 +3566,152 @@ function styles(colors: ReturnType<typeof useColors>) {
       color: colors.mutedForeground,
       textTransform: "uppercase",
       letterSpacing: 0.5,
-    }
+    },
+    splitModalOverlay: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.65)",
+      justifyContent: "center",
+      alignItems: "center",
+      padding: 20,
+    },
+    splitModalCard: {
+      borderRadius: 24,
+      width: "100%",
+      maxWidth: 380,
+      padding: 22,
+      borderWidth: 1,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: 0.2,
+      shadowRadius: 20,
+      elevation: 10,
+    },
+    splitModalIconWrap: {
+      alignItems: "center",
+      marginBottom: 14,
+    },
+    splitModalIconInner: {
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      backgroundColor: "#ECFDF5",
+      borderWidth: 1,
+      borderColor: "#A7F3D0",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    splitModalTitle: {
+      fontSize: 20,
+      fontWeight: "800",
+      textAlign: "center",
+      marginBottom: 6,
+      letterSpacing: -0.3,
+    },
+    splitModalSubtitle: {
+      fontSize: 13,
+      lineHeight: 18,
+      textAlign: "center",
+      marginBottom: 14,
+      paddingHorizontal: 10,
+    },
+    splitModalDocBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      alignSelf: "center",
+      gap: 6,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 8,
+      borderWidth: 1,
+      marginBottom: 14,
+      maxWidth: "90%",
+    },
+    splitModalDocText: {
+      fontSize: 12,
+      fontWeight: "600",
+    },
+    splitModalList: {
+      maxHeight: 240,
+      marginBottom: 16,
+    },
+    splitModalItem: {
+      padding: 12,
+      borderRadius: 14,
+      borderWidth: 1,
+    },
+    splitModalItemHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginBottom: 6,
+    },
+    splitModalSubjectBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 5,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 6,
+      borderWidth: 1,
+    },
+    splitModalSubjectDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+    },
+    splitModalSubjectText: {
+      fontSize: 11,
+      fontWeight: "700",
+      textTransform: "uppercase",
+      letterSpacing: 0.5,
+    },
+    splitModalActionHint: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 2,
+    },
+    splitModalActionHintText: {
+      fontSize: 11,
+      fontWeight: "600",
+    },
+    splitModalItemTitle: {
+      fontSize: 14,
+      fontWeight: "700",
+      lineHeight: 18,
+      marginBottom: 4,
+    },
+    splitModalItemSnippet: {
+      fontSize: 12,
+      lineHeight: 16,
+    },
+    splitModalActions: {
+      gap: 10,
+    },
+    splitModalPrimaryBtn: {
+      borderRadius: 12,
+      overflow: "hidden",
+    },
+    splitModalPrimaryGradient: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: 14,
+      gap: 8,
+    },
+    splitModalPrimaryText: {
+      color: "#FFFFFF",
+      fontSize: 14,
+      fontWeight: "700",
+    },
+    splitModalSecondaryBtn: {
+      paddingVertical: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+      alignItems: "center",
+    },
+    splitModalSecondaryText: {
+      fontSize: 13,
+      fontWeight: "600",
+    },
   });
 }

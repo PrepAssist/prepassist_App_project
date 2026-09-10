@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider } from './contexts/AppContext';
@@ -19,6 +19,28 @@ LogBox.ignoreLogs([
 
 import { ErrorBoundary } from './components/ErrorBoundary';
 import RootNavigator from './navigation/RootNavigator';
+import ShareIntentModal from './components/ShareIntentModal';
+
+export const navigationRef = createNavigationContainerRef<any>();
+
+const linking = {
+  prefixes: [
+    'com.googleusercontent.apps.848376794933-mi9qaheeafnn35c1rcb8dbl91fatcha1://',
+    'prepassist://',
+    'https://prepassist.in'
+  ],
+  config: {
+    screens: {
+      RawNotes: 'raw-notes',
+      CloudVault: 'cloud-vault',
+      EvaluateMains: 'evaluate-mains',
+      Articles: 'articles',
+      Notes: 'notes',
+      PdfQuiz: 'pdf-quiz',
+      Xray: 'xray',
+    },
+  },
+};
 
 export default function App() {
   return (
@@ -26,9 +48,10 @@ export default function App() {
       <ErrorBoundary>
         <AuthProvider>
           <AppProvider>
-            <NavigationContainer>
+            <NavigationContainer ref={navigationRef} linking={linking}>
               <RootNavigator />
             </NavigationContainer>
+            <ShareIntentModal navigationRef={navigationRef} />
           </AppProvider>
         </AuthProvider>
       </ErrorBoundary>

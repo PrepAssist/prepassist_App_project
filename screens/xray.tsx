@@ -1,110 +1,371 @@
-import { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
-  Platform, View,
+  Platform,
+  View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  Image,
   ActivityIndicator,
   ScrollView,
   Modal,
   Alert,
+  BackHandler,
+  PanResponder,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute } from "@react-navigation/native";
 import Feather from 'react-native-vector-icons/Feather';
-
 import { LinearGradient } from 'react-native-linear-gradient';
 import DocumentPicker from 'react-native-document-picker';
 import { launchImageLibrary } from 'react-native-image-picker';
-import * as FileSystem from 'react-native-fs';
 import Markdown from "react-native-markdown-display";
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
+
+import { useColors } from "@/hooks/useColors";
+import { useAuth } from "@/contexts/AuthContext";
+import { auth, db } from "@/lib/firebase";
+import { onAuthStateChanged } from "firebase/auth";
+import { collection, addDoc, serverTimestamp, query, orderBy, onSnapshot, doc, setDoc } from "firebase/firestore";
+import { xrayProcessFileAPI } from "@/lib/api";
+import { getMarkdownContent } from "@/lib/normalize-content";
+import cacheManager from "@/lib/cacheManager";
+import { CircularProgress } from "@/components/ui";
+import { usePipelineProgress } from "@/hooks/usePipelineProgress";
+import InteractiveMCQCard, { parseRawPrelimsMCQs } from "@/components/InteractiveMCQCard";
+
 const Haptics = {
   impactAsync: () => ReactNativeHapticFeedback.trigger('impactLight'),
   selectionAsync: () => ReactNativeHapticFeedback.trigger('selection'),
   notificationAsync: () => ReactNativeHapticFeedback.trigger('notificationSuccess')
 };
 
-import { useColors } from "@/hooks/useColors";
+const CORE_SUBJECTS = ["Polity", "History", "Economy", "Geography", "Environment", "Science"];
 
-function formatPrelimsPractice(practice: any): string {
-  if (!practice) return "";
-  if (typeof practice === "string") return practice;
-  if (Array.isArray(practice)) {
-    return practice.map((mcq: any, idx: number) => {
-      if (typeof mcq === "string") return mcq;
-      const q = mcq.question || mcq.title || "";
-      const opts = mcq.options || {};
-      const optStr = typeof opts === "object" && opts !== null
-        ? Object.entries(opts).map(([k, v]) => `**(${k.toUpperCase()})** ${v}`).join("\n")
-        : String(opts);
-      const ans = mcq.answer ? `\n\n**Answer:** (${String(mcq.answer).toUpperCase()})` : "";
-      const exp = mcq.explanation ? `\n**Explanation:** ${mcq.explanation}` : "";
-      return `**Q${idx + 1}. ${q}**\n\n${optStr}${ans}${exp}`;
-    }).join("\n\n---\n\n");
-  }
-  return String(practice);
-}
+// UPSC Standard Statutory Dictionary — Synchronized with Website
+const DEFAULT_DICTIONARY: Record<string, string> = {
+  "ministry of home affairs": "The central executive ministry of India responsible for internal security, disaster management policy, and statutory calamity notifications under the DM Act 2005.",
+  "lok sabha": "The lower house of India's bicameral Parliament, representing citizens directly and exercising primary authority over money bills and statutory disaster allocations.",
+  "article 280": "Constitutional provision mandating the President of India to constitute a Finance Commission every 5 years for vertical and horizontal fiscal devolution.",
+  "finance commission": "A constitutional body formed under Article 280 to recommend revenue distribution formulas and grants-in-aid allocations between Central and State governments.",
+  "sdrf": "State Disaster Response Fund established under Section 48(1)(a) of the DM Act 2005 for immediate disaster response and relief.",
+  "sdmf": "State Disaster Mitigation Fund established under Section 48(1)(c) of the DM Act 2005 for financing long-term structural disaster risk reduction projects.",
+  "constitution": "The supreme constitutional law of India establishing state structures, executive powers, and statutory governance principles.",
+  "rajya sabha": "The Council of States, representing States and Union Territories in India's bicameral Parliament.",
+  "national disaster management authority": "The apex statutory body for disaster management in India, headed by the Prime Minister.",
+  "disaster management act": "Enacted in 2005 to provide institutional mechanisms for drawing up and monitoring implementation of disaster management plans.",
+  "sixteenth finance commission": "Constituted under Article 280 to make recommendations on tax devolution and grants for 2026-2031.",
+  "rule of law": "The legal principle that law should govern a nation, as opposed to arbitrary government decisions (A.V. Dicey).",
+  "bicameralism": "A legislative system comprising two separate assemblies, chambers, or houses (e.g. Lok Sabha and Rajya Sabha in India)."
+};
 
-function formatReferences(refs: any): string {
-  if (!refs) return "";
-  if (typeof refs === "string") return refs;
-  if (Array.isArray(refs)) {
-    return refs.map((r: any) => `- ${r}`).join("\n");
-  }
-  return String(refs);
+const DEFAULT_BLUE_TERMS = [
+  "article 280", "finance commission", "ministry of home affairs",
+  "lok sabha", "rajya sabha", "sdrf", "sdmf", "state disaster response fund",
+  "state disaster mitigation fund", "national disaster management authority",
+  "constitution", "disaster management act", "sixteenth finance commission",
+  "rule of law", "bicameralism"
+];
+
+const STOP_WORDS = new Set(["india", "about", "author", "other", "former", "private", "limited", "printed", "edition", "rights", "reserved", "published", "http", "telegram", "targetgovtjobs"]);
+
+function parseSharedFile(file: any): { uri: string; name: string; type: string } | null {
+  if (!file?.uri) return null;
+  const isImg =
+    (file.mimeType?.startsWith("image/") ?? false) ||
+    /\.(jpg|jpeg|png|webp|heic|bmp)$/i.test(file.name || "");
+  return {
+    uri: file.uri,
+    name: file.name || (isImg ? "shared_image.jpg" : "shared_doc.pdf"),
+    type:
+      file.mimeType ||
+      (isImg
+        ? file.name?.toLowerCase().endsWith(".png")
+          ? "image/png"
+          : "image/jpeg"
+        : "application/pdf"),
+  };
 }
-import { CircularProgress } from "@/components/ui";
-import { auth, db } from "@/lib/firebase";
-import { getStorage, ref, uploadBytes } from "firebase/storage";
-import { doc, onSnapshot } from "firebase/firestore";
-import { getFunctions, httpsCallable } from "firebase/functions";
-import { uploadDocumentAPI, xrayProcessFileAPI } from "@/lib/api";
-import cacheManager from "@/lib/cacheManager";
 
 export default function XRayScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
+  const route = useRoute<any>();
+  const { user, loading: authLoading } = useAuth();
 
-  const [selectedFile, setSelectedFile] = useState<{ uri: string; name: string; type: string } | null>(null);
-  const [isUploading, setIsUploading] = useState(false);
-  const [simulatedProgress, setSimulatedProgress] = useState(0);
+  // Parse any initial shared file synchronously so there is NEVER an empty screen flash
+  const initialSharedFile = React.useMemo(() => parseSharedFile(route?.params?.sharedFile), []);
+  const initialAutoStart = !!initialSharedFile && route?.params?.autoStart !== false;
 
-  useEffect(() => {
-    let interval: any;
-    if (isUploading) {
-      setSimulatedProgress(0);
-      interval = setInterval(() => {
-        setSimulatedProgress((p) => {
-          if (p >= 95) return 95;
-          return p + Math.random() * 5;
-        });
-      }, 500);
-    } else {
-      setSimulatedProgress(100);
+  const [selectedFile, setSelectedFile] = useState<{ uri: string; name: string; type: string } | null>(initialSharedFile);
+  const [isUploading, setIsUploading] = useState<boolean>(initialAutoStart);
+  const isUploadingRef = useRef<boolean>(initialAutoStart);
+  isUploadingRef.current = isUploading;
+
+  const initialSubject = React.useMemo(() => {
+    const paramSub = route?.params?.subject || route?.params?.sharedSubject;
+    if (paramSub && typeof paramSub === "string") {
+      const match = CORE_SUBJECTS.find((s) => s.toLowerCase() === paramSub.toLowerCase());
+      if (match) return match;
     }
-    return () => clearInterval(interval);
-  }, [isUploading]);
+    return CORE_SUBJECTS[0];
+  }, [route?.params?.subject, route?.params?.sharedSubject]);
+
+  const [subject, setSubject] = useState(initialSubject);
+
+  // Main Parsed Data Payload from Backend
   const [parsedData, setParsedData] = useState<any | null>(null);
-  const [textReadyData, setTextReadyData] = useState<any | null>(null);
-  const [modalVisible, setModalVisible] = useState(false);
-  const [explainModalVisible, setExplainModalVisible] = useState(false);
-  const [explainingSentence, setExplainingSentence] = useState<string | null>(null);
-  const [explanation, setExplanation] = useState<string | null>(null);
 
-  const CORE_SUBJECTS = ["Polity", "History", "Economy", "Geography", "Environment", "Science"];
-  const [subject, setSubject] = useState(CORE_SUBJECTS[0]);
+  // History State
+  const [history, setHistory] = useState<any[]>([]);
 
-  const getSubjectHistoryLabel = () => {
-    const s = (subject || "History").toLowerCase();
-    if (s === "polity") return "Constitutional Evolution";
-    if (s === "economy") return "Economic Background";
-    if (s === "geography") return "Geographical Context";
-    if (s === "environment") return "Environmental Context";
-    if (s === "science") return "Scientific Background";
-    return "Historical Context";
+  // 5-Tab Sentence X-Ray Drawer/Modal State
+  const [activeSentence, setActiveSentence] = useState<any | null>(null);
+  const [isSentenceModalOpen, setIsSentenceModalOpen] = useState(false);
+  const [activeSubTab, setActiveSubTab] = useState<"DEPTH" | "STATIC" | "PRELIMS" | "CURRENT" | "REFERENCES">("DEPTH");
+
+  // Dictionary Modal State
+  const [activeWord, setActiveWord] = useState<{ word: string; meaning: string } | null>(null);
+  const [isWordModalOpen, setIsWordModalOpen] = useState(false);
+
+  const displaySubject = subject.charAt(0).toUpperCase() + subject.slice(1);
+
+  // MNC-Standard continuous time-calibrated progress
+  const {
+    progress: simulatedProgress,
+    elapsedSeconds,
+    isCompleting,
+    triggerSuccess: triggerProgressSuccess,
+  } = usePipelineProgress({
+    active: isUploading,
+  });
+
+  const lastHandledFileKeyRef = useRef<string | null>(
+    initialSharedFile ? `${initialSharedFile.uri}_${route?.params?.sharedAt || route?.params?.timestamp || ''}` : null
+  );
+
+  // Strict Authentication Guard — skip redirect while analysis is running.
+  // Firebase token refresh can briefly set user=null mid-processing.
+  useEffect(() => {
+    if (!authLoading && !user && !isUploading) {
+      navigation.reset({
+        index: 0,
+        routes: [{ name: "Login" }],
+      });
+    }
+  }, [user, authLoading, navigation, isUploading]);
+
+  // Auto-start analysis if initial shared file was passed on mount
+  useEffect(() => {
+    if (initialSharedFile && initialAutoStart) {
+      triggerAnalysis(initialSharedFile);
+    }
+  }, []);
+
+  // Listen for newly shared files if screen was already mounted or params update
+  useEffect(() => {
+    if (route?.params?.sharedFile) {
+      const fileKey = `${route.params.sharedFile.uri}_${route.params.sharedAt || route.params.timestamp || ''}`;
+      if (lastHandledFileKeyRef.current !== fileKey) {
+        lastHandledFileKeyRef.current = fileKey;
+        const fileObj = parseSharedFile(route.params.sharedFile);
+        if (fileObj) {
+          setParsedData(null);
+          setSelectedFile(fileObj);
+          setIsUploading(true);
+          isUploadingRef.current = true;
+          triggerAnalysis(fileObj);
+        }
+      }
+    }
+  }, [route?.params?.sharedFile, route?.params?.sharedAt, route?.params?.timestamp]);
+
+  // Helper: Real-time Active X-Ray Session Sync Helper across Web & Mobile
+  const syncActiveSession = async (payload: any) => {
+    try {
+      const user = auth.currentUser;
+      if (user) {
+        const activeRef = doc(db, "users", user.uid, "xray_active_session", displaySubject.toLowerCase());
+        await setDoc(activeRef, {
+          subject: displaySubject,
+          documentTitle: payload?.document_title || selectedFile?.name || "Document Analysis",
+          payload: payload,
+          updatedAt: serverTimestamp(),
+          updatedBy: Platform.OS
+        });
+      }
+    } catch (err) {
+      console.warn("Mobile active session sync error:", err);
+    }
+  };
+
+  // Clear states ONLY when actually switching subjects (not on initial mount)
+  const prevSubjectRef = useRef(displaySubject);
+  useEffect(() => {
+    if (prevSubjectRef.current !== displaySubject) {
+      prevSubjectRef.current = displaySubject;
+      setParsedData(null);
+      setSelectedFile(null);
+      setActiveSentence(null);
+      setIsSentenceModalOpen(false);
+      setActiveWord(null);
+      setIsWordModalOpen(false);
+    }
+  }, [displaySubject]);
+
+  // Load Real-time Firebase Extraction History & Active Session Sync
+  useEffect(() => {
+    let unsubHistory = () => {};
+    let unsubActive = () => {};
+
+    const attachListeners = (user: any) => {
+      if (!user) return;
+
+      // 1. History SWR Cache
+      const cacheKey = `xray_history_${user.uid}_${displaySubject}`;
+      cacheManager.get<any[]>(cacheKey).then(cached => {
+        if (cached && cached.length > 0) setHistory(cached);
+      });
+
+      // 2. Real-time History Listener
+      const q = query(collection(db, "users", user.uid, "xray_history"), orderBy("createdAt", "desc"));
+      unsubHistory = onSnapshot(q, (snap) => {
+        const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        const filtered = docs.filter((d: any) => d.subject === displaySubject);
+        setHistory(filtered);
+        cacheManager.set(cacheKey, filtered, 24 * 60 * 60 * 1000);
+      }, () => {});
+
+      // 3. Real-time Active Session Sync across Web & Mobile
+      const activeDocRef = doc(db, "users", user.uid, "xray_active_session", displaySubject.toLowerCase());
+      unsubActive = onSnapshot(activeDocRef, (docSnap) => {
+        // Strictly prevent stale/remote Firestore session from overwriting local upload in progress
+        if (isUploadingRef.current) {
+          return;
+        }
+        if (docSnap.exists()) {
+          const data = docSnap.data();
+          if (data && data.payload) {
+            setParsedData(data.payload);
+            if (data.payload.activeSentence !== undefined) {
+              setActiveSentence(data.payload.activeSentence);
+              setIsSentenceModalOpen(!!data.payload.activeSentence);
+              if (data.payload.activeSubTab) {
+                const tab = data.payload.activeSubTab === "HISTORY" ? "STATIC" : data.payload.activeSubTab;
+                setActiveSubTab(tab);
+              }
+            }
+            if (data.payload.activeWord !== undefined) {
+              setActiveWord(data.payload.activeWord);
+              setIsWordModalOpen(!!data.payload.activeWord);
+            }
+          } else if (data && data.payload === null) {
+            setParsedData(null);
+            setSelectedFile(null);
+            setActiveSentence(null);
+            setIsSentenceModalOpen(false);
+            setActiveWord(null);
+            setIsWordModalOpen(false);
+          }
+        }
+      }, () => {});
+    };
+
+    if (auth.currentUser) {
+      attachListeners(auth.currentUser);
+    }
+
+    const unsubAuth = onAuthStateChanged(auth, (user) => {
+      if (user) {
+        attachListeners(user);
+      }
+    });
+
+    return () => {
+      unsubHistory();
+      unsubActive();
+      unsubAuth();
+    };
+  }, [displaySubject]);
+
+  // Hardware Back Handler (Android) & Modal Clean Exit
+  useEffect(() => {
+    const onBackPress = () => {
+      if (isSentenceModalOpen) {
+        setIsSentenceModalOpen(false);
+        setActiveSentence(null);
+        return true;
+      }
+      if (isWordModalOpen) {
+        setIsWordModalOpen(false);
+        setActiveWord(null);
+        return true;
+      }
+      if (navigation?.canGoBack && navigation.canGoBack()) {
+        navigation.goBack();
+        return true;
+      }
+      navigation.navigate('Tabs');
+      return true;
+    };
+
+    const sub = BackHandler.addEventListener("hardwareBackPress", onBackPress);
+    return () => sub.remove();
+  }, [isSentenceModalOpen, isWordModalOpen, navigation]);
+
+  // Edge Swipe Back Handler: detects horizontal swipe starting from left edge (x0 <= 45)
+  const edgeSwipeResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      onStartShouldSetPanResponderCapture: () => false,
+      onMoveShouldSetPanResponder: (_evt, gestureState) => {
+        return (
+          gestureState.x0 <= 45 &&
+          gestureState.dx > 20 &&
+          Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 1.5
+        );
+      },
+      onMoveShouldSetPanResponderCapture: (_evt, gestureState) => {
+        return (
+          gestureState.x0 <= 45 &&
+          gestureState.dx > 20 &&
+          Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 1.5
+        );
+      },
+      onPanResponderRelease: (_evt, gestureState) => {
+        if (
+          gestureState.x0 <= 45 &&
+          (gestureState.dx > 60 || gestureState.vx > 0.4)
+        ) {
+          Haptics.impactAsync();
+          if (navigation?.canGoBack && navigation.canGoBack()) {
+            navigation.goBack();
+          } else {
+            navigation.navigate("Tabs");
+          }
+        }
+      },
+    })
+  ).current;
+
+  const getHistoryTabConfig = () => {
+    const s = subject.toLowerCase();
+    if (s === "polity") return { icon: "book-open", label: "Polity Static" };
+    if (s === "economy") return { icon: "trending-up", label: "Economy Static" };
+    if (s === "geography") return { icon: "globe", label: "Geography Static" };
+    if (s === "environment") return { icon: "feather", label: "Env Static" };
+    if (s === "science") return { icon: "cpu", label: "Science Static" };
+    return { icon: "clock", label: "History" };
+  };
+
+  const getHistoryHeaderLabel = () => {
+    const s = subject.toLowerCase();
+    if (s === "polity") return "Constitutional Evolution & Static Linkages";
+    if (s === "economy") return "Economic Background & Static Linkages";
+    if (s === "geography") return "Geographical Context & Static Linkages";
+    if (s === "environment") return "Environmental Context & Static Linkages";
+    if (s === "science") return "Scientific Background & Static Linkages";
+    return "Historical Evolution & Static Linkages";
   };
 
   async function handlePickImage() {
@@ -119,9 +380,7 @@ export default function XRayScreen() {
       if (!result.didCancel && result.assets && result.assets.length > 0) {
         const asset = result.assets[0];
         let finalName = asset.fileName || "scan.jpg";
-        if (!finalName.includes(".")) {
-          finalName = `${finalName}.jpg`;
-        }
+        if (!finalName.includes(".")) finalName = `${finalName}.jpg`;
 
         setSelectedFile({
           uri: asset.uri || '',
@@ -130,8 +389,8 @@ export default function XRayScreen() {
         });
         Haptics.notificationAsync();
       }
-    } catch (err) {
-      Alert.alert("Error", "Could not pick image.");
+    } catch {
+      Alert.alert("Error", "Could not select image from gallery.");
     }
   }
 
@@ -151,260 +410,1041 @@ export default function XRayScreen() {
         Haptics.notificationAsync();
       }
     } catch (err) {
-      Alert.alert("Error", "Could not pick document.");
+      if (!DocumentPicker.isCancel(err)) {
+        Alert.alert("Error", "Could not pick PDF document.");
+      }
     }
   }
 
-  async function triggerAnalysis() {
-    if (!selectedFile) return;
+  async function triggerAnalysis(fileOverride?: { uri: string; name: string; type: string }) {
+    const file = fileOverride || selectedFile;
+    if (!file) {
+      Alert.alert("No File Selected", "Please pick an image or PDF document first.");
+      return;
+    }
+
+    if (fileOverride) {
+      setSelectedFile(fileOverride);
+    }
+    setIsUploading(true);
+    isUploadingRef.current = true;
+    Haptics.impactAsync();
 
     try {
-      Haptics.impactAsync();
-      setIsUploading(true);
+      const data = await xrayProcessFileAPI(
+        file.uri,
+        file.name,
+        file.type,
+        subject.toLowerCase()
+      );
 
-      const user = auth.currentUser;
-      if (!user) {
-        Alert.alert("Error", "You must be logged in to use the X-Ray Reader.");
+      if (data) {
+        triggerProgressSuccess();
+        Haptics.notificationAsync();
+        // 350ms buffer so user sees 100% completion checkmark
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        setParsedData(data);
         setIsUploading(false);
-        return;
-      }
+        isUploadingRef.current = false;
 
-      // Check File-Level X-Ray Cache
-      const fileCacheKey = `xray_file_analysis_v4_${user.uid}_${selectedFile.name}_${subject || 'gen'}`;
-      let apiResponse = await cacheManager.get<any>(fileCacheKey);
-
-      if (apiResponse && apiResponse.deep_dive && apiResponse.deep_dive.includes("I couldn't find relevant information")) {
-        apiResponse = null;
-        await cacheManager.remove(fileCacheKey);
-      }
-
-      if (!apiResponse) {
-        // Cloud Analysis: Upload to FastAPI Backend
-        apiResponse = await xrayProcessFileAPI(
-          selectedFile.uri,
-          selectedFile.name,
-          selectedFile.type,
-          subject
-        );
-        if (apiResponse) {
-          await cacheManager.set(fileCacheKey, apiResponse, 7 * 24 * 60 * 60 * 1000);
+        // Background sync to Firestore — non-blocking so UI transitions immediately!
+        syncActiveSession(data);
+        const user = auth.currentUser;
+        if (user) {
+          addDoc(collection(db, "users", user.uid, "xray_history"), {
+            subject: displaySubject,
+            sentenceExtracted: data.document_title || file.name,
+            payload: data,
+            createdAt: serverTimestamp(),
+          }).catch((histErr) => console.warn("History save error:", histErr));
         }
+      } else {
+        throw new Error("No data returned from X-Ray analysis.");
+      }
+    } catch (err: any) {
+      console.error("X-Ray Analysis Error:", err);
+      Alert.alert("Analysis Error", err.message || "Failed to process X-Ray document.");
+    } finally {
+      setIsUploading(false);
+      isUploadingRef.current = false;
+    }
+  }
+
+  // Pre-computed dictionary map for instant O(1) lookup — Merges UPSC Standard + Document Extracted
+  const dictionaryMap = useMemo(() => {
+    const map = new Map<string, string>();
+    // 1. Seed with UPSC Standard statutory dictionary definitions
+    Object.entries(DEFAULT_DICTIONARY).forEach(([term, def]) => {
+      map.set(term.toLowerCase().trim(), def);
+    });
+    // 2. Merge document-specific dictionary terms from extraction payload
+    if (parsedData?.dictionary && Array.isArray(parsedData.dictionary)) {
+      parsedData.dictionary.forEach((item: any) => {
+        if (item.word && item.meaning) {
+          map.set(item.word.toLowerCase().trim(), item.meaning);
+        }
+      });
+    }
+    return map;
+  }, [parsedData]);
+
+  // Clean list of blue statutory terms — 100% Identical Parity with Website
+  const blueTerms = useMemo<string[]>(() => {
+    const combined = new Set<string>();
+    // 1. Include backend blue highlights
+    if (parsedData?.blue_highlights && Array.isArray(parsedData.blue_highlights)) {
+      parsedData.blue_highlights.forEach((t: string) => {
+        if (t && t.trim()) combined.add(t.trim().toLowerCase());
+      });
+    }
+    // 2. Include document dictionary words
+    if (parsedData?.dictionary && Array.isArray(parsedData.dictionary)) {
+      parsedData.dictionary.forEach((d: any) => {
+        if (d.word && d.word.trim()) combined.add(d.word.trim().toLowerCase());
+      });
+    }
+    // 3. Include standard statutory terms (Article 280, Finance Commission, SDRF, etc.)
+    DEFAULT_BLUE_TERMS.forEach(b => combined.add(b.toLowerCase()));
+
+    return Array.from(combined)
+      .filter(term => term && term.length > 2 && term.length < 35 && term.split(" ").length < 4 && !STOP_WORDS.has(term.toLowerCase()))
+      .slice(0, 15);
+  }, [parsedData]);
+
+  // Clean list of yellow key insight sentences
+  const yellowSentences = useMemo<string[]>(() => {
+    if (parsedData?.yellow_highlights && Array.isArray(parsedData.yellow_highlights)) {
+      return parsedData.yellow_highlights.map((s: string) => s.trim()).filter(Boolean);
+    }
+    if (parsedData?.sentences && Array.isArray(parsedData.sentences)) {
+      return parsedData.sentences
+        .filter((s: any) => s.is_key_insight || s.type === "yellow")
+        .map((s: any) => s.text.trim())
+        .filter(Boolean);
+    }
+    return [];
+  }, [parsedData]);
+
+  // Helper to open Sentence X-Ray Modal
+  const handleSentenceClick = (sentObj: any) => {
+    Haptics.selectionAsync();
+    setActiveSentence(sentObj);
+    setActiveSubTab("DEPTH");
+    setIsSentenceModalOpen(true);
+    if (parsedData) {
+      syncActiveSession({
+        ...parsedData,
+        activeSentence: sentObj,
+        activeSubTab: "DEPTH",
+        activeWord: null,
+      });
+    }
+  };
+
+  // Helper to change active sub-tab and sync
+  const handleTabChange = (tab: "DEPTH" | "STATIC" | "PRELIMS" | "CURRENT" | "REFERENCES") => {
+    Haptics.selectionAsync();
+    setActiveSubTab(tab);
+    if (parsedData && activeSentence) {
+      syncActiveSession({
+        ...parsedData,
+        activeSentence,
+        activeSubTab: tab,
+      });
+    }
+  };
+
+  // Helper to open Dictionary Modal
+  const handleWordClick = (word: string) => {
+    Haptics.selectionAsync();
+    const meaning = dictionaryMap.get(word.toLowerCase().trim()) || `UPSC Concept: ${word} is a key statutory entity.`;
+    const wordObj = { word, meaning };
+    setActiveWord(wordObj);
+    setIsWordModalOpen(true);
+    if (parsedData) {
+      syncActiveSession({
+        ...parsedData,
+        activeWord: wordObj,
+        activeSentence: null,
+      });
+    }
+  };
+
+  // Reset function — Clears session locally & syncs across devices
+  const handleReset = () => {
+    setParsedData(null);
+    setSelectedFile(null);
+    setIsUploading(false);
+    isUploadingRef.current = false;
+    lastHandledFileKeyRef.current = null;
+    setActiveSentence(null);
+    setIsSentenceModalOpen(false);
+    setActiveWord(null);
+    setIsWordModalOpen(false);
+    syncActiveSession(null);
+  };
+
+  // Helper: Tokenize and render inline Markdown (**bold**, *italic*, bullets) into native styled Text nodes
+  const renderInlineMarkdown = (
+    text: string,
+    baseStyle?: any,
+    keyPrefix: string = "md"
+  ): React.ReactNode[] => {
+    if (!text) return [];
+
+    // Replace leading bullet points (*, -, •) with clean bullet symbol
+    // AND safeguard: Strip any unparsed raw highlight tags so raw tags NEVER leak into text
+    const cleaned = text
+      .replace(/<<<YELLOW_START_\d+>>>/g, "")
+      .replace(/<<<YELLOW_END>>>/g, "")
+      .replace(/<<<BLUE_START_[^>]+>>>/g, "")
+      .replace(/<<<BLUE_END>>>/g, "")
+      .replace(/^[\s]*[\*\-•]\s+/gm, "")
+      .replace(/(\s+)[\*\-•]\s+\*\*/g, "$1**");
+
+    // Tokenize by **bold** and *italic* / _italic_
+    const tokenRegex = /(\*\*[^*]+\*\*|\*[^*]+\*|_[^_]+_)/g;
+    const parts = cleaned.split(tokenRegex);
+
+    return parts.filter(Boolean).map((part, idx) => {
+      const key = `${keyPrefix}-${idx}`;
+
+      if (part.startsWith("**") && part.endsWith("**") && part.length >= 4) {
+        const boldContent = part.slice(2, -2);
+        return (
+          <Text key={key} style={[baseStyle, { fontWeight: "700" }]}>
+            {boldContent}
+          </Text>
+        );
       }
 
-      setParsedData(apiResponse);
-      setTextReadyData({ extractedSentences: [apiResponse.extracted_text || apiResponse.sentenceExtracted] });
-      setModalVisible(true);
-      setIsUploading(false);
-      Haptics.notificationAsync();
+      if (
+        (part.startsWith("*") && part.endsWith("*") && part.length >= 2) ||
+        (part.startsWith("_") && part.endsWith("_") && part.length >= 2)
+      ) {
+        const italicContent = part.slice(1, -1);
+        return (
+          <Text key={key} style={[baseStyle, { fontStyle: "italic" }]}>
+            {italicContent}
+          </Text>
+        );
+      }
 
-    } catch (err: any) {
-      Alert.alert("Upload Failed", err.message || "Could not upload file to X-Ray Cloud Engine.");
-      setIsUploading(false);
+      // CRITICAL: Strip any stray/unmatched asterisks and raw tags
+      const sanitizedPart = part
+        .replace(/<<<YELLOW_START_\d+>>>/g, "")
+        .replace(/<<<YELLOW_END>>>/g, "")
+        .replace(/<<<BLUE_START_[^>]+>>>/g, "")
+        .replace(/<<<BLUE_END>>>/g, "")
+        .replace(/\*\*/g, "")
+        .replace(/(^|\s)\*(?!\S)/g, "$1");
+
+      return (
+        <Text key={key} style={baseStyle}>
+          {sanitizedPart}
+        </Text>
+      );
+    });
+  };
+
+  // Helper: Clean and format the active target sentence quote banner
+  const renderCleanTargetSentence = (text: string): React.ReactNode => {
+    if (!text) return "Selected Academic Sentence";
+
+    const cleaned = text
+      .replace(/^[\s*\-•]+/, "")
+      .replace(/\s*\*\s*\*\*/g, "  —  **")
+      .replace(/\s*\*\s+/g, "  •  ");
+
+    return renderInlineMarkdown(
+      cleaned,
+      { color: "#EEF2FF", fontSize: 13, lineHeight: 19, fontStyle: "italic", fontWeight: "500" },
+      "target-quote"
+    );
+  };
+
+  // Helper: Token Splitter for Preprocessed Inline Spans
+  const TOKEN_SPLIT_REGEX = /(<<<YELLOW_START_\d+>>>[\s\S]*?<<<YELLOW_END>>>|<<<BLUE_START_[^>]+>>>[\s\S]*?<<<BLUE_END>>>)/g;
+
+  // Render Document with 100% Visual and Highlight Parity with Website (Two-Phase Highlight Engine)
+  const renderDocumentContent = () => {
+    if (!parsedData) return null;
+
+    const rawText: string = parsedData.extracted_text || parsedData.plain_text || "";
+    if (!rawText) {
+      return (
+        <Text style={[s.plainParagraph, { color: colors.foreground }]}>
+          No extracted text available for this document.
+        </Text>
+      );
     }
-  }
 
-  async function explainSentence(sentence: string) {
-    Haptics.selectionAsync();
-    setExplainingSentence(sentence);
-    setExplanation(null);
-    setExplainModalVisible(true);
+    // Step 1: Pre-process OCR / line-breaks identically to Website (PdfHighlightCanvas.tsx)
+    let md = rawText.replace(/-\s*\n\s*/g, '');
+    md = md.replace(/^[ \t]+/gm, '');
+    md = md.replace(/<\/?mark[^>]*>/gi, '');
+    md = md.replace(/^--#\s*/gm, '');
 
-    try {
-      const functions = getFunctions();
-      const explainCall = httpsCallable(functions, 'xraySentenceExplain');
-      const result = await explainCall({
-        sentence,
-        subject,
-        surroundingContext: textReadyData?.extractedText?.substring(0, 500)
-      }) as any;
-      setExplanation(result.data.explanation);
-      Haptics.notificationAsync();
-    } catch (e: any) {
-      setExplanation("Failed to load explanation: " + e.message);
+    // Step 2: Inject Yellow Insight Tags using activeYellows (Identical to Website)
+    yellowSentences.forEach((yh, idx) => {
+      if (!yh || yh.trim().length < 5) return;
+      const escapedYh = yh.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+      const flexibleYh = escapedYh.replace(/\s+/g, '\\s+');
+      try {
+        const regex = new RegExp(`(${flexibleYh})`, 'i');
+        md = md.replace(regex, `<<<YELLOW_START_${idx}>>>$1<<<YELLOW_END>>>`);
+      } catch {}
+    });
+
+    // Step 2b: Handle multiline yellow tags matching Website rehype-raw behavior
+    md = md.replace(/(<<<YELLOW_START_\d+>>>)([\s\S]*?)(<<<YELLOW_END>>>)/g, (full, start, content, end) => {
+      if (!content.includes("\n")) return full;
+      const lines = content.split("\n");
+      if (lines.length > 1 && /^[\s*•\-]/.test(lines[1])) {
+        return `${start}${lines[0]}${end}\n${lines.slice(1).join("\n")}`;
+      }
+      return lines.map((line: string) => line.trim() ? `${start}${line}${end}` : line).join("\n");
+    });
+
+    // Step 3: Inject Blue Tags ONLY OUTSIDE Yellow Tags (Identical to Website)
+    const parts = md.split(/(<<<YELLOW_START_\d+>>>[\s\S]*?<<<YELLOW_END>>>)/);
+    const sortedBlue = [...blueTerms].sort((a, b) => b.length - a.length);
+    const escapedBlue = sortedBlue.map((t) => t.replace(/[-\/\\^$*+?.()|[\]{}]/g, "\\$&"));
+    const blueRegex = escapedBlue.length > 0 ? new RegExp(`\\b(${escapedBlue.join("|")})\\b`, "gi") : null;
+    const seenBlue = new Set<string>();
+
+    const markedParts = parts.map((part) => {
+      if (part.startsWith("<<<YELLOW_START_")) return part; // protected yellow block!
+      if (!blueRegex) return part;
+      return part.replace(blueRegex, (match) => {
+        const lower = match.toLowerCase();
+        let alreadySeen = false;
+        for (const seen of seenBlue) {
+          if (seen.includes(lower) || lower.includes(seen)) {
+            alreadySeen = true;
+            break;
+          }
+        }
+        if (alreadySeen) return match;
+        seenBlue.add(lower);
+        return `<<<BLUE_START_${encodeURIComponent(match)}>>>${match}<<<BLUE_END>>>`;
+      });
+    });
+
+    const markedDoc = markedParts.join("");
+
+    const renderAnnotatedLine = (lineText: string, baseStyle: any, keyPrefix: string, isBullet: boolean = false) => {
+      const segments = lineText.split(TOKEN_SPLIT_REGEX);
+
+      return (
+        <Text key={keyPrefix} style={baseStyle}>
+          {segments.map((seg, sIdx) => {
+            if (!seg) return null;
+            const subKey = `${keyPrefix}-s-${sIdx}`;
+
+            // Yellow Highlight Token
+            if (seg.includes("<<<YELLOW_START_")) {
+              const match = seg.match(/<<<YELLOW_START_(\d+)>>>([\s\S]*?)<<<YELLOW_END>>>/);
+              if (match) {
+                const yhIdx = parseInt(match[1]);
+                let inner = match[2];
+                if (isBullet && sIdx === 0) {
+                  inner = inner.replace(/^[\s*•\-]+/, "");
+                }
+
+                const targetYh = yellowSentences[yhIdx] || inner;
+                const sentObj = parsedData.sentences?.find(
+                  (s: any) =>
+                    s.text &&
+                    (s.text.includes(targetYh) ||
+                      targetYh.includes(s.text) ||
+                      s.text.includes(inner) ||
+                      inner.includes(s.text))
+                ) || {
+                  text: inner,
+                  payload:
+                    parsedData.sentences?.[yhIdx]?.payload ||
+                    parsedData.sentences?.[0]?.payload ||
+                    parsedData,
+                };
+
+                return (
+                  <Text
+                    key={subKey}
+                    onPress={() => handleSentenceClick(sentObj)}
+                    style={[
+                      s.yellowHighlight,
+                      baseStyle && baseStyle.fontSize ? { fontSize: baseStyle.fontSize, lineHeight: baseStyle.lineHeight } : null,
+                    ]}
+                  >
+                    {renderInlineMarkdown(
+                      inner,
+                      [s.yellowHighlightText, baseStyle && baseStyle.fontSize ? { fontSize: baseStyle.fontSize } : null],
+                      `${subKey}-yh`
+                    )}
+                  </Text>
+                );
+              }
+            }
+
+            // Blue Statutory Entity Token
+            if (seg.includes("<<<BLUE_START_")) {
+              const match = seg.match(/<<<BLUE_START_([^>]+)>>>([\s\S]*?)<<<BLUE_END>>>/);
+              if (match) {
+                const term = decodeURIComponent(match[1]);
+                const inner = match[2];
+                return (
+                  <Text
+                    key={subKey}
+                    onPress={() => handleWordClick(term)}
+                    style={[
+                      s.blueTermHighlight,
+                      baseStyle && baseStyle.fontSize ? { fontSize: baseStyle.fontSize, lineHeight: baseStyle.lineHeight } : null,
+                    ]}
+                  >
+                    {inner}
+                  </Text>
+                );
+              }
+            }
+
+            // Plain Text Segment
+            let plain = seg;
+            if (isBullet && sIdx === 0) {
+              plain = plain.replace(/^[\s*•\-]+/, "");
+            }
+            return renderInlineMarkdown(plain, baseStyle, `${subKey}-p`);
+          })}
+        </Text>
+      );
+    };
+
+    // Step 5: Render Lines & Blocks
+    const rawLines = markedDoc.split("\n");
+
+    return rawLines.map((line, lIdx) => {
+      const trimmed = line.trim();
+      if (!trimmed) {
+        return <View key={lIdx} style={{ height: 6 }} />;
+      }
+
+      // 1. Heading (# Title or **Introduction:**)
+      if (trimmed.startsWith("#") || (trimmed.startsWith("**") && trimmed.endsWith(":**") && !/^\*\*\d+\./.test(trimmed))) {
+        const cleanHeading = trimmed.replace(/^[#*]+\s*/, "").replace(/[*:]+$/, "").trim();
+        return (
+          <View key={lIdx} style={s.headingRow}>
+            {renderAnnotatedLine(
+              cleanHeading.endsWith(":") ? cleanHeading : `${cleanHeading}:`,
+              s.sheetHeading,
+              `heading-${lIdx}`
+            )}
+          </View>
+        );
+      }
+
+      // 2. Numbered Subheading e.g. **1. Government of India Act...** or 1. Government of India Act...
+      if (/^\*\*\d+\./.test(trimmed) || /^#+\s*\d+\./.test(trimmed) || /^\d+\./.test(trimmed)) {
+        return (
+          <View key={lIdx} style={s.subheadingRow}>
+            {renderAnnotatedLine(
+              trimmed,
+              s.sheetSubheading,
+              `sub-${lIdx}`
+            )}
+          </View>
+        );
+      }
+
+      // 3. Single-line Italic Callout e.g. *Almost 75% of the Constitution...*
+      if (
+        (trimmed.startsWith("*Almost") || (trimmed.startsWith("*") && trimmed.endsWith("*"))) &&
+        !trimmed.startsWith("* ") &&
+        !trimmed.startsWith("*   ") &&
+        !trimmed.includes("**")
+      ) {
+        const cleanCallout = trimmed.slice(1, -1).trim();
+        return (
+          <View key={lIdx} style={s.italicCalloutContainer}>
+            {renderAnnotatedLine(
+              cleanCallout,
+              [s.italicCallout, { color: colors.mutedForeground }],
+              `callout-${lIdx}`
+            )}
+          </View>
+        );
+      }
+
+      // 4. Bullet List Item e.g. `*   **Quote to use:**` or `* Federal Scheme:`
+      const isBullet =
+        trimmed.startsWith("* ") ||
+        trimmed.startsWith("- ") ||
+        trimmed.startsWith("• ") ||
+        trimmed.startsWith("*   ") ||
+        /^(<<<YELLOW_START_\d+>>>)?\s*[\*\-•]/.test(trimmed);
+
+      if (isBullet) {
+        return (
+          <View key={lIdx} style={s.bulletRow}>
+            <Text style={s.bulletDot}>•</Text>
+            <View style={s.bulletContent}>
+              {renderAnnotatedLine(
+                trimmed,
+                [s.plainParagraph, { color: colors.foreground }],
+                `bullet-${lIdx}`,
+                true
+              )}
+            </View>
+          </View>
+        );
+      }
+
+      // 5. Standard Paragraph
+      return (
+        <View key={lIdx} style={s.paragraphBlock}>
+          {renderAnnotatedLine(
+            trimmed,
+            [s.plainParagraph, { color: colors.foreground }],
+            `p-${lIdx}`
+          )}
+        </View>
+      );
+    });
+  };
+
+  // Prelims MCQs for the active clicked sentence
+  const prelimsMCQs = useMemo(() => {
+    if (!activeSentence?.payload?.prelims_practice) {
+      if (parsedData?.prelims_practice) {
+        return parseRawPrelimsMCQs(parsedData.prelims_practice);
+      }
+      return [];
     }
-  }
+    return parseRawPrelimsMCQs(activeSentence.payload.prelims_practice);
+  }, [activeSentence, parsedData]);
+
+  const mdStyles = useMemo(() => ({
+    body: { color: colors.foreground, fontSize: 15, lineHeight: 24 },
+    heading1: { fontSize: 20, color: colors.foreground, fontWeight: '800' as const, marginTop: 12, marginBottom: 6 },
+    heading2: { fontSize: 18, color: colors.foreground, fontWeight: '700' as const, marginTop: 10, marginBottom: 4 },
+    heading3: { fontSize: 16, color: colors.foreground, fontWeight: '700' as const, marginTop: 8, marginBottom: 4 },
+    strong: { fontWeight: '700' as const, color: colors.foreground },
+    em: { fontStyle: 'italic' as const },
+    bullet_list: { marginTop: 4, marginBottom: 8 },
+    ordered_list: { marginTop: 4, marginBottom: 8 },
+    list_item: { flexDirection: 'row' as const, alignItems: 'flex-start' as const, marginVertical: 3 },
+  }), [colors]);
 
   return (
-    <View style={[s.root, { backgroundColor: colors.background, paddingTop: insets.top }]}>
-
-      <ScrollView contentContainerStyle={s.scroll}>
-        {/* Header */}
-        <View style={{ paddingHorizontal: 20, paddingTop: 16 }}>
-          {Platform.OS !== 'ios' && (
-            <TouchableOpacity
-              onPress={() => {
-                if (navigation?.canGoBack && navigation.canGoBack()) {
-                  navigation.goBack();
-                } else {
-                  navigation.navigate('Tabs');
-                }
-              }}
-              style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, marginBottom: 16 }}
-            >
-              <Feather name="arrow-left" size={20} color={colors.foreground} />
-            </TouchableOpacity>
-          )}
-          <View style={s.header}>
-            <View style={[s.iconBox, { backgroundColor: colors.primary }]}>
-              <Feather name="aperture" size={24} color="#fff" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <View style={s.badgeWrap}>
-                <Text style={s.badgeText}>SMART SCANNER TOOL</Text>
-              </View>
-              <Text style={[s.title, { color: colors.foreground }]}>X-Ray Matrix</Text>
-              <Text style={[s.sub, { color: colors.mutedForeground }]}>
-                Upload a snapshot of any textbook page to receive an instant mentorship analysis.
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Subject Selector */}
-        <View style={{ paddingHorizontal: 20, marginBottom: 20 }}>
-          <Text style={{ fontSize: 14, color: colors.foreground, marginBottom: 10 }}>Select Agent</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {CORE_SUBJECTS.map(subj => {
-              const isSelected = subject === subj;
-              return (
-                <TouchableOpacity
-                  key={subj}
-                  style={[
-                    s.subjectChip,
-                    {
-                      backgroundColor: isSelected ? colors.primary : colors.card,
-                      borderColor: isSelected ? colors.primary : colors.border
-                    }
-                  ]}
-                  onPress={() => setSubject(subj)}
-                >
-                  <Text style={[s.subjectChipText, { color: isSelected ? "#fff" : colors.mutedForeground }]}>{subj}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        </View>
-
-        {/* Upload Card */}
-        <View style={[s.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={s.cardIconWrap}>
-            <Feather name="upload-cloud" size={32} color={colors.primary} />
-          </View>
-          <Text style={[s.cardTitle, { color: colors.foreground }]}>Deploy Source Material</Text>
-          <Text style={[s.cardSub, { color: colors.mutedForeground }]}>
-            Accepts PDF references or Camera Snippets
-          </Text>
-
-          <View style={s.btnRow}>
-            <TouchableOpacity style={[s.actionBtn, { backgroundColor: colors.primary }]} onPress={handlePickImage}>
-              <Feather name="image" size={16} color="#fff" />
-              <Text style={s.actionBtnText}>Pick Image</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={[s.actionBtn, { backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border }]} onPress={handlePickDocument}>
-              <Feather name="file-text" size={16} color={colors.foreground} />
-              <Text style={[s.actionBtnText, { color: colors.foreground }]}>Pick PDF</Text>
-            </TouchableOpacity>
-          </View>
-
-          {selectedFile && (
-            <View style={[s.previewBox, { backgroundColor: colors.background, borderColor: colors.border }]}>
-              <Feather name="check-circle" size={20} color="#10B981" />
-              <Text style={[s.fileName, { color: colors.foreground }]} numberOfLines={1}>
-                {selectedFile.name}
-              </Text>
-            </View>
-          )}
-
-          {selectedFile && (
-            <TouchableOpacity
-              style={[s.analyzeBtn, { backgroundColor: colors.primary }]}
-              onPress={triggerAnalysis}
-              disabled={isUploading}
-            >
-              {isUploading ? (
-                <View style={{ marginVertical: 10, alignItems: 'center' }}>
-                  <CircularProgress progress={simulatedProgress} size={35} />
-                </View>
-              ) : (
-                <Feather name="cpu" size={18} color="#fff" />
-              )}
-              <Text style={s.analyzeBtnText}>
-                {isUploading ? "Constructing Matrix... (this takes a moment)" : "Execute Analysis"}
-              </Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {/* Info */}
-        <View style={[s.infoCard, { overflow: 'hidden' }]}>
-          <LinearGradient
-            colors={["#312E81", "#1E1B4B"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={StyleSheet.absoluteFillObject}
-          />
-          <View style={s.infoRow}>
-            <Feather name="info" size={18} color="#A5B4FC" />
-            <Text style={s.infoTitle}>How to Use</Text>
-          </View>
-          <Text style={s.infoDesc}>
-            Take a clear photo of your NCERT or UPSC textbook. Our semantic engine will read the text, find context in current affairs, and generate actionable prelims questions!
-          </Text>
-        </View>
-      </ScrollView>
-
-      {/* Result Modal */}
-      <Modal
-        visible={modalVisible}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={() => {
-          setModalVisible(false);
-          setParsedData(null);
-          setTextReadyData(null);
-        }}
+    <SafeAreaView
+      style={[s.root, { backgroundColor: colors.background }]}
+      edges={["top"]}
+      {...edgeSwipeResponder.panHandlers}
+    >
+      <ScrollView
+        style={s.scroll}
+        contentContainerStyle={[s.scrollContent, { paddingBottom: insets.bottom + 40 }]}
+        showsVerticalScrollIndicator={false}
       >
-        <SafeAreaView style={[s.modalRoot, { backgroundColor: colors.background }]} edges={["top"]}>
-          <View style={[s.modalHeader, { borderBottomColor: colors.border }]}>
-            <Text style={[s.modalTitle, { color: colors.foreground }]}>Matrix Analysis</Text>
-            <TouchableOpacity onPress={() => setModalVisible(false)} style={s.closeBtn}>
-              <Feather name="x" size={24} color={colors.foreground} />
-            </TouchableOpacity>
+        {/* Header */}
+        <View style={s.headerRow}>
+          <View style={s.headerIconContainer}>
+            <LinearGradient
+              colors={["#4F46E5", "#3730A3"]}
+              style={s.headerIconGradient}
+            >
+              <Feather name="cpu" size={24} color="#FFFFFF" />
+            </LinearGradient>
           </View>
-          <ScrollView style={s.modalScroll} contentContainerStyle={s.modalContent}>
+          <View style={{ flex: 1 }}>
+            <View style={s.badgeRow}>
+              <View style={s.scannerBadge}>
+                <Text style={s.scannerBadgeText}>SMART X-RAY MATRIX</Text>
+              </View>
+              <View style={s.pulseDot} />
+            </View>
+            <Text style={[s.title, { color: colors.foreground }]}>
+              {displaySubject} X-Ray
+            </Text>
+            <Text style={[s.subtitle, { color: colors.mutedForeground }]}>
+              Interactive Broadsheet Scanner & UPSC Mentorship Engine
+            </Text>
+          </View>
+        </View>
 
-            {/* 1. Show Target Sequence */}
-            {textReadyData?.extractedSentences && textReadyData.extractedSentences[0] && (
-              <View style={s.targetSequenceBox}>
-                <Text style={s.targetSequenceTitle}>TARGET SEQUENCE</Text>
-                <Text style={s.targetSequenceText} numberOfLines={3} ellipsizeMode="tail">
-                  "{textReadyData.extractedSentences[0]}"
+        {/* Subject Selector Pills */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={s.subjectScroll}
+          contentContainerStyle={s.subjectContainer}
+        >
+          {CORE_SUBJECTS.map((sub) => {
+            const active = subject === sub;
+            return (
+              <TouchableOpacity
+                key={sub}
+                activeOpacity={0.7}
+                onPress={() => {
+                  setSubject(sub);
+                  Haptics.selectionAsync();
+                }}
+                style={[
+                  s.subjectPill,
+                  active
+                    ? { backgroundColor: "#4F46E5", borderColor: "#4F46E5" }
+                    : { backgroundColor: colors.card, borderColor: colors.border }
+                ]}
+              >
+                <Text
+                  style={[
+                    s.subjectPillText,
+                    active ? { color: "#FFFFFF", fontWeight: "700" } : { color: colors.foreground }
+                  ]}
+                >
+                  {sub}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
+        {/* ─── 1. ACTIVE SYNTHESIS / ANALYZING STATE (Continuous Percentage) ─── */}
+        {isUploading && !parsedData && (
+          <View style={[s.uploadCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={s.analyzingFileRow}>
+              <View
+                style={[
+                  s.analyzingIconCircle,
+                  {
+                    backgroundColor: selectedFile?.type?.includes("pdf") ? "#FEF2F2" : "#EEF2FF",
+                  },
+                ]}
+              >
+                <Feather
+                  name={selectedFile?.type?.includes("pdf") ? "file-text" : "image"}
+                  size={24}
+                  color={selectedFile?.type?.includes("pdf") ? "#EF4444" : "#4F46E5"}
+                />
+              </View>
+              <View style={{ flex: 1, marginHorizontal: 12 }}>
+                <Text style={[s.analyzingFileName, { color: colors.foreground }]} numberOfLines={1}>
+                  {selectedFile?.name || "Processing Document"}
+                </Text>
+                <Text style={[s.analyzingSubTag, { color: colors.mutedForeground }]}>
+                  {displaySubject} X-Ray Matrix · Semantic Scan
                 </Text>
               </View>
-            )}
+              {isCompleting ? (
+                <Feather name="check-circle" size={22} color="#10B981" />
+              ) : (
+                <ActivityIndicator size="small" color="#4F46E5" />
+              )}
+            </View>
 
-            {/* 2. Show spinner if waiting for FULL ANALYSIS */}
-            {!parsedData && textReadyData && (
-              <View style={s.waitingBox}>
-                <ActivityIndicator color={colors.primary} size="small" />
-                <Text style={[s.waitingText, { color: colors.primary }]}>Synthesizing Deep Dive Analysis...</Text>
+            {/* Continuous Progress Bar Track */}
+            <View style={[s.progressTrack, { backgroundColor: colors.border }]}>
+              <View
+                style={[
+                  s.progressFill,
+                  {
+                    width: `${Math.min(100, Math.max(5, simulatedProgress))}%`,
+                    backgroundColor: isCompleting ? "#10B981" : "#4F46E5",
+                  },
+                ]}
+              />
+            </View>
+
+            {/* Percentage & Status Meta Row */}
+            <View style={s.progressMetaRow}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <Text style={[s.progressPercentText, { color: isCompleting ? "#10B981" : colors.foreground }]}>
+                  {Math.round(simulatedProgress)}%
+                </Text>
+                <Text style={[s.progressStatusLabel, { color: colors.mutedForeground }]}>
+                  {isCompleting ? "Analysis Complete!" : "Synthesizing concept linkages..."}
+                </Text>
+              </View>
+              {elapsedSeconds > 0 && (
+                <Text style={[s.progressElapsedText, { color: colors.mutedForeground }]}>
+                  {elapsedSeconds}s elapsed
+                </Text>
+              )}
+            </View>
+          </View>
+        )}
+
+        {/* ─── 2. SELECTED FILE READY TO ANALYZE ─── */}
+        {!isUploading && selectedFile && !parsedData && (
+          <View style={[s.uploadCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={s.analyzingFileRow}>
+              <View
+                style={[
+                  s.analyzingIconCircle,
+                  {
+                    backgroundColor: selectedFile.type?.includes("pdf") ? "#FEF2F2" : "#EEF2FF",
+                  },
+                ]}
+              >
+                <Feather
+                  name={selectedFile.type?.includes("pdf") ? "file-text" : "image"}
+                  size={24}
+                  color={selectedFile.type?.includes("pdf") ? "#EF4444" : "#4F46E5"}
+                />
+              </View>
+              <View style={{ flex: 1, marginHorizontal: 12 }}>
+                <Text style={[s.analyzingFileName, { color: colors.foreground }]} numberOfLines={1}>
+                  {selectedFile.name}
+                </Text>
+                <Text style={[s.analyzingSubTag, { color: colors.mutedForeground }]}>
+                  Ready for {displaySubject} Deep X-Ray
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setSelectedFile(null)}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Feather name="x-circle" size={20} color={colors.mutedForeground} />
+              </TouchableOpacity>
+            </View>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              style={s.analyzeBtn}
+              onPress={() => triggerAnalysis()}
+            >
+              <LinearGradient
+                colors={["#4F46E5", "#3730A3"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={s.analyzeBtnGradient}
+              >
+                <View style={s.analyzingRow}>
+                  <Feather name="zap" size={18} color="#FFFFFF" />
+                  <Text style={s.analyzeBtnText}>Execute Semantic Analysis</Text>
+                </View>
+              </LinearGradient>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.7}
+              style={{ marginTop: 12, paddingVertical: 4 }}
+              onPress={() => setSelectedFile(null)}
+            >
+              <Text style={{ fontSize: 13, color: colors.mutedForeground, textAlign: "center" }}>
+                Choose a different document
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* ─── 3. IDLE DEPLOY SOURCE MATERIAL CARD (Only when no file & not uploading) ─── */}
+        {!isUploading && !selectedFile && !parsedData && (
+          <View style={[s.uploadCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={s.uploadIconCircle}>
+              <Feather name="upload-cloud" size={32} color="#4F46E5" />
+            </View>
+            <Text style={[s.uploadTitle, { color: colors.foreground }]}>Deploy Source Material</Text>
+            <Text style={[s.uploadSubtitle, { color: colors.mutedForeground }]}>
+              Scan any textbook page, coaching snippet, or upload a multi-page PDF.
+            </Text>
+
+            <View style={s.btnRow}>
+              <TouchableOpacity
+                activeOpacity={0.75}
+                style={[s.pickBtn, { backgroundColor: "#4F46E5" }]}
+                onPress={handlePickImage}
+              >
+                <Feather name="image" size={16} color="#FFFFFF" />
+                <Text style={s.pickBtnText}>Camera / Gallery</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.75}
+                style={[s.pickBtn, { backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border }]}
+                onPress={handlePickDocument}
+              >
+                <Feather name="file-text" size={16} color={colors.foreground} />
+                <Text style={[s.pickBtnText, { color: colors.foreground }]}>PDF Document</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
+        {/* ─── INTERACTIVE DOCUMENT SHEET (75%+ Plain Text Balance) ─── */}
+        {parsedData && (
+          <View style={s.sheetWrapper}>
+            {/* Sheet Control Header */}
+            <View style={[s.sheetTopBar, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={s.sheetLegendRow}>
+                <View style={s.legendItem}>
+                  <View style={[s.legendDot, { backgroundColor: "#FACC15" }]} />
+                  <Text style={s.legendText}>Yellow: Key Insights</Text>
+                </View>
+                <View style={s.legendItem}>
+                  <View style={[s.legendDot, { backgroundColor: "#38BDF8" }]} />
+                  <Text style={s.legendText}>Cyan: Statutory Terms</Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Document Canvas Card */}
+            <View style={[s.canvasCard, { backgroundColor: "#FFFFFF", borderColor: "#CBD5E1" }]}>
+              <View style={s.documentHeader}>
+                <View style={s.documentHeaderTopRow}>
+                  <View style={{ flex: 1, paddingRight: 8 }}>
+                    <Text style={s.documentTitleText}>
+                      {parsedData.document_title || "UPSC Document Analysis"}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={handleReset}
+                    style={s.sheetCloseBtn}
+                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                  >
+                    <Feather name="x" size={20} color="#475569" />
+                  </TouchableOpacity>
+                </View>
+                <Text style={s.instructionSubtext}>
+                  Tap any yellow sentence for 5-tab UPSC mentorship or cyan terms for dictionary meanings.
+                </Text>
+              </View>
+
+              <View style={s.contentCanvas}>
+                {renderDocumentContent()}
+              </View>
+            </View>
+          </View>
+        )}
+
+        {/* History Ledger Section */}
+        {history.length > 0 && !parsedData && (
+          <View style={s.historySection}>
+            <View style={s.historyHeaderRow}>
+              <Feather name="clock" size={16} color="#4F46E5" />
+              <Text style={[s.historySectionTitle, { color: colors.foreground }]}>
+                Past {displaySubject} Scans
+              </Text>
+            </View>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={s.historyList}
+            >
+              {history.map((item) => (
+                <TouchableOpacity
+                  key={item.id}
+                  activeOpacity={0.75}
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    if (item.payload) {
+                      setParsedData(item.payload);
+                      syncActiveSession(item.payload);
+                    }
+                  }}
+                  style={[s.historyCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+                >
+                  <View style={s.historyBadgeRow}>
+                    <Text style={s.historyDate}>
+                      {item.createdAt ? new Date(item.createdAt.toDate?.() || item.createdAt).toLocaleDateString() : "Saved"}
+                    </Text>
+                    <View style={s.historyPill}>
+                      <Text style={s.historyPillText}>READY</Text>
+                    </View>
+                  </View>
+                  <Text style={[s.historyTitle, { color: colors.foreground }]} numberOfLines={2}>
+                    {item.sentenceExtracted || "Textbook Extraction"}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+      </ScrollView>
+
+      {/* ─── 5-TAB SENTENCE X-RAY MODAL (Universal Format Enforcement - Rule 9) ─── */}
+      <Modal
+        visible={isSentenceModalOpen}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setIsSentenceModalOpen(false)}
+      >
+        <SafeAreaView style={[s.modalRoot, { backgroundColor: colors.background }]} edges={["top"]}>
+          {/* Header */}
+          <View style={[s.modalHeader, { borderBottomColor: colors.border }]}>
+            <View style={s.modalTitleBadgeRow}>
+              <View style={s.modalPulseDot} />
+              <Text style={[s.modalSubjectBadge, { color: colors.foreground }]}>
+                {displaySubject.toUpperCase()} X-RAY
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => {
+                setIsSentenceModalOpen(false);
+                if (parsedData) syncActiveSession({ ...parsedData, activeSentence: null });
+              }}
+              style={[s.modalCloseBtn, { backgroundColor: colors.card }]}
+            >
+              <Feather name="x" size={20} color={colors.foreground} />
+            </TouchableOpacity>
+          </View>
+
+          {/* Target Sentence Banner */}
+          <View style={s.targetSentenceBanner}>
+            <Text style={s.targetSentenceLabel}>TARGET SENTENCE</Text>
+            <Text style={s.targetSentenceQuote}>
+              "{renderCleanTargetSentence(activeSentence?.text || "Selected Academic Sentence")}"
+            </Text>
+          </View>
+
+          {/* 5-Tab Bar */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={s.tabScroll}
+            contentContainerStyle={s.tabContainer}
+          >
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => handleTabChange("DEPTH")}
+              style={[s.tabButton, activeSubTab === "DEPTH" && s.tabButtonActive]}
+            >
+              <Feather name="layers" size={14} color={activeSubTab === "DEPTH" ? "#4F46E5" : colors.mutedForeground} />
+              <Text style={[s.tabButtonText, activeSubTab === "DEPTH" ? s.tabButtonTextActive : { color: colors.mutedForeground }]}>
+                Deep Depth
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => handleTabChange("STATIC")}
+              style={[s.tabButton, activeSubTab === "STATIC" && s.tabButtonActive]}
+            >
+              <Feather name={getHistoryTabConfig().icon as any} size={14} color={activeSubTab === "STATIC" ? "#4F46E5" : colors.mutedForeground} />
+              <Text style={[s.tabButtonText, activeSubTab === "STATIC" ? s.tabButtonTextActive : { color: colors.mutedForeground }]}>
+                {getHistoryTabConfig().label}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => handleTabChange("PRELIMS")}
+              style={[s.tabButton, activeSubTab === "PRELIMS" && s.tabButtonActive]}
+            >
+              <Feather name="target" size={14} color={activeSubTab === "PRELIMS" ? "#4F46E5" : colors.mutedForeground} />
+              <Text style={[s.tabButtonText, activeSubTab === "PRELIMS" ? s.tabButtonTextActive : { color: colors.mutedForeground }]}>
+                Prelims MCQ
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => handleTabChange("CURRENT")}
+              style={[s.tabButton, activeSubTab === "CURRENT" && s.tabButtonActive]}
+            >
+              <Feather name="globe" size={14} color={activeSubTab === "CURRENT" ? "#4F46E5" : colors.mutedForeground} />
+              <Text style={[s.tabButtonText, activeSubTab === "CURRENT" ? s.tabButtonTextActive : { color: colors.mutedForeground }]}>
+                Context
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => handleTabChange("REFERENCES")}
+              style={[s.tabButton, activeSubTab === "REFERENCES" && s.tabButtonActive]}
+            >
+              <Feather name="book" size={14} color={activeSubTab === "REFERENCES" ? "#4F46E5" : colors.mutedForeground} />
+              <Text style={[s.tabButtonText, activeSubTab === "REFERENCES" ? s.tabButtonTextActive : { color: colors.mutedForeground }]}>
+                Sources
+              </Text>
+            </TouchableOpacity>
+          </ScrollView>
+
+          {/* Tab Content Body */}
+          <ScrollView
+            style={s.modalBody}
+            contentContainerStyle={[s.modalBodyContent, { paddingBottom: insets.bottom + 40 }]}
+          >
+            {activeSubTab === "DEPTH" && (
+              <View style={s.tabSection}>
+                <Text style={s.sectionHeaderTitle}>CORE ANALYTICAL DEPTH</Text>
+                <Markdown style={mdStyles}>
+                  {getMarkdownContent(
+                    activeSentence?.payload?.deep_dive ||
+                    activeSentence?.payload?.content ||
+                    parsedData?.deep_dive ||
+                    "Detailed analytical mentorship breakdown for this concept."
+                  )}
+                </Markdown>
               </View>
             )}
 
-            {/* 3. Show Final Analysis once available */}
-            {parsedData && (
-              <View style={s.analysisContainer}>
-                <Text style={[s.sectionTitle, { color: colors.foreground, marginTop: 24, marginBottom: 12 }]}>Analysis Results</Text>
-                <Markdown style={{ body: { color: colors.foreground, fontSize: 16, lineHeight: 24 } }}>
-                  {parsedData.content || parsedData.analysis ||
-                    [
-                      parsedData.deep_dive && `## 🔍 Deep Depth\n${parsedData.deep_dive}`,
-                      parsedData.current_affairs && `## 📰 Context\n${parsedData.current_affairs}`,
-                      parsedData.prelims_practice && `## 📝 Prelims Practice MCQs\n${formatPrelimsPractice(parsedData.prelims_practice)}`,
-                      parsedData.history && `## ⏳ ${getSubjectHistoryLabel()}\n${parsedData.history}`,
-                      parsedData.references && `## 📚 References\n${formatReferences(parsedData.references)}`
-                    ].filter(Boolean).join('\n\n---\n\n') || "Analysis completed, but no detailed insights were returned by the engine."}
+            {activeSubTab === "STATIC" && (
+              <View style={s.tabSection}>
+                <Text style={s.sectionHeaderTitle}>{getHistoryHeaderLabel().toUpperCase()}</Text>
+                <Markdown style={mdStyles}>
+                  {getMarkdownContent(
+                    activeSentence?.payload?.history ||
+                    parsedData?.history ||
+                    "Static syllabus linkages and historical evolution for this topic."
+                  )}
+                </Markdown>
+              </View>
+            )}
+
+            {activeSubTab === "PRELIMS" && (
+              <View style={s.tabSection}>
+                <Text style={s.sectionHeaderTitle}>EXPECTED PRELIMS PRACTICE</Text>
+                {prelimsMCQs.length > 0 ? (
+                  prelimsMCQs.map((mcq, idx) => (
+                    <InteractiveMCQCard
+                      key={idx}
+                      idx={idx}
+                      questionText={mcq.questionText}
+                      options={mcq.options}
+                      answerText={mcq.answerText}
+                      explanationText={mcq.explanationText}
+                    />
+                  ))
+                ) : (
+                  <Markdown style={mdStyles}>
+                    {getMarkdownContent(
+                      activeSentence?.payload?.prelims_practice ||
+                      parsedData?.prelims_practice ||
+                      "Prelims practice questions are being calibrated."
+                    )}
+                  </Markdown>
+                )}
+              </View>
+            )}
+
+            {activeSubTab === "CURRENT" && (
+              <View style={s.tabSection}>
+                <Text style={s.sectionHeaderTitle}>CONTEMPORARY CONTEXT & CURRENT AFFAIRS</Text>
+                <Markdown style={mdStyles}>
+                  {getMarkdownContent(
+                    activeSentence?.payload?.current_affairs ||
+                    parsedData?.current_affairs ||
+                    "Current affairs developments related to this concept."
+                  )}
+                </Markdown>
+              </View>
+            )}
+
+            {activeSubTab === "REFERENCES" && (
+              <View style={s.tabSection}>
+                <Text style={s.sectionHeaderTitle}>SCHOLARLY REFERENCES & LEGAL CITATIONS</Text>
+                <Markdown style={mdStyles}>
+                  {getMarkdownContent(
+                    (Array.isArray(activeSentence?.payload?.references)
+                      ? activeSentence.payload.references.map((r: any) => `- ${r}`).join("\n")
+                      : activeSentence?.payload?.references) ||
+                    (Array.isArray(parsedData?.references)
+                      ? parsedData.references.map((r: any) => `- ${r}`).join("\n")
+                      : parsedData?.references) ||
+                    "Official statutory and standard textbook references."
+                  )}
                 </Markdown>
               </View>
             )}
@@ -412,195 +1452,655 @@ export default function XRayScreen() {
         </SafeAreaView>
       </Modal>
 
-      {/* Sentence Explanation Modal */}
+      {/* ─── UPSC DICTIONARY CARD MODAL (Blue Statutory Terms - Rule 7) ─── */}
       <Modal
-        visible={explainModalVisible}
+        visible={isWordModalOpen}
         animationType="fade"
         transparent={true}
-        onRequestClose={() => setExplainModalVisible(false)}
+        onRequestClose={() => setIsWordModalOpen(false)}
       >
-        <View style={s.explainOverlay}>
-          <View style={[s.explainCard, { backgroundColor: colors.background, borderColor: colors.border }]}>
-            <View style={s.explainHeader}>
-              <Feather name="book-open" size={20} color={colors.primary} />
-              <Text style={[s.explainTitle, { color: colors.foreground }]}>Sentence Mentorship</Text>
-              <TouchableOpacity onPress={() => setExplainModalVisible(false)} style={s.closeBtn}>
-                <Feather name="x" size={20} color={colors.foreground} />
+        <View style={s.dictOverlay}>
+          <View style={[s.dictCard, { backgroundColor: colors.background, borderColor: colors.border }]}>
+            <View style={s.dictHeader}>
+              <View style={s.dictBadge}>
+                <Feather name="book-open" size={14} color="#0284C7" />
+                <Text style={s.dictBadgeText}>UPSC STATUTORY DICTIONARY</Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => {
+                  setIsWordModalOpen(false);
+                  if (parsedData) syncActiveSession({ ...parsedData, activeWord: null });
+                }}
+                style={s.dictCloseBtn}
+              >
+                <Feather name="x" size={18} color={colors.foreground} />
               </TouchableOpacity>
             </View>
 
-            <View style={s.explainQuoteBox}>
-              <Text style={[s.explainQuote, { color: colors.mutedForeground }]}>"{explainingSentence}"</Text>
+            <View style={s.dictWordBox}>
+              <Text style={s.dictWordTitle}>{activeWord?.word}</Text>
             </View>
 
-            <ScrollView style={s.explainContentScroll}>
-              {!explanation ? (
-                <View style={s.explainLoading}>
-                  <ActivityIndicator color={colors.primary} size="large" />
-                  <Text style={[s.explainLoadingText, { color: colors.primary }]}>Fetching mentorship breakdown...</Text>
-                </View>
-              ) : (
-                <Markdown style={{ body: { color: colors.foreground, fontSize: 15, lineHeight: 24 } }}>
-                  {explanation}
-                </Markdown>
-              )}
+            <ScrollView style={s.dictBodyScroll}>
+              <Text style={[s.dictMeaningText, { color: colors.foreground }]}>
+                {activeWord?.meaning}
+              </Text>
             </ScrollView>
           </View>
         </View>
       </Modal>
-    </View>
+    </SafeAreaView>
   );
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1 },
-  scroll: { padding: 20, gap: 24, paddingBottom: 40 },
-  header: { flexDirection: "row", gap: 16, alignItems: "center" },
-  iconBox: {
-    width: 60,
-    height: 60,
-    borderRadius: 20,
+  root: {
+    flex: 1,
+  },
+  scroll: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: 16,
+  },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    marginBottom: 16,
+  },
+  headerIconContainer: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    overflow: "hidden",
+  },
+  headerIconGradient: {
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#4F46E5",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
   },
-  badgeWrap: {
+  badgeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 4,
+  },
+  scannerBadge: {
     backgroundColor: "#EEF2FF",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    alignSelf: "flex-start",
-    marginBottom: 6,
     borderWidth: 1,
     borderColor: "#C7D2FE",
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
   },
-  badgeText: { fontSize: 10, color: "#4338CA", letterSpacing: 0.5 },
-  title: { fontSize: 26, letterSpacing: -0.5 },
-  sub: { fontSize: 13, marginTop: 4, maxWidth: "90%", lineHeight: 20 },
-
-  card: {
-    borderWidth: 1,
-    borderRadius: 24,
-    padding: 24,
-    alignItems: "center",
+  scannerBadgeText: {
+    color: "#4338CA",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 0.5,
   },
-  cardIconWrap: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: "#F8FAFC",
-    alignItems: "center",
-    justifyContent: "center",
+  pulseDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#10B981",
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: "900",
+    letterSpacing: -0.5,
+  },
+  subtitle: {
+    fontSize: 13,
+    marginTop: 2,
+  },
+  subjectScroll: {
+    flexGrow: 0,
     marginBottom: 16,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
   },
-  cardTitle: { fontSize: 20, marginBottom: 4 },
-  cardSub: { fontSize: 13, textAlign: "center", marginBottom: 24 },
-  btnRow: { flexDirection: "row", gap: 12, width: "100%" },
-  actionBtn: {
-    flex: 1,
-    height: 48,
-    borderRadius: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
+  subjectContainer: {
     gap: 8,
+    paddingVertical: 2,
   },
-  actionBtnText: { color: "#fff", fontSize: 15, },
-  previewBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    width: "100%",
-    padding: 12,
-    borderRadius: 12,
-    marginTop: 24,
-    borderWidth: 1,
-  },
-  fileName: {
-    fontSize: 14,
-    lineHeight: 22,
-  },
-  subjectChip: {
+  subjectPill: {
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 20,
     borderWidth: 1,
   },
-  subjectChipText: {
+  subjectPillText: {
     fontSize: 13,
+    fontWeight: "600",
   },
-  analyzeBtn: {
+  uploadCard: {
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 24,
+    alignItems: "center",
+    marginBottom: 24,
+  },
+  uploadIconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: "#EEF2FF",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
+  },
+  uploadTitle: {
+    fontSize: 18,
+    fontWeight: "800",
+    marginBottom: 6,
+  },
+  uploadSubtitle: {
+    fontSize: 13,
+    textAlign: "center",
+    lineHeight: 18,
+    marginBottom: 20,
+    paddingHorizontal: 16,
+  },
+  btnRow: {
+    flexDirection: "row",
+    gap: 12,
     width: "100%",
-    height: 54,
-    borderRadius: 14,
+  },
+  pickBtn: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    paddingVertical: 14,
+    borderRadius: 14,
     gap: 8,
+  },
+  pickBtnText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  analyzingFileRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    width: "100%",
+    marginBottom: 16,
+  },
+  analyzingIconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  analyzingFileName: {
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  analyzingSubTag: {
+    fontSize: 12,
+    fontWeight: "500",
+    marginTop: 2,
+  },
+  progressTrack: {
+    width: "100%",
+    height: 8,
+    borderRadius: 4,
+    overflow: "hidden",
+    marginBottom: 10,
+  },
+  progressFill: {
+    height: "100%",
+    borderRadius: 4,
+  },
+  progressMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    width: "100%",
+  },
+  progressPercentText: {
+    fontSize: 15,
+    fontWeight: "800",
+  },
+  progressStatusLabel: {
+    fontSize: 13,
+    fontWeight: "500",
+  },
+  progressElapsedText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  selectedFileBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    width: "100%",
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginTop: 14,
+    gap: 8,
+  },
+  selectedFileName: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  analyzeBtn: {
+    width: "100%",
+    borderRadius: 14,
+    overflow: "hidden",
+    marginTop: 14,
+  },
+  analyzeBtnGradient: {
+    paddingVertical: 15,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  analyzingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  analyzeBtnText: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "800",
+  },
+  sheetWrapper: {
+    marginBottom: 24,
+  },
+  sheetTopBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginBottom: 12,
+  },
+  sheetLegendRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  legendItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  legendDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  legendText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#475569",
+  },
+  resetBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FEE2E2",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    gap: 4,
+  },
+  resetBtnText: {
+    color: "#EF4444",
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  canvasCard: {
+    borderRadius: 20,
+    borderWidth: 1.5,
+    padding: 20,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  documentHeader: {
+    borderBottomWidth: 3,
+    borderBottomColor: "#0F172A",
+    paddingBottom: 12,
+    marginBottom: 16,
+  },
+  documentHeaderTopRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+  },
+  sheetCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "#F1F5F9",
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: 8,
+  },
+  documentTitleText: {
+    fontSize: 20,
+    fontWeight: "900",
+    color: "#0F172A",
+    lineHeight: 26,
+  },
+  instructionSubtext: {
+    fontSize: 12,
+    color: "#64748B",
+    marginTop: 4,
+    fontStyle: "italic",
+  },
+  contentCanvas: {
+    gap: 12,
+  },
+  paragraphBlock: {
+    marginBottom: 8,
+  },
+  headingRow: {
+    marginTop: 14,
+    marginBottom: 8,
+  },
+  sheetHeading: {
+    fontSize: 18,
+    fontWeight: "900",
+    color: "#0F172A",
+    marginTop: 14,
+    marginBottom: 8,
+    letterSpacing: -0.3,
+  },
+  sheetHeadingYellow: {
+    backgroundColor: "#FEF08A",
+    color: "#713F12",
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    alignSelf: "flex-start",
+  },
+  subheadingRow: {
+    marginTop: 12,
+    marginBottom: 6,
+  },
+  sheetSubheading: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: "#1E293B",
+    letterSpacing: -0.2,
+  },
+  sheetSubheadingYellow: {
+    backgroundColor: "#FEF08A",
+    color: "#713F12",
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    alignSelf: "flex-start",
+  },
+  italicCalloutContainer: {
+    marginBottom: 10,
+    marginTop: 4,
+    paddingLeft: 12,
+    borderLeftWidth: 3,
+    borderLeftColor: "#94A3B8",
+  },
+  italicCallout: {
+    fontSize: 14,
+    fontStyle: "italic",
+    lineHeight: 22,
+    color: "#475569",
+  },
+  bulletRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    marginBottom: 6,
+    paddingLeft: 4,
+  },
+  bulletDot: {
+    fontSize: 16,
+    lineHeight: 25,
+    marginRight: 8,
+    color: "#64748B",
+    fontWeight: "700",
+  },
+  bulletContent: {
+    flex: 1,
+  },
+  plainParagraph: {
+    fontSize: 15,
+    lineHeight: 25,
+    fontWeight: "400",
+  },
+  yellowHighlight: {
+    backgroundColor: "#FEF08A",
+    borderRadius: 4,
+    overflow: "hidden",
+  },
+  yellowHighlightText: {
+    color: "#713F12",
+    fontSize: 15,
+    lineHeight: 25,
+    fontWeight: "600",
+  },
+  blueTermHighlight: {
+    backgroundColor: "#E0F2FE",
+    color: "#0284C7",
+    fontWeight: "700",
+    textDecorationLine: "underline",
+    borderRadius: 3,
+    paddingHorizontal: 2,
+  },
+  historySection: {
     marginTop: 16,
   },
-  analyzeBtnText: { color: "#fff", fontSize: 16, },
-
-  infoCard: {
-    borderRadius: 20,
-    padding: 20,
+  historyHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 12,
   },
-  infoRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 },
-  infoTitle: { color: "#A5B4FC", fontSize: 13, textTransform: "uppercase", letterSpacing: 1 },
-  infoDesc: { color: "#E0E7FF", fontSize: 14, lineHeight: 22 },
-
-  modalRoot: { flex: 1 },
+  historySectionTitle: {
+    fontSize: 15,
+    fontWeight: "800",
+  },
+  historyList: {
+    gap: 12,
+  },
+  historyCard: {
+    width: 220,
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  historyBadgeRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  historyDate: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: "#94A3B8",
+  },
+  historyPill: {
+    backgroundColor: "#DCFCE7",
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  historyPillText: {
+    color: "#16A34A",
+    fontSize: 9,
+    fontWeight: "900",
+  },
+  historyTitle: {
+    fontSize: 13,
+    fontWeight: "700",
+    lineHeight: 18,
+  },
+  modalRoot: {
+    flex: 1,
+  },
   modalHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderBottomWidth: 1,
   },
-  modalTitle: { fontSize: 18, },
-  closeBtn: { padding: 4 },
-  modalScroll: { flex: 1 },
-  modalContent: { padding: 20, paddingBottom: 60 },
-
-  targetSequenceBox: {
-    backgroundColor: "#312E81",
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 20,
-    marginTop: 8,
+  modalTitleBadgeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
-  sectionTitle: { fontSize: 20, },
-  sectionSub: { fontSize: 13, marginBottom: 16, marginTop: 4 },
-  targetSequenceTitle: {
-    color: "#A5B4FC",
-    fontSize: 12,
-    textTransform: "uppercase",
+  modalPulseDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: "#4F46E5",
+  },
+  modalSubjectBadge: {
+    fontSize: 14,
+    fontWeight: "900",
     letterSpacing: 1,
-    marginBottom: 8,
   },
-  targetSequenceText: {
-    color: "#E0E7FF",
-    fontSize: 15,
+  modalCloseBtn: {
+    padding: 6,
+    borderRadius: 20,
+  },
+  targetSentenceBanner: {
+    backgroundColor: "#1E1B4B",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  targetSentenceLabel: {
+    color: "#A5B4FC",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 1,
+    marginBottom: 4,
+  },
+  targetSentenceQuote: {
+    color: "#EEF2FF",
+    fontSize: 13,
+    lineHeight: 19,
     fontStyle: "italic",
-    lineHeight: 24,
+    fontWeight: "500",
   },
-  waitingBox: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16, backgroundColor: "rgba(79, 70, 229, 0.1)", borderRadius: 12, marginTop: 12 },
-  waitingText: { fontSize: 14, },
-  analysisContainer: { marginTop: 12 },
-
-  explainOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", padding: 20 },
-  explainCard: { borderRadius: 24, padding: 20, borderWidth: 1, maxHeight: "80%", shadowColor: "#000", shadowOpacity: 0.2, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
-  explainHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 16 },
-  explainTitle: { flex: 1, fontSize: 18, },
-  explainQuoteBox: { backgroundColor: "rgba(0,0,0,0.03)", padding: 12, borderRadius: 12, borderLeftWidth: 4, borderLeftColor: "#4F46E5", marginBottom: 16 },
-  explainQuote: { fontSize: 14, fontStyle: "italic", lineHeight: 20 },
-  explainContentScroll: { flexGrow: 0 },
-  explainLoading: { alignItems: "center", justifyContent: "center", paddingVertical: 40, gap: 16 },
-  explainLoadingText: { fontSize: 14, },
+  tabScroll: {
+    flexGrow: 0,
+    height: 46,
+    maxHeight: 46,
+    borderBottomWidth: 1,
+    borderBottomColor: "#E2E8F0",
+    backgroundColor: "#F8FAFC",
+  },
+  tabContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    gap: 8,
+    height: 46,
+  },
+  tabButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    height: 46,
+    paddingHorizontal: 12,
+    gap: 6,
+    borderBottomWidth: 2.5,
+    borderBottomColor: "transparent",
+  },
+  tabButtonActive: {
+    borderBottomColor: "#4F46E5",
+  },
+  tabButtonText: {
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  tabButtonTextActive: {
+    color: "#4F46E5",
+    fontWeight: "800",
+  },
+  modalBody: {
+    flex: 1,
+  },
+  modalBodyContent: {
+    padding: 20,
+  },
+  tabSection: {
+    gap: 12,
+  },
+  sectionHeaderTitle: {
+    fontSize: 11,
+    fontWeight: "900",
+    color: "#64748B",
+    letterSpacing: 1,
+    marginBottom: 4,
+  },
+  dictOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 42, 0.6)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 20,
+  },
+  dictCard: {
+    width: "100%",
+    maxWidth: 400,
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 20,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.15,
+    shadowRadius: 20,
+    elevation: 10,
+  },
+  dictHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 14,
+  },
+  dictBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#E0F2FE",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    gap: 6,
+  },
+  dictBadgeText: {
+    color: "#0284C7",
+    fontSize: 10,
+    fontWeight: "900",
+  },
+  dictCloseBtn: {
+    padding: 4,
+  },
+  dictWordBox: {
+    borderBottomWidth: 1,
+    borderBottomColor: "#E2E8F0",
+    paddingBottom: 10,
+    marginBottom: 12,
+  },
+  dictWordTitle: {
+    fontSize: 20,
+    fontWeight: "900",
+    color: "#0369A1",
+  },
+  dictBodyScroll: {
+    maxHeight: 250,
+  },
+  dictMeaningText: {
+    fontSize: 15,
+    lineHeight: 24,
+    fontWeight: "500",
+  },
 });

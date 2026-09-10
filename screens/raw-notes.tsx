@@ -1,4 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
+import ReactNativeHapticFeedback from "react-native-haptic-feedback";
+const Haptics = { notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess") };
 import {
   View,
   Text,
@@ -14,19 +16,23 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Feather from 'react-native-vector-icons/Feather';
 import DocumentPicker from 'react-native-document-picker';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { launchImageLibrary } from 'react-native-image-picker';
 import * as FileSystem from 'react-native-fs';
+import Markdown from "react-native-markdown-display";
 import { useAuth } from "@/contexts/AuthContext";
 import ExtractionLoader from "@/components/ExtractionLoader";
 import { uploadNoteStorage, saveCloudNote } from "@/lib/cloud_notes";
 import { calculateStorageLimit } from "@/lib/credits";
-import { notesExtractDocument, notesExtractOcr } from "@/lib/ai";
+import { notesExtractOcr } from "@/lib/ai";
+import { prepareFileForUpload, API_BASE_URL } from "@/lib/api";
+import { getMarkdownContent, cleanRawFilenameToTitle, deriveAiNoteTitleFromContent } from "@/lib/normalize-content";
 import { CORE_SUBJECTS, OPTIONAL_SUBJECTS } from "@/contexts/AppContext";
-import { doc, onSnapshot, setDoc, query, where, getDocs, collection, Timestamp, deleteDoc } from "firebase/firestore";
-import { getDownloadURL, ref, uploadBytesResumable, deleteObject } from "firebase/storage";
-import { getFunctions, httpsCallable } from "firebase/functions";
-import { db, storage } from "@/lib/firebase";
+import { doc, onSnapshot } from "firebase/firestore";
+import { auth, db } from "@/lib/firebase";
+import DocumentUploadWorkflow from "@/components/DocumentUploadWorkflow";
+import { useDocumentUpload } from "@/hooks/useDocumentUpload";
+import { UploadWorkflowState } from "@/lib/upload-workflow";
 
 interface StagedFile {
   uri: string;
@@ -40,14 +46,83 @@ interface StagedFile {
 export default function RawNotesStaging() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
-  const { user, profile } = useAuth();
+  const { user, profile, loading: authLoading } = useAuth();
 
   const [stagedFiles, setStagedFiles] = useState<StagedFile[]>([]);
+  const route = useRoute<any>();
+  const handledSharedUriRef = useRef<string | null>(null);
+
+  // Authenticated user token
+  const [authToken, setAuthToken] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    let isMounted = true;
+    if (user) {
+      user.getIdToken().then((tok) => {
+        if (isMounted) setAuthToken(tok);
+      }).catch(console.error);
+    }
+    return () => { isMounted = false; };
+  }, [user]);
+
+  const uploadController = useDocumentUpload(authToken);
+
+  const handleWorkflowCompleted = async (workflowState: UploadWorkflowState) => {
+    if (!user || !workflowState.selectedFile) return;
+
+    try {
+      const title = cleanRawFilenameToTitle(workflowState.selectedFile.name);
+      await saveCloudNote({
+        userId: user.uid,
+        title,
+        subject: "General Studies",
+        categoryType: "core",
+        type: "file",
+        content: `Document processed and indexed into vector RAG repository.\n\n- **Document ID**: ${workflowState.documentId}\n- **Job ID**: ${workflowState.jobId}\n- **Pages**: ${workflowState.pages}\n- **Chunks Indexed**: ${workflowState.chunks}\n- **Status**: Ready`,
+        tags: ["#Uploaded", "#Document"],
+        fileSizeBytes: workflowState.selectedFile.size,
+        isStaged: true,
+        jobId: workflowState.jobId || undefined,
+        isExtracting: false,
+      } as any);
+
+      Haptics.notificationAsync();
+    } catch (err) {
+      console.warn("Could not register completed upload in cloud_notes:", err);
+    }
+  };
+
+  // Strict Authentication Guard — skip redirect during active upload
+  useEffect(() => {
+    if (!authLoading && !user && !uploadController.isBusy) {
+      navigation.reset({
+        index: 0,
+        routes: [{ name: "Login" }],
+      });
+    }
+  }, [user, authLoading, navigation, uploadController.isBusy]);
+
+  useEffect(() => {
+    if (route?.params?.sharedFile) {
+      const file = route.params.sharedFile;
+      if (file?.uri && handledSharedUriRef.current !== file.uri) {
+        handledSharedUriRef.current = file.uri;
+        uploadController.uploadFile({
+          name: file.name || "shared_file",
+          size: file.size || 0,
+          type: file.mimeType || "application/pdf",
+          uri: file.uri,
+        });
+        Haptics.notificationAsync();
+      }
+    }
+  }, [route?.params?.sharedFile, uploadController]);
 
   // Text Note State
   const [isTextNoteModalOpen, setIsTextNoteModalOpen] = useState(false);
   const [newTextNoteTitle, setNewTextNoteTitle] = useState("");
   const [newTextNoteContent, setNewTextNoteContent] = useState("");
+  const [textNoteTab, setTextNoteTab] = useState<"write" | "preview">("write");
 
   // Feed Modal State
   const [activeFile, setActiveFile] = useState<StagedFile | null>(null);
@@ -59,10 +134,17 @@ export default function RawNotesStaging() {
   const [feedSuccess, setFeedSuccess] = useState(false);
   const [extractingProgress, setExtractingProgress] = useState<number>(0);
 
-  const allSubjects = [
-    { title: "Core Studies", items: CORE_SUBJECTS },
-    { title: "Optional Mastery", items: OPTIONAL_SUBJECTS },
-  ];
+  const rawNoteMdStyles = useMemo(() => ({
+    body: { fontSize: 14, lineHeight: 22, color: "#2A2A2A", fontFamily: "Inter_400Regular" },
+    heading1: { fontSize: 20, fontFamily: "Inter_800ExtraBold", color: "#2A2A2A", marginTop: 12, marginBottom: 6 },
+    heading2: { fontSize: 17, fontFamily: "Inter_700Bold", color: "#2A2A2A", marginTop: 10, marginBottom: 4 },
+    heading3: { fontSize: 15, fontFamily: "Inter_700Bold", color: "#F97316", marginTop: 8, marginBottom: 4 },
+    strong: { fontFamily: "Inter_700Bold", color: "#2A2A2A" },
+    em: { fontStyle: "italic" as const },
+    bullet_list: { marginTop: 4, marginBottom: 6 },
+    ordered_list: { marginTop: 4, marginBottom: 6 },
+    list_item: { flexDirection: "row" as const, alignItems: "flex-start" as const, marginVertical: 2 },
+  }), []);
 
   const pickDocument = async () => {
     try {
@@ -135,92 +217,142 @@ export default function RawNotesStaging() {
     ]);
     setNewTextNoteTitle("");
     setNewTextNoteContent("");
+    setTextNoteTab("write");
     setIsTextNoteModalOpen(false);
   };
 
   const openIntegrationModal = (file: StagedFile) => {
     setActiveFile(file);
-    setPageTitle(file.name.split(".")[0]);
+    setPageTitle(cleanRawFilenameToTitle(file.name));
     setHashtags("");
     setFeedSuccess(false);
     setFeedingStatus("");
   };
 
-  const finalizeFeed = async () => {
-    if (!activeFile || !user) return;
-    if (!pageTitle.trim()) {
+  const finalizeFeed = async (fileOverride?: StagedFile, titleOverride?: string) => {
+    const targetFile = fileOverride || activeFile;
+    if (!targetFile || !user) return;
+    const resolvedTitle = (titleOverride || pageTitle || cleanRawFilenameToTitle(targetFile.name)).trim();
+    if (!resolvedTitle) {
       Alert.alert("Required", "Title map required securely.");
       return;
     }
 
-    if (!activeFile.isManualText) {
+    if (!targetFile.isManualText) {
       const storageLimitBytes = calculateStorageLimit(profile, user.email);
       const usedStorageBytes = profile?.storageUsedBytes || 0;
 
-      if (user.email !== "business8281@gmail.com" && (usedStorageBytes + (activeFile.size || 0)) > storageLimitBytes) {
+      if (user.email !== "business8281@gmail.com" && (usedStorageBytes + (targetFile.size || 0)) > storageLimitBytes) {
         Alert.alert("Storage Limit Exceeded", "You have exceeded your Cloud Vault storage capacity. Please upgrade your subscription.");
         return;
       }
     }
 
     setIsFeeding(true);
+    setExtractingProgress(10);
     setFeedingStatus("Authenticating Blob Data...");
 
     try {
       let extractedText = "Media Object: Synchronized safely to Cloud Vault.";
       let secureUrl = "";
+      let activeJobId: string | undefined = undefined;
 
-      if (activeFile.isManualText) {
-        extractedText = activeFile.rawText || "";
+      if (targetFile.isManualText) {
+        extractedText = getMarkdownContent(targetFile.rawText || "");
         setFeedingStatus("Syncing Manual Text Nodes...");
       } else {
-        const isImage = activeFile.mimeType.startsWith("image/");
+        const isImage = targetFile.mimeType.startsWith("image/");
+        const isDocx = targetFile.name.toLowerCase().endsWith(".docx") || targetFile.name.toLowerCase().endsWith(".doc") || targetFile.mimeType.includes("wordprocessingml");
+        const isPdf = targetFile.mimeType === "application/pdf" || targetFile.name.toLowerCase().endsWith(".pdf");
 
-        // Extract AI Text
+        // 1. Extract AI Text & Markdown Notes
         try {
           if (isImage) {
             setFeedingStatus("Reading Document with Vision AI...");
-            const b64 = await FileSystem.readFile(activeFile.uri, 'base64');
-            const ocrRes = await notesExtractOcr(`data:${activeFile.mimeType};base64,${b64}`);
-            if (ocrRes) extractedText = ocrRes;
-          } else if (
-            activeFile.mimeType === "application/pdf" || activeFile.name.endsWith(".pdf") ||
-            activeFile.mimeType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
-            activeFile.mimeType === "application/msword" ||
-            activeFile.name.endsWith(".docx") || activeFile.name.endsWith(".doc")
-          ) {
-            setFeedingStatus("Pushing Bytes to Extraction Engine...");
-            setFeedingStatus("Extracting Document AI (This might take a minute)...");
-            try {
-              const jobId = `job_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+            setExtractingProgress(25);
+            const b64 = await FileSystem.readFile(targetFile.uri.replace("file://", ""), 'base64');
+            const ocrRes = await notesExtractOcr(`data:${targetFile.mimeType};base64,${b64}`);
+            if (ocrRes) {
+              extractedText = getMarkdownContent(ocrRes);
+            }
+            setExtractingProgress(70);
+          } else if (isPdf || isDocx) {
+            setFeedingStatus("Initializing Structural Analysis...");
+            setExtractingProgress(15);
+            const jobId = `job_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+            activeJobId = jobId;
 
-              const unsubscribe = onSnapshot(doc(db, "extraction_jobs", jobId), (docSnap) => {
+            const safeUri = await prepareFileForUpload(targetFile.uri, targetFile.name);
+            const formData = new FormData();
+            const fileKey = isDocx ? "document" : "pdf";
+            formData.append(fileKey, {
+              uri: safeUri,
+              name: targetFile.name,
+              type: targetFile.mimeType || (isDocx ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : "application/pdf")
+            } as any);
+            formData.append("job_id", jobId);
+            formData.append("note_id", "");
+
+            const endpoint = isDocx ? "/api/extract/advanced/docx" : "/api/extract/advanced/pdf";
+            const token = await auth.currentUser?.getIdToken();
+
+            // Fire background extraction request to FastAPI
+            fetch(`${API_BASE_URL}${endpoint}`, {
+              method: "POST",
+              headers: {
+                ...(token ? { "Authorization": `Bearer ${token}` } : {})
+              },
+              body: formData
+            }).catch((err) => console.warn("Background extraction trigger warning:", err));
+
+            // Await extraction job completion via Firestore real-time listener (matching Website)
+            extractedText = await new Promise<string>((resolve, reject) => {
+              let unsubscribe: () => void = () => {};
+              const timeout = setTimeout(() => {
+                unsubscribe();
+                resolve("AI Extraction in progress. Notes will update automatically.");
+              }, 180000);
+
+              unsubscribe = onSnapshot(doc(db, "extraction_jobs", jobId), (docSnap) => {
                 if (docSnap.exists()) {
-                  const data = docSnap.data();
-                  if (data.progress !== undefined) setExtractingProgress(data.progress);
-                  if (data.status) setFeedingStatus(data.status);
+                  const jobData = docSnap.data();
+                  if (typeof jobData.progress === "number") {
+                    setExtractingProgress(jobData.progress);
+                  }
+                  if (jobData.status) {
+                    setFeedingStatus(jobData.status);
+                  }
+                  if (jobData.state === "Completed") {
+                    clearTimeout(timeout);
+                    unsubscribe();
+                    const cleanMd = getMarkdownContent(jobData.extracted_text || "");
+                    const aiTitle = deriveAiNoteTitleFromContent(cleanMd, cleanRawFilenameToTitle(targetFile.name));
+                    if (aiTitle) {
+                      setPageTitle(aiTitle);
+                    }
+                    resolve(cleanMd);
+                  } else if (jobData.state === "Failed") {
+                    clearTimeout(timeout);
+                    unsubscribe();
+                    reject(new Error(jobData.status || "Extraction failed in processing engine"));
+                  }
                 }
               });
-
-              const res = await notesExtractDocument({ ...activeFile, jobId });
-              unsubscribe();
-
-              extractedText = res.text || "AI Extraction complete but no text generated.";
-            } catch (err: any) {
-              throw new Error(err.message || "Failed to parse document");
-            }
+            });
           }
         } catch (extractErr) {
-          console.warn("AI Extraction failed, saving physical file only", extractErr);
-          extractedText = "AI Extraction Offline: Local Byte payload deployed safely.";
+          console.warn("AI Extraction error, falling back to safe note save:", extractErr);
+          extractedText = "AI Extraction in background: Content will be available shortly.";
         }
 
-        // Upload Physical Blob
+        // Upload Physical Blob to Storage
         setFeedingStatus("Pushing Bytes to Vault Storage...");
-        secureUrl = await uploadNoteStorage(activeFile.uri, user.uid, activeFile.name);
+        setExtractingProgress(90);
+        secureUrl = await uploadNoteStorage(targetFile.uri, user.uid, targetFile.name);
       }
 
       setFeedingStatus("Synchronizing Cloud Matrices...");
+      setExtractingProgress(98);
       const processedTags = hashtags.split(",").map((t) => t.trim()).filter(Boolean);
 
       const categoryType = CORE_SUBJECTS.includes(selectedSubject)
@@ -229,29 +361,35 @@ export default function RawNotesStaging() {
           ? "optional"
           : "other";
 
+      const isStillExtracting = extractedText.includes("in progress") || extractedText.includes("background");
       await saveCloudNote({
         userId: user.uid,
-        title: pageTitle,
+        title: resolvedTitle,
         subject: selectedSubject,
         categoryType,
-        type: activeFile.isManualText ? "text" : "file",
-        content: extractedText,
+        type: targetFile.isManualText ? "text" : "file",
+        content: getMarkdownContent(extractedText),
         fileUrl: secureUrl || undefined,
         tags: processedTags,
-        fileSizeBytes: activeFile.size,
+        fileSizeBytes: targetFile.size,
         isStaged: true,
+        jobId: activeJobId,
+        isExtracting: isStillExtracting,
       } as any);
 
+      setExtractingProgress(100);
       setFeedSuccess(true);
-      setStagedFiles((prev) => prev.filter((f) => f.name !== activeFile.name));
+      setStagedFiles((prev) => prev.filter((f) => f.name !== targetFile.name));
 
       setTimeout(() => {
         setActiveFile(null);
         setIsFeeding(false);
+        setExtractingProgress(0);
       }, 2000);
     } catch (err: any) {
       Alert.alert("Feeding Failed", err.message);
       setIsFeeding(false);
+      setExtractingProgress(0);
     }
   };
 
@@ -278,7 +416,6 @@ export default function RawNotesStaging() {
           )}
         </View>
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, marginTop: -40 }}>
-
           <View style={{ backgroundColor: '#ffffff', padding: 30, borderRadius: 24, alignItems: 'center', width: '100%', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 8, elevation: 3, borderWidth: 1, borderColor: '#e2e8f0' }}>
             <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: '#f8fafc', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
               <Feather name="lock" size={28} color="#64748b" />
@@ -301,7 +438,6 @@ export default function RawNotesStaging() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-
       <View style={styles.header}>
         {Platform.OS !== 'ios' && (
           <TouchableOpacity
@@ -326,6 +462,14 @@ export default function RawNotesStaging() {
         <Text style={styles.subtitle}>
           Drop PDFs, Docs, or Images here to feed them directly into your assigned Cloud database using explicit dynamic hashtags and structural folders.
         </Text>
+
+        {/* Primary Document Upload Workflow */}
+        <DocumentUploadWorkflow
+          authToken={authToken}
+          controller={uploadController}
+          onCompleted={handleWorkflowCompleted}
+          onViewInVault={() => navigation.navigate("CloudVault")}
+        />
 
         <View style={styles.uploadBox}>
           <View style={styles.uploadIconWrap}>
@@ -414,16 +558,45 @@ export default function RawNotesStaging() {
                 onChangeText={setNewTextNoteTitle}
                 placeholderTextColor="#A89F91"
               />
-              <Text style={styles.inputLabel}>CONTENT MATRIX</Text>
-              <TextInput
-                style={[styles.textInput, styles.textArea]}
-                placeholder="Type your notes here..."
-                value={newTextNoteContent}
-                onChangeText={setNewTextNoteContent}
-                multiline
-                textAlignVertical="top"
-                placeholderTextColor="#A89F91"
-              />
+
+              <View style={styles.tabRow}>
+                <TouchableOpacity
+                  onPress={() => setTextNoteTab("write")}
+                  style={[styles.tabBtn, textNoteTab === "write" && styles.tabBtnActive]}
+                >
+                  <Feather name="edit-2" size={13} color={textNoteTab === "write" ? "#F97316" : "#8B5A2B"} />
+                  <Text style={[styles.tabBtnText, textNoteTab === "write" && styles.tabBtnTextActive]}>Write</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setTextNoteTab("preview")}
+                  style={[styles.tabBtn, textNoteTab === "preview" && styles.tabBtnActive]}
+                >
+                  <Feather name="eye" size={13} color={textNoteTab === "preview" ? "#F97316" : "#8B5A2B"} />
+                  <Text style={[styles.tabBtnText, textNoteTab === "preview" && styles.tabBtnTextActive]}>Preview Markdown</Text>
+                </TouchableOpacity>
+              </View>
+
+              {textNoteTab === "write" ? (
+                <>
+                  <Text style={styles.inputLabel}>CONTENT MATRIX (MARKDOWN SUPPORTED)</Text>
+                  <TextInput
+                    style={[styles.textInput, styles.textArea]}
+                    placeholder="Type your notes here in Markdown...\n\n# Key Headings\n**Bold concepts**\n- Bullet lists"
+                    value={newTextNoteContent}
+                    onChangeText={setNewTextNoteContent}
+                    multiline
+                    textAlignVertical="top"
+                    placeholderTextColor="#A89F91"
+                  />
+                </>
+              ) : (
+                <View style={styles.previewBox}>
+                  <Markdown style={rawNoteMdStyles}>
+                    {getMarkdownContent(newTextNoteContent || "*No content entered yet. Switch to the Write tab to begin.*")}
+                  </Markdown>
+                </View>
+              )}
+
               <View style={styles.modalActions}>
                 <TouchableOpacity style={styles.cancelBtn} onPress={() => setIsTextNoteModalOpen(false)}>
                   <Text style={styles.cancelBtnText}>Cancel</Text>
@@ -447,6 +620,7 @@ export default function RawNotesStaging() {
                 <Feather name="x" size={24} color="#A89F91" />
               </TouchableOpacity>
             </View>
+
             {!feedSuccess ? (
               <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
                 <View style={styles.activeFileBadge}>
@@ -472,7 +646,6 @@ export default function RawNotesStaging() {
                 />
                 <Text style={styles.helperText}>Tracking tags strictly separated by commas.</Text>
 
-                {/* React Native doesn't have a native 'select' element without third party libraries like RNPickerSelect, so we'll render a simple list or map it. */}
                 <Text style={styles.inputLabel}>SUBJECT FOLDER PIPELINE</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.subjectScroll}>
                   {CORE_SUBJECTS.map((sub) => (
@@ -500,12 +673,16 @@ export default function RawNotesStaging() {
                     <Text style={styles.cancelBtnText}>Abort Sequence</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={[styles.actionBtn, { backgroundColor: "#F97316", opacity: isFeeding ? 0.7 : 1 }]}
-                    onPress={finalizeFeed}
+                    style={[
+                      styles.actionBtn,
+                      { backgroundColor: "#F97316" },
+                      (isFeeding || !pageTitle.trim()) && { opacity: 0.55 },
+                    ]}
+                    onPress={() => finalizeFeed()}
                     disabled={isFeeding || !pageTitle.trim()}
                   >
                     {isFeeding ? (
-                      <ExtractionLoader statusText={feedingStatus} progress={extractingProgress} color="#fff" size={24} />
+                      <ExtractionLoader statusText={feedingStatus || "Uploading to Cloud Vault... Please wait"} progress={extractingProgress} color="#fff" size={24} />
                     ) : (
                       <Text style={styles.actionBtnText}>Initialize Cloud Feeding</Text>
                     )}
@@ -580,108 +757,189 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
     backgroundColor: "#F97316",
-    paddingHorizontal: 20,
+    paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 12,
   },
   textNoteBtnText: { fontSize: 14, fontFamily: "Inter_700Bold", color: "#fff" },
-  stagedSection: { gap: 16 },
-  stagedHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderBottomWidth: 1, borderBottomColor: "#E5E0D8", paddingBottom: 12 },
+  stagedSection: { marginTop: 8 },
+  stagedHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
   stagedTitleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   stagedTitle: { fontSize: 18, fontFamily: "Inter_900Black", color: "#2A2A2A" },
-  clearAllText: { fontSize: 11, fontFamily: "Inter_800ExtraBold", color: "#A89F91" },
+  clearAllText: { fontSize: 11, fontFamily: "Inter_700Bold", color: "#A89F91", letterSpacing: 0.5 },
   fileCard: {
     backgroundColor: "#fff",
     borderWidth: 1,
     borderColor: "#E5E0D8",
-    borderRadius: 16,
+    borderRadius: 18,
     padding: 16,
+    marginBottom: 12,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 2,
   },
-  fileCardTop: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 16 },
-  fileInfoRow: { flexDirection: "row", alignItems: "flex-start", gap: 12, flex: 1, paddingRight: 16 },
-  fileIconBox: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  fileName: { fontSize: 15, fontFamily: "Inter_700Bold", color: "#2A2A2A" },
-  fileSize: { fontSize: 11, fontFamily: "Inter_600SemiBold", color: "rgba(139,90,43,0.6)", marginTop: 4 },
+  fileCardTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 14 },
+  fileInfoRow: { flexDirection: "row", alignItems: "center", gap: 12, flex: 1, paddingRight: 8 },
+  fileIconBox: { width: 42, height: 42, borderRadius: 12, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  fileName: { fontSize: 14, fontFamily: "Inter_700Bold", color: "#2A2A2A" },
+  fileSize: { fontSize: 11, fontFamily: "Inter_500Medium", color: "rgba(139,90,43,0.6)", marginTop: 2 },
   feedBtn: {
-    backgroundColor: "#EEF9F0",
-    borderWidth: 1,
-    borderColor: "#D1E8D5",
-    borderRadius: 12,
-    paddingVertical: 12,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
+    backgroundColor: "#EEF9F0",
+    borderWidth: 1,
+    borderColor: "#D1E8D5",
+    paddingVertical: 12,
+    borderRadius: 12,
   },
-  feedBtnText: { fontSize: 14, fontFamily: "Inter_700Bold", color: "#2E4A35" },
+  feedBtnText: { fontSize: 13, fontFamily: "Inter_700Bold", color: "#2E4A35" },
   modalOverlay: {
-    position: "absolute",
-    top: 0, left: 0, right: 0, bottom: 0,
+    ...StyleSheet.absoluteFillObject,
     backgroundColor: "rgba(0,0,0,0.6)",
     justifyContent: "center",
     alignItems: "center",
     padding: 20,
-    zIndex: 100,
+    zIndex: 99,
   },
   modalWrap: {
     backgroundColor: "#fff",
     borderRadius: 24,
     width: "100%",
     maxHeight: "85%",
+    borderWidth: 1,
+    borderColor: "#D1C8B8",
     overflow: "hidden",
   },
   modalHeader: {
     flexDirection: "row",
-    alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 24,
-    paddingVertical: 20,
+    alignItems: "center",
+    padding: 20,
     borderBottomWidth: 1,
     borderBottomColor: "#E5E0D8",
     backgroundColor: "#FDFCFB",
   },
   modalTitleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   modalTitleText: { fontSize: 18, fontFamily: "Inter_900Black", color: "#2A2A2A" },
-  modalBody: { padding: 24 },
-  inputLabel: { fontSize: 11, fontFamily: "Inter_900Black", color: "#8B5A2B", marginBottom: 8, marginTop: 16, letterSpacing: 1 },
+  modalBody: { padding: 20 },
+  inputLabel: { fontSize: 11, fontFamily: "Inter_900Black", color: "#8B5A2B", letterSpacing: 0.5, marginBottom: 8 },
   textInput: {
     backgroundColor: "#F3EFE9",
     borderWidth: 1,
     borderColor: "#E5E0D8",
-    borderRadius: 12,
+    borderRadius: 14,
     paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 15,
+    paddingVertical: 12,
+    fontSize: 14,
     fontFamily: "Inter_600SemiBold",
     color: "#2A2A2A",
+    marginBottom: 16,
   },
-  textArea: { minHeight: 120, maxHeight: 250, fontFamily: "Inter_500Medium" },
-  modalActions: { flexDirection: "row", gap: 12, marginTop: 24 },
-  cancelBtn: { flex: 1, backgroundColor: "#F3EFE9", paddingVertical: 16, borderRadius: 16, alignItems: "center" },
-  cancelBtnText: { fontSize: 14, fontFamily: "Inter_700Bold", color: "#A89F91" },
-  actionBtn: { flex: 2, paddingVertical: 16, borderRadius: 16, alignItems: "center" },
-  actionBtnText: { fontSize: 14, fontFamily: "Inter_700Bold", color: "#fff" },
-  activeFileBadge: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "#FDF4ED", borderWidth: 1, borderColor: "rgba(249,115,22,0.2)", borderRadius: 12, padding: 16, marginBottom: 8 },
-  activeFileName: { fontSize: 14, fontFamily: "Inter_700Bold", color: "#8B5A2B", flex: 1 },
-  helperText: { fontSize: 10, fontFamily: "Inter_600SemiBold", color: "#A89F91", marginTop: 6 },
-  subjectScroll: { flexDirection: "row", marginTop: 8 },
-  subjectPill: {
+  textArea: { height: 160, textAlignVertical: "top" },
+  previewBox: {
+    backgroundColor: "#fff",
     borderWidth: 1,
     borderColor: "#E5E0D8",
+    borderRadius: 14,
+    padding: 16,
+    minHeight: 160,
+    maxHeight: 240,
+    marginBottom: 16,
+  },
+  tabRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: 12,
+    backgroundColor: "#F3EFE9",
+    padding: 4,
     borderRadius: 12,
+  },
+  tabBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  tabBtnActive: {
+    backgroundColor: "#fff",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+  },
+  tabBtnText: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+    color: "#8B5A2B",
+  },
+  tabBtnTextActive: {
+    fontFamily: "Inter_700Bold",
+    color: "#F97316",
+  },
+  helperText: { fontSize: 11, fontFamily: "Inter_500Medium", color: "#A89F91", marginTop: -10, marginBottom: 16 },
+  activeFileBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#FDF4ED",
+    borderWidth: 1,
+    borderColor: "rgba(249,115,22,0.2)",
+    padding: 12,
+    borderRadius: 12,
+    marginBottom: 16,
+  },
+  activeFileName: { fontSize: 13, fontFamily: "Inter_700Bold", color: "#8B5A2B", flex: 1 },
+  subjectScroll: { flexDirection: "row", marginBottom: 20 },
+  subjectPill: {
     paddingHorizontal: 16,
     paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: "#F3EFE9",
+    borderWidth: 1,
+    borderColor: "#E5E0D8",
     marginRight: 8,
-    backgroundColor: "#FDFCFB",
   },
-  subjectPillActive: {
-    backgroundColor: "#F97316",
-    borderColor: "#F97316",
-  },
+  subjectPillActive: { backgroundColor: "#F97316", borderColor: "#F97316" },
   subjectPillText: { fontSize: 13, fontFamily: "Inter_600SemiBold", color: "#2A2A2A" },
-  subjectPillTextActive: { color: "#fff" },
-  successBox: { padding: 48, alignItems: "center", justifyContent: "center" },
-  successIconBox: { width: 80, height: 80, borderRadius: 40, backgroundColor: "#EEF9F0", borderWidth: 4, borderColor: "#D1E8D5", alignItems: "center", justifyContent: "center", marginBottom: 24 },
-  successTitle: { fontSize: 24, fontFamily: "Inter_900Black", color: "#2E4A35", marginBottom: 8, textAlign: "center" },
-  successSubtitle: { fontSize: 14, fontFamily: "Inter_600SemiBold", color: "#4E7658", textAlign: "center" },
+  subjectPillTextActive: { color: "#fff", fontFamily: "Inter_700Bold" },
+  modalActions: { flexDirection: "row", gap: 12, marginTop: 8 },
+  cancelBtn: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 14,
+    backgroundColor: "#F8FAFC",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cancelBtnText: { fontSize: 14, fontFamily: "Inter_700Bold", color: "#64748B" },
+  actionBtn: {
+    flex: 2,
+    paddingVertical: 14,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  actionBtnText: { fontSize: 14, fontFamily: "Inter_700Bold", color: "#fff" },
+  successBox: { padding: 32, alignItems: "center", justifyContent: "center" },
+  successIconBox: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: "#EEF9F0",
+    borderWidth: 4,
+    borderColor: "#D1E8D5",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
+  },
+  successTitle: { fontSize: 20, fontFamily: "Inter_900Black", color: "#2E4A35", marginBottom: 6 },
+  successSubtitle: { fontSize: 13, fontFamily: "Inter_500Medium", color: "#4E7658" },
 });

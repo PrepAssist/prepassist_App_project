@@ -19,7 +19,7 @@ import {
 
 import { SectionHeader } from "@/components/ui";
 import { useColors } from "@/hooks/useColors";
-import { fetchFlashcards, Flashcard } from "@/lib/flashcards";
+import { fetchFlashcards, getDefaultFlashcards, Flashcard } from "@/lib/flashcards";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const CARD_W = Math.max(300, Math.min(SCREEN_WIDTH - 48, 330));
@@ -154,30 +154,26 @@ function FlipCard({ card, onExpand }: { card: Flashcard; onExpand: (card: Flashc
 export default function FlashcardCarousel() {
   const colors = useColors();
   const [language, setLanguage] = useState<Language>("English");
-  const [cards, setCards] = useState<Flashcard[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [cards, setCards] = useState<Flashcard[]>(() => getDefaultFlashcards("English"));
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   const [expandedCard, setExpandedCard] = useState<{ card: Flashcard; color: string } | null>(null);
 
   const fetchCards = useCallback(async (lang: Language) => {
-    setLoading(true);
-    setError(false);
     try {
       const data = await fetchFlashcards(lang, 10);
-      if (!data || data.length === 0) {
-        setError(true);
-      } else {
+      if (data && data.length > 0) {
         setCards(data);
         setError(false);
       }
     } catch {
-      setError(true);
-    } finally {
-      setLoading(false);
+      // keep existing cards on network error
     }
   }, []);
 
   useEffect(() => {
+    // Immediately switch to default cards for the chosen language
+    setCards(getDefaultFlashcards(language));
     fetchCards(language);
   }, [language, fetchCards]);
 

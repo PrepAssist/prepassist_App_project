@@ -19,7 +19,9 @@ import {
 } from "react-native";
 import * as FileSystem from 'react-native-fs';
 import { Share } from 'react-native';
+import Clipboard from '@react-native-clipboard/clipboard';
 import Markdown from "react-native-markdown-display";
+import { getMarkdownContent, formatNoteTitle } from "@/lib/normalize-content";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 
@@ -68,40 +70,120 @@ function ExtractionProgress({ jobId, colors }: { jobId: string, colors: ReturnTy
   );
 }
 
-export const formatNoteTitle = (title: string) => {
-  if (!title) return "Untitled";
-  let cleanTitle = title;
-  let isSystemGenerated = false;
+// formatNoteTitle imported from @/lib/normalize-content
 
-  if (cleanTitle.startsWith("[Extracted] ")) {
-    cleanTitle = cleanTitle.replace("[Extracted] ", "");
-    isSystemGenerated = true;
-  }
-  if (cleanTitle.startsWith("[Vault Data] ")) {
-    cleanTitle = cleanTitle.replace("[Vault Data] ", "");
-    isSystemGenerated = true;
-  }
-  if (cleanTitle.includes("_")) {
-    isSystemGenerated = true;
-  }
 
-  if (isSystemGenerated) {
-    let subject = "";
-    if (cleanTitle.includes(" - ")) {
-      const parts = cleanTitle.split(" - ");
-      subject = parts[1]!;
-      cleanTitle = parts[0]!;
-    }
-    cleanTitle = cleanTitle.replace(/[-_]/g, " ");
-    cleanTitle = cleanTitle.replace(
-      /\w\S*/g,
-      (txt) => txt.charAt(0).toUpperCase() + txt.substring(1).toLowerCase()
-    );
-    if (subject) {
-      cleanTitle = `${cleanTitle} (${subject})`;
-    }
-  }
-  return cleanTitle;
+const vaultMdStyles = {
+  body: {
+    color: "#334155",
+    fontSize: 15,
+    lineHeight: 24,
+  },
+  heading1: {
+    fontSize: 22,
+    fontWeight: "700" as const,
+    color: "#0F172A",
+    marginTop: 18,
+    marginBottom: 10,
+  },
+  heading2: {
+    fontSize: 18,
+    fontWeight: "700" as const,
+    color: "#0F172A",
+    marginTop: 14,
+    marginBottom: 8,
+  },
+  heading3: {
+    fontSize: 16,
+    fontWeight: "600" as const,
+    color: "#1E293B",
+    marginTop: 12,
+    marginBottom: 6,
+  },
+  strong: {
+    color: "#0F172A",
+    fontWeight: "700" as const,
+  },
+  em: {
+    fontStyle: "italic" as const,
+    color: "#475569",
+  },
+  bullet_list: {
+    marginVertical: 6,
+  },
+  ordered_list: {
+    marginVertical: 6,
+  },
+  bullet_list_item: {
+    marginBottom: 4,
+  },
+  ordered_list_item: {
+    marginBottom: 4,
+  },
+  list_item: {
+    flexDirection: "row" as const,
+    alignItems: "flex-start" as const,
+  },
+  bullet_list_icon: {
+    color: "#4F46E5",
+    fontSize: 15,
+    marginRight: 6,
+    marginTop: 2,
+  },
+  code_inline: {
+    backgroundColor: "#F1F5F9",
+    color: "#4F46E5",
+    borderRadius: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    fontSize: 13,
+  },
+  fence: {
+    backgroundColor: "#0F172A",
+    borderRadius: 10,
+    padding: 12,
+    marginVertical: 8,
+  },
+  code_block: {
+    backgroundColor: "#0F172A",
+    color: "#F8FAFC",
+    borderRadius: 10,
+    padding: 12,
+    fontSize: 13,
+  },
+  blockquote: {
+    backgroundColor: "#F8FAFC",
+    borderLeftColor: "#4F46E5",
+    borderLeftWidth: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginVertical: 8,
+    borderRadius: 4,
+  },
+  hr: {
+    backgroundColor: "#E2E8F0",
+    height: 1,
+    marginVertical: 14,
+  },
+  table: {
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    borderRadius: 8,
+    marginVertical: 10,
+  },
+  tr: {
+    borderBottomWidth: 1,
+    borderColor: "#E2E8F0",
+    flexDirection: "row" as const,
+  },
+  th: {
+    padding: 8,
+    backgroundColor: "#F8FAFC",
+    fontWeight: "700" as const,
+  },
+  td: {
+    padding: 8,
+  },
 };
 
 export default function CloudVaultManager() {
@@ -117,6 +199,7 @@ export default function CloudVaultManager() {
   const [sortBy, setSortBy] = useState<"date" | "size">("date");
   const [categoryFilter, setCategoryFilter] = useState<"all" | "raw" | "tracker">("all");
   const [selectedNote, setSelectedNote] = useState<CloudNote | null>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (!user?.uid) {
@@ -251,6 +334,13 @@ export default function CloudVaultManager() {
               <Text style={styles.heroSubtitle}>
                 Complete chronological tracker of every PDF, document, and structural text node you have explicitly injected into our Cloud infrastructure. Total control over your raw data arrays.
               </Text>
+              <TouchableOpacity
+                style={styles.uploadVaultBtn}
+                onPress={() => navigation.navigate("RawNotes")}
+              >
+                <Feather name="upload-cloud" size={16} color="#FFFFFF" />
+                <Text style={styles.uploadVaultBtnText}>Upload New Document</Text>
+              </TouchableOpacity>
             </View>
 
             {/* Metrics */}
@@ -462,18 +552,19 @@ export default function CloudVaultManager() {
       {/* Payload Viewer Modal */}
       <Modal visible={!!selectedNote} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSelectedNote(null)}>
         <View style={{ flex: 1, backgroundColor: "#FDFCFB", paddingTop: Platform.OS === 'ios' ? 0 : insets.top }}>
+          {/* Modal Header */}
           <View style={styles.modalHeader}>
             <View style={styles.modalHeaderLeft}>
               <View style={[styles.nodeIconBox, selectedNote?.type === "file" ? { backgroundColor: "#EEF2FF" } : { backgroundColor: "#ECFDF5" }]}>
-                <Feather name="file-text" size={20} color={selectedNote?.type === "file" ? "#4F46E5" : "#059669"} />
+                <Feather name={selectedNote?.type === "file" ? "file-text" : "edit-3"} size={20} color={selectedNote?.type === "file" ? "#4F46E5" : "#059669"} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.modalTitle} numberOfLines={1}>
                   {formatNoteTitle(selectedNote?.title || "")}
                 </Text>
-                <View style={{}}>
-                  <Feather name="hash" size={10} color="#94A3B8" />
-                  <Text style={{}}>{selectedNote?.subject}</Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                  <Feather name="hash" size={11} color="#94A3B8" />
+                  <Text style={{ fontSize: 11, fontWeight: "600", color: "#64748B", textTransform: "uppercase" }}>{selectedNote?.subject}</Text>
                 </View>
               </View>
             </View>
@@ -482,33 +573,98 @@ export default function CloudVaultManager() {
             </Pressable>
           </View>
 
+          {/* Action Toolbar */}
+          <View style={styles.modalToolbar}>
+            {selectedNote?.fileUrl ? (
+              <TouchableOpacity
+                onPress={() => {
+                  Haptics.impactAsync();
+                  Linking.openURL(selectedNote.fileUrl!);
+                }}
+                style={styles.toolbarBtn}
+              >
+                <Feather name="external-link" size={13} color="#4F46E5" />
+                <Text style={[styles.toolbarBtnText, { color: "#4F46E5" }]}>Original File</Text>
+              </TouchableOpacity>
+            ) : null}
+
+            <TouchableOpacity
+              onPress={() => {
+                const md = getMarkdownContent(selectedNote?.content || "");
+                Clipboard.setString(md);
+                Haptics.notificationAsync();
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+              }}
+              style={styles.toolbarBtn}
+            >
+              <Feather name={copied ? "check" : "copy"} size={13} color={copied ? "#059669" : "#334155"} />
+              <Text style={[styles.toolbarBtnText, copied && { color: "#059669" }]}>
+                {copied ? "Copied!" : "Copy Markdown"}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={async () => {
+                Haptics.impactAsync();
+                const md = getMarkdownContent(selectedNote?.content || "");
+                try {
+                  await Share.share({
+                    title: selectedNote?.title || "PrepAssist Note",
+                    message: `# ${selectedNote?.title || 'Notes'}
+
+${md}`,
+                  });
+                } catch (e) {
+                  console.error("Share error", e);
+                }
+              }}
+              style={styles.toolbarBtn}
+            >
+              <Feather name="share-2" size={13} color="#334155" />
+              <Text style={styles.toolbarBtnText}>Share</Text>
+            </TouchableOpacity>
+          </View>
+
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 40 }}>
-            {selectedNote?.type === "file" && selectedNote.fileUrl && !selectedNote.fileUrl.toLowerCase().includes(".docx") ? (
-              <View style={styles.pdfPlaceholder}>
-                <Feather name="external-link" size={32} color="#4F46E5" style={{ marginBottom: 12 }} />
-                <Text style={styles.pdfPlaceholderText}>This is a PDF blob.</Text>
-                <Pressable
+            {selectedNote?.jobId && selectedNote?.isExtracting ? (
+              <View style={{ marginBottom: 16 }}>
+                <ExtractionProgress jobId={selectedNote.jobId} colors={colors} />
+              </View>
+            ) : null}
+
+            {selectedNote?.fileUrl ? (
+              <View style={styles.sourceDocBanner}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1 }}>
+                  <View style={styles.sourceDocIconBox}>
+                    <Feather name="file" size={16} color="#4F46E5" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.sourceDocTitle} numberOfLines={1}>
+                      {selectedNote.title || "Attached Document"}
+                    </Text>
+                    {(selectedNote.fileSizeBytes || selectedNote.size) ? (
+                      <Text style={styles.sourceDocSize}>
+                        {formatBytes(selectedNote.fileSizeBytes || selectedNote.size || 0)} • Cloud Storage
+                      </Text>
+                    ) : null}
+                  </View>
+                </View>
+                <TouchableOpacity
                   onPress={() => Linking.openURL(selectedNote.fileUrl!)}
-                  style={styles.openPdfBtn}
+                  style={styles.sourceDocOpenBtn}
                 >
-                  <Text style={styles.openPdfBtnText}>Open Document</Text>
-                </Pressable>
+                  <Text style={styles.sourceDocOpenText}>View Document</Text>
+                  <Feather name="external-link" size={11} color="#4F46E5" />
+                </TouchableOpacity>
               </View>
-            ) : (
-              <View style={styles.markdownContainer}>
-                <Markdown
-                  style={{
-                    body: { fontSize: 15, lineHeight: 26, color: "#334155", },
-                    heading1: { fontSize: 24, color: "#0F172A", marginTop: 20, marginBottom: 12 },
-                    heading2: { fontSize: 20, color: "#0F172A", marginTop: 16, marginBottom: 10 },
-                    heading3: { fontSize: 18, color: "#0F172A", marginTop: 14, marginBottom: 8 },
-                    strong: { color: "#0F172A" },
-                  }}
-                >
-                  {selectedNote?.content || "No extracted content available."}
-                </Markdown>
-              </View>
-            )}
+            ) : null}
+
+            <View style={styles.markdownContainer}>
+              <Markdown style={vaultMdStyles}>
+                {getMarkdownContent(selectedNote?.content || "No extracted content available.")}
+              </Markdown>
+            </View>
           </ScrollView>
         </View>
       </Modal>
@@ -557,6 +713,22 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: "#64748B",
     lineHeight: 24,
+  },
+  uploadVaultBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: "#4F46E5",
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    borderRadius: 12,
+    marginTop: 16,
+  },
+  uploadVaultBtnText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "600",
   },
   metricsRow: {
     flexDirection: "row",
@@ -867,6 +1039,79 @@ const styles = StyleSheet.create({
     padding: 10,
     borderRadius: 10,
     backgroundColor: "#FEF2F2",
+  },
+  modalToolbar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    backgroundColor: "#F8FAFC",
+    borderBottomWidth: 1,
+    borderBottomColor: "#F1F5F9",
+    flexWrap: "wrap",
+  },
+  toolbarBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+  },
+  toolbarBtnText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#334155",
+  },
+  sourceDocBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: "#EEF2FF",
+    borderWidth: 1,
+    borderColor: "#E0E7FF",
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 16,
+    gap: 12,
+  },
+  sourceDocIconBox: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sourceDocTitle: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#1E293B",
+  },
+  sourceDocSize: {
+    fontSize: 11,
+    color: "#64748B",
+    marginTop: 2,
+  },
+  sourceDocOpenBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#C7D2FE",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  sourceDocOpenText: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: "#4F46E5",
   },
   modalHeader: {
     flexDirection: "row",

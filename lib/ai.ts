@@ -3,6 +3,7 @@ import { Platform } from "react-native";
 import * as LegacyFileSystem from 'react-native-fs';
 import { auth } from "./firebase";
 import { getFunctions, httpsCallable } from "firebase/functions";
+import { getMarkdownContent } from "./normalize-content";
 import { evaluateMainsAPI, extractQuizAPI_RN, extractQuizJSON_RN, notesExtractUrlAPI, processNewspaperAPI, API_BASE_URL, prepareFileForUpload, WEBSITE_BASE_URL, notesGenerateAPI } from "./api";
 
 import type { QuizQuestion } from "@/contexts/AppContext";
@@ -398,7 +399,8 @@ export async function notesExtractOcr(base64Image: string): Promise<string> {
     });
     if (!res.ok) throw new Error();
     const result = await res.json();
-    return result.text || result.extractedText || result.markdownContext || result.ocrText || "";
+    const rawText = result.text || result.extractedText || result.markdownContext || result.ocrText || "";
+    return getMarkdownContent(rawText);
   } catch (err: any) {
     throw new Error("We couldn't read the text from this image. Please try a clearer image.");
   }
@@ -444,7 +446,7 @@ export async function notesExtractDocument(fileInfo: { uri: string; name?: strin
       }
 
       const result = await res.json();
-      let extractedText = result.text || "";
+      let extractedText = getMarkdownContent(result.text || "");
 
       if (extractedText && extractedText.length > 400_000) {
         extractedText = extractedText.substring(0, 400_000);
@@ -461,7 +463,7 @@ export async function notesExtractDocument(fileInfo: { uri: string; name?: strin
       const res = await callApi<{ text: string; pages: number }>("/notes/extract-pdf", {
         pdfBase64: fileInfo.base64,
       });
-      let extractedText = res.text;
+      let extractedText = getMarkdownContent(res.text || "");
       if (extractedText && extractedText.length > 400_000) {
         extractedText = extractedText.substring(0, 400_000);
       }
@@ -475,7 +477,7 @@ export async function notesExtractDocument(fileInfo: { uri: string; name?: strin
 export async function notesExtractUrl(url: string, jobId?: string, noteId?: string): Promise<{ text: string; title?: string }> {
   try {
     const result = await notesExtractUrlAPI(url, jobId, noteId);
-    return { text: result.text, title: result.pageTitle };
+    return { text: getMarkdownContent(result.text || ""), title: result.pageTitle };
   } catch (err: any) {
     let msg = err.message || "We couldn't read the content from this URL. Please verify the link.";
     if (msg.length > 250) msg = msg.substring(0, 250) + "...";
@@ -484,13 +486,23 @@ export async function notesExtractUrl(url: string, jobId?: string, noteId?: stri
 }
 
 export async function processNewspaper(fileUrl: string, provider: string): Promise<{ results: Array<{ title: string; tags: string[]; content: string }> }> {
-  return await processNewspaperAPI(fileUrl, provider);
+  const data = await processNewspaperAPI(fileUrl, provider);
+  if (data && Array.isArray(data.results)) {
+    return {
+      ...data,
+      results: data.results.map((item: any) => ({
+        ...item,
+        content: getMarkdownContent(item.content || "")
+      }))
+    };
+  }
+  return data;
 }
 
 export async function notesGenerate(topic: string, subject?: string): Promise<{ text: string; title: string }> {
   try {
     const result = await notesGenerateAPI(topic, subject);
-    return { text: result.markdownContext || result.resultText || result.text || "", title: result.title || topic };
+    return { text: getMarkdownContent(result.markdownContext || result.resultText || result.text || ""), title: result.title || topic };
   } catch (err: any) {
     let msg = err.message || "We couldn't generate notes from this document. Please try again.";
     if (msg.length > 250) msg = msg.substring(0, 250) + "...";

@@ -3,6 +3,8 @@ import ReactNativeHapticFeedback from "react-native-haptic-feedback";
 const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") };
 import { Image } from "react-native";
 import * as ImagePicker from 'react-native-image-picker';
+import DocumentPicker from 'react-native-document-picker';
+import LinearGradient from 'react-native-linear-gradient';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import React, { useState } from "react";
 import * as FileSystem from 'react-native-fs';
@@ -27,6 +29,7 @@ import { evaluateMains } from "@/lib/ai";
 import { safeReadFileBase64 } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { CircularProgress } from "@/components/ui";
+import { usePipelineProgress } from "@/hooks/usePipelineProgress";
 import { auth, db } from "@/lib/firebase";
 import { doc, updateDoc, increment } from "firebase/firestore";
 
@@ -39,7 +42,7 @@ export default function EvaluateMainsScreen() {
   const { evaluations, addEvaluation } = useApp();
   const route = useRoute<any>();
   const { prefillQuestion, prefillPaper, topic } = route?.params || {};
-  const { profile, user } = useAuth();
+  const { profile, user, loading: authLoading } = useAuth();
 
   const [inputType, setInputType] = useState<"upload" | "text">("upload");
   const [question, setQuestion] = useState(
@@ -63,27 +66,61 @@ export default function EvaluateMainsScreen() {
   const [includeCurrentAffairs, setIncludeCurrentAffairs] = useState(true);
 
   const [imageUri, setImageUri] = useState<string | null>(null);
+  const [fileName, setFileName] = useState<string | null>(null);
+  const [fileSize, setFileSize] = useState<number | null>(null);
   const [imageBase64, setImageBase64] = useState<string | null>(null);
   const [imageMime, setImageMime] = useState<string>("image/jpeg");
   const [answerText, setAnswerText] = useState("");
   const [isEvaluating, setIsEvaluating] = useState(false);
-  const [simulatedProgress, setSimulatedProgress] = useState(0);
+
+  const handledSharedMainsUriRef = React.useRef<string | null>(null);
+
+  const isPdf =
+    imageMime === "application/pdf" ||
+    (fileName != null && fileName.toLowerCase().endsWith(".pdf")) ||
+    (imageUri != null && imageUri.toLowerCase().endsWith(".pdf"));
+
+  // Strict Authentication Guard — skip redirect during active evaluation
+  React.useEffect(() => {
+    if (!authLoading && !user && !isEvaluating) {
+      navigation.reset({
+        index: 0,
+        routes: [{ name: "Login" }],
+      });
+    }
+  }, [user, authLoading, navigation, isEvaluating]);
 
   React.useEffect(() => {
-    let interval: any;
-    if (isEvaluating) {
-      setSimulatedProgress(0);
-      interval = setInterval(() => {
-        setSimulatedProgress((p) => {
-          if (p >= 95) return 95;
-          return p + Math.random() * 5;
-        });
-      }, 500);
-    } else {
-      setSimulatedProgress(100);
+    if (route?.params?.sharedFile) {
+      const file = route.params.sharedFile;
+      if (file?.uri && handledSharedMainsUriRef.current !== file.uri) {
+        handledSharedMainsUriRef.current = file.uri;
+        setInputType("upload");
+        setImageUri(file.uri || null);
+        const name = file.name || (file.mimeType?.includes("pdf") ? "answer_copy.pdf" : "answer_copy.jpg");
+        setFileName(name);
+        setFileSize(file.size || null);
+        const mime = file.mimeType || (name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "image/jpeg");
+        setImageMime(mime);
+        if (route?.params?.prefillQuestion) {
+          setQuestion(route.params.prefillQuestion);
+        }
+        Haptics.impactAsync();
+        // User workflow: directly routes to this screen with the attached file.
+        // Execution ONLY occurs when the user enters the question and clicks "Run UPSC Evaluation".
+      }
     }
-    return () => clearInterval(interval);
-  }, [isEvaluating]);
+  }, [route?.params?.sharedFile, route?.params?.prefillQuestion]);
+
+  // MNC-Standard continuous time-calibrated progress
+  const {
+    progress: simulatedProgress,
+    elapsedSeconds,
+    isCompleting,
+    triggerSuccess: triggerProgressSuccess,
+  } = usePipelineProgress({
+    active: isEvaluating,
+  });
 
   const captureFromCamera = async () => {
     if (Platform.OS === "web") {
@@ -107,6 +144,8 @@ export default function EvaluateMainsScreen() {
     if (!result.didCancel && (result.assets && result.assets[0])) {
       const a = result.assets[0];
       setImageUri(a.uri || null);
+      setFileName(a.fileName || "camera_capture.jpg");
+      setFileSize(a.fileSize || null);
       setImageMime(a.type || "image/jpeg");
       Haptics.impactAsync();
     }
@@ -121,21 +160,60 @@ export default function EvaluateMainsScreen() {
     if (!result.didCancel && (result.assets && result.assets[0])) {
       const a = result.assets[0];
       setImageUri(a.uri || null);
+      setFileName(a.fileName || "gallery_photo.jpg");
+      setFileSize(a.fileSize || null);
       setImageMime(a.type || "image/jpeg");
+      Haptics.impactAsync();
     }
   };
 
-  const evaluateAnswer = async () => {
-    if (!question.trim()) {
-      Alert.alert("Question Required", "Please enter the topic or question.");
+  const pickDocument = async () => {
+    try {
+      const res = await DocumentPicker.pickSingle({
+        type: [DocumentPicker.types.pdf, DocumentPicker.types.images],
+      });
+      if (res?.uri) {
+        setInputType("upload");
+        setImageUri(res.uri);
+        const name = res.name || "answer_copy.pdf";
+        setFileName(name);
+        setFileSize(res.size || null);
+        setImageMime(res.type || (name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "image/jpeg"));
+        Haptics.impactAsync();
+      }
+    } catch (err) {
+      if (!DocumentPicker.isCancel(err)) {
+        console.warn("DocumentPicker error:", err);
+      }
+    }
+  };
+
+  const evaluateAnswer = async (imageOverride?: string, mimeOverride?: string, questionOverride?: string) => {
+    const activeQ = (questionOverride || question).trim();
+    if (!activeQ) {
+      Alert.alert(
+        "Question Required",
+        "Please enter the exact UPSC Mains question or topic focus before running evaluation.",
+        [{ text: "OK" }]
+      );
       return;
     }
-    if (inputType === "upload" && !imageUri) {
-      Alert.alert("Image Required", "Capture or upload your handwritten answer.");
+    const activeImg = imageOverride || imageUri;
+    const activeMime = mimeOverride || imageMime;
+    if (inputType === "upload" && !activeImg) {
+      Alert.alert(
+        "Answer Sheet Required",
+        "Please capture a photo, upload an image, or select a PDF copy of your handwritten answer.",
+        [{ text: "OK" }]
+      );
       return;
     }
     if (inputType === "text" && !answerText.trim()) {
-      Alert.alert("Answer Required", "Type your answer in the text box.");
+      Alert.alert(
+        "Typed Answer Required",
+        "Please type your essay/answer in the text box before evaluating.",
+        [{ text: "OK" }]
+      );
       return;
     }
 
@@ -154,28 +232,28 @@ export default function EvaluateMainsScreen() {
     setIsEvaluating(true);
     try {
       let b64 = "";
-      if (inputType === "upload" && imageUri) {
-        b64 = await safeReadFileBase64(imageUri);
+      if (inputType === "upload" && activeImg) {
+        b64 = await safeReadFileBase64(activeImg);
       }
 
       const paperVal = wordLimit >= 1000 ? "Essay" : "GS-2";
       const result = await evaluateMains(
         inputType === "upload"
           ? {
-            question: question.trim(),
+            question: activeQ,
             paper: paperVal,
             imageBase64: b64,
-            mimeType: imageMime,
+            mimeType: activeMime,
           }
           : {
-            question: question.trim(),
+            question: activeQ,
             paper: paperVal,
             answerText: answerText.trim(),
           }
       );
 
       const e = addEvaluation({
-        question: question.trim(),
+        question: activeQ,
         imageUri,
         paper: paperVal,
         wordCount: wordLimit,
@@ -186,9 +264,11 @@ export default function EvaluateMainsScreen() {
         modelAnswerHint: result.modelAnswerHint,
       });
 
+      triggerProgressSuccess();
       if (Platform.OS !== "web") {
         Haptics.notificationAsync();
       }
+      await new Promise((resolve) => setTimeout(resolve, 400));
 
       if (auth.currentUser) {
         await updateDoc(doc(db, "users", auth.currentUser.uid), {
@@ -324,11 +404,14 @@ export default function EvaluateMainsScreen() {
           <View style={{ gap: 24, marginTop: 24 }}>
             {/* Question Input */}
             <View>
-              <Text style={[styles.label, { color: colors.accent }]}>Topic / Question Focus</Text>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                <Text style={[styles.label, { color: colors.accent, marginBottom: 0 }]}>Topic / Question Focus *</Text>
+                <Text style={{ fontSize: 11, color: colors.mutedForeground, fontFamily: "Outfit-Medium" }}>REQUIRED FOR EVALUATION</Text>
+              </View>
               <TextInput
                 value={question}
                 onChangeText={setQuestion}
-                placeholder="Paste the exact UPSC Mains question..."
+                placeholder="Type or paste the exact UPSC Mains question..."
                 placeholderTextColor={colors.mutedForeground}
                 multiline
                 textAlignVertical="top"
@@ -336,11 +419,17 @@ export default function EvaluateMainsScreen() {
                   styles.inputArea,
                   {
                     backgroundColor: colors.background,
-                    borderColor: colors.border,
+                    borderColor: (!question.trim() && imageUri) ? colors.primary : colors.border,
+                    borderWidth: (!question.trim() && imageUri) ? 1.5 : 1,
                     color: colors.foreground,
                   },
                 ]}
               />
+              {!question.trim() && imageUri ? (
+                <Text style={{ fontSize: 12, color: colors.primary, marginTop: 4, fontFamily: "Outfit-Regular" }}>
+                  Please enter the question above before clicking Evaluate below.
+                </Text>
+              ) : null}
             </View>
 
             {/* Word Limits */}
@@ -421,34 +510,93 @@ export default function EvaluateMainsScreen() {
             {/* The Actual Input */}
             {inputType === "upload" ? (
               imageUri ? (
-                <View style={styles.imagePreviewWrap}>
-                  <Image source={{ uri: imageUri }} style={styles.imagePreview} resizeMode="contain" />
-                  <TouchableOpacity
-                    style={[styles.replaceBtn, { backgroundColor: colors.background }]}
-                    onPress={() => setImageUri(null)}
-                  >
-                    <Feather name="x" size={20} color={colors.foreground} />
-                  </TouchableOpacity>
-                </View>
+                isPdf ? (
+                  <View style={[styles.pdfPreviewCard, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                    <LinearGradient
+                      colors={["#EF4444", "#DC2626"]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={styles.pdfIconWrap}
+                    >
+                      <Feather name="file-text" size={24} color="#FFFFFF" />
+                    </LinearGradient>
+                    <View style={{ flex: 1, marginLeft: 12 }}>
+                      <Text style={[styles.pdfFileName, { color: colors.foreground }]} numberOfLines={1}>
+                        {fileName || "handwritten_answer.pdf"}
+                      </Text>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 }}>
+                        <View style={[styles.pdfBadge, { backgroundColor: "rgba(239, 68, 68, 0.12)" }]}>
+                          <Text style={[styles.pdfBadgeText, { color: "#EF4444" }]}>PDF ANSWER SHEET</Text>
+                        </View>
+                        {fileSize ? (
+                          <Text style={[styles.pdfFileSize, { color: colors.mutedForeground }]}>
+                            {(fileSize / (1024 * 1024)).toFixed(1)} MB
+                          </Text>
+                        ) : (
+                          <Text style={[styles.pdfFileSize, { color: colors.mutedForeground }]}>
+                            Ready to Evaluate
+                          </Text>
+                        )}
+                      </View>
+                    </View>
+                    <TouchableOpacity
+                      style={[styles.pdfRemoveBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+                      onPress={() => {
+                        setImageUri(null);
+                        setFileName(null);
+                        setFileSize(null);
+                        setImageMime("image/jpeg");
+                      }}
+                      hitSlop={8}
+                    >
+                      <Feather name="x" size={18} color={colors.mutedForeground} />
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <View style={styles.imagePreviewWrap}>
+                    <Image source={{ uri: imageUri }} style={styles.imagePreview} resizeMode="contain" />
+                    <TouchableOpacity
+                      style={[styles.replaceBtn, { backgroundColor: colors.background }]}
+                      onPress={() => {
+                        setImageUri(null);
+                        setFileName(null);
+                        setFileSize(null);
+                        setImageMime("image/jpeg");
+                      }}
+                    >
+                      <Feather name="x" size={20} color={colors.foreground} />
+                    </TouchableOpacity>
+                  </View>
+                )
               ) : (
                 <View style={[styles.uploadBox, { borderColor: colors.border, backgroundColor: colors.background }]}>
-                  <Feather name="file-text" size={48} color={colors.muted} style={{ marginBottom: 16 }} />
-                  <Text style={[styles.uploadBoxTitle, { color: colors.accent }]}>Capture Handwriting</Text>
+                  <Feather name="file-text" size={44} color={colors.mutedForeground} style={{ marginBottom: 12 }} />
+                  <Text style={[styles.uploadBoxTitle, { color: colors.accent }]}>Upload Handwritten Answer</Text>
+                  <Text style={[styles.uploadBoxSubtitle, { color: colors.mutedForeground }]}>
+                    Photo or scanned PDF of your written answer sheet
+                  </Text>
 
-                  <View style={{ flexDirection: "row", gap: 12, marginTop: 16 }}>
+                  <View style={{ flexDirection: "row", gap: 10, marginTop: 16 }}>
                     <TouchableOpacity
                       onPress={captureFromCamera}
                       style={[styles.captureBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
                     >
-                      <Feather name="camera" size={20} color={colors.primary} />
+                      <Feather name="camera" size={18} color={colors.primary} />
                       <Text style={[styles.captureBtnText, { color: colors.foreground }]}>Camera</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       onPress={pickFromLibrary}
                       style={[styles.captureBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
                     >
-                      <Feather name="image" size={20} color={colors.accent} />
+                      <Feather name="image" size={18} color={colors.accent} />
                       <Text style={[styles.captureBtnText, { color: colors.foreground }]}>Gallery</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={pickDocument}
+                      style={[styles.captureBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+                    >
+                      <Feather name="file-text" size={18} color="#7C3AED" />
+                      <Text style={[styles.captureBtnText, { color: colors.foreground }]}>PDF / File</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -474,20 +622,22 @@ export default function EvaluateMainsScreen() {
 
             {/* Run Evaluation Button */}
             <TouchableOpacity
-              onPress={evaluateAnswer}
+              onPress={() => evaluateAnswer()}
               disabled={isEvaluating}
               style={[
                 styles.evalBtn,
                 { backgroundColor: colors.foreground },
-                isEvaluating && { opacity: 0.7 },
+                isEvaluating && { opacity: 0.85 },
               ]}
             >
               {isEvaluating ? (
                 <>
-                  <View style={{ marginVertical: 10, alignItems: 'center' }}>
-                    <CircularProgress progress={simulatedProgress} size={35} />
+                  <View style={{ marginVertical: 8, alignItems: 'center' }}>
+                    <CircularProgress progress={simulatedProgress} size={30} color={colors.background} />
                   </View>
-                  <Text style={[styles.evalBtnText, { color: colors.background }]}>Deep Scanning Vault...</Text>
+                  <Text style={[styles.evalBtnText, { color: colors.background }]}>
+                    Evaluating Answer ({Math.round(simulatedProgress)}%)... Please wait
+                  </Text>
                 </>
               ) : (
                 <>
@@ -696,18 +846,76 @@ const styles = StyleSheet.create({
   },
   uploadBoxTitle: {
     fontSize: 18,
+    fontWeight: "700",
+    fontFamily: "Outfit-Bold",
+  },
+  uploadBoxSubtitle: {
+    fontSize: 13,
+    fontFamily: "Outfit-Regular",
+    marginTop: 4,
+    textAlign: "center",
   },
   captureBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 16,
     borderWidth: 1,
   },
   captureBtnText: {
-    fontSize: 14,
+    fontSize: 13,
+    fontWeight: "600",
+    fontFamily: "Outfit-SemiBold",
+  },
+  pdfPreviewCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 18,
+    borderRadius: 20,
+    borderWidth: 1,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  pdfIconWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pdfFileName: {
+    fontSize: 15,
+    fontWeight: "700",
+    fontFamily: "Outfit-Bold",
+  },
+  pdfBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  pdfBadgeText: {
+    fontSize: 10,
+    fontWeight: "800",
+    fontFamily: "Outfit-Bold",
+    letterSpacing: 0.5,
+  },
+  pdfFileSize: {
+    fontSize: 12,
+    fontFamily: "Outfit-Regular",
+  },
+  pdfRemoveBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: 8,
   },
   imagePreviewWrap: {
     height: 380,

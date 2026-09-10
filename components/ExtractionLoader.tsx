@@ -9,16 +9,40 @@ interface ExtractionLoaderProps {
   size?: number;
 }
 
+function sanitizeStatusText(raw: string): string {
+  if (!raw) return "Extracting document content...";
+  const lower = raw.toLowerCase();
+
+  if (lower.includes("server cache") || lower.includes("cache hit") || lower.includes("cache instantly")) {
+    return "Notes ready!";
+  }
+  if (lower.includes("mammoth") || lower.includes("pymupdf") || lower.includes("ocr pipeline") || lower.includes("extracting raw text")) {
+    return "Reading document content...";
+  }
+  if (lower.includes("cloud vault")) {
+    return "Saving notes...";
+  }
+  if (lower.includes("ai engine") || lower.includes("partitioning")) {
+    return "Structuring study notes...";
+  }
+  if (lower.includes("extraction complete") || lower.includes("loaded formatted notes")) {
+    return "Notes ready!";
+  }
+  return raw;
+}
+
 export default function ExtractionLoader({
   statusText = "Extracting...",
   progress = 0,
   color = "#FFFFFF",
   size = 40
 }: ExtractionLoaderProps) {
+  const cleanText = sanitizeStatusText(statusText);
   const showPercentInside = size >= 36;
-  const displayStatusText = !showPercentInside && progress > 0
-    ? `${statusText} (${Math.round(progress)}%)`
-    : statusText;
+  const isDone = progress >= 100 || cleanText.includes("ready") || cleanText.includes("complete") || cleanText.endsWith("!");
+  const displayStatusText = !showPercentInside && progress > 0 && !isDone
+    ? `${cleanText} (${Math.round(progress)}%)`
+    : cleanText;
 
   return (
     <View style={styles.container}>

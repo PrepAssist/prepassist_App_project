@@ -10,35 +10,7 @@ export interface Flashcard {
   createdAt?: any;
 }
 
-export async function fetchFlashcards(language: "English" | "Hindi", limitCount: number = 10): Promise<Flashcard[]> {
-  try {
-    const q = query(
-      collection(db, "flashcards"),
-      where("language", "==", language),
-      limit(50)
-    );
-    const snap = await getDocs(q);
-    
-    const cards = snap.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data()
-    })) as Flashcard[];
-    
-    // Sort descending internally for stability
-    cards.sort((a, b) => {
-      const aTime = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
-      const bTime = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
-      return bTime - aTime;
-    });
-    
-    if (cards.length > 0) {
-      return cards.slice(0, limitCount);
-    }
-  } catch (error) {
-    console.error("Crash executing Flashcard fetching natively:", error);
-  }
-
-  // Fallback to gorgeous native demo cards if db is empty or failed
+export function getDefaultFlashcards(language: "English" | "Hindi"): Flashcard[] {
   return [
     {
       id: "f1",
@@ -72,6 +44,65 @@ export async function fetchFlashcards(language: "English" | "Hindi", limitCount:
       backText: language === "English"
         ? "The uninterrupted ocean span in the Southern Hemisphere between 40° and 50° latitudes allows westerly winds to blow with great force and constancy."
         : "दक्षिणी गोलार्ध में 40° और 50° अक्षांशों के बीच विशाल और निर्बाध महासागर का होना।",
+    },
+    {
+      id: "f4",
+      topic: "Economy",
+      language: language,
+      frontText: language === "English"
+        ? "What is the key objective of the Monetary Policy Committee (MPC) in India?"
+        : "भारत में मौद्रिक नीति समिति (MPC) का मुख्य उद्देश्य क्या है?",
+      backText: language === "English"
+        ? "To determine the policy repo rate required to achieve the inflation target of 4% (+/- 2%) while keeping in mind the objective of growth."
+        : "विकास के उद्देश्य को ध्यान में रखते हुए 4% (+/- 2%) के मुद्रास्फीति लक्ष्य को प्राप्त करने के लिए नीतिगत रेपो दर निर्धारित करना।",
+    },
+    {
+      id: "f5",
+      topic: "Environment",
+      language: language,
+      frontText: language === "English"
+        ? "Which Ramsar site in India is famous as the only floating national park in the world?"
+        : "भारत का कौन सा रामसर स्थल दुनिया के एकमात्र तैरते हुए राष्ट्रीय उद्यान के रूप में प्रसिद्ध है?",
+      backText: language === "English"
+        ? "Loktak Lake (Keibul Lamjao National Park) in Manipur, famous for floating phumdis and the endangered Sangai deer."
+        : "मणिपुर में लोकतक झील (केइबुल लामजाओ राष्ट्रीय उद्यान), जो तैरते हुए फुमदी और संगाई हिरण के लिए प्रसिद्ध है।",
     }
   ];
+}
+
+export async function fetchFlashcards(language: "English" | "Hindi", limitCount: number = 10): Promise<Flashcard[]> {
+  try {
+    const q = query(
+      collection(db, "flashcards"),
+      where("language", "==", language),
+      limit(50)
+    );
+    // Timeout to prevent stalling on slow network connections
+    const snap = await Promise.race([
+      getDocs(q),
+      new Promise<null>((res) => setTimeout(() => res(null), 2000))
+    ]);
+    
+    if (snap && snap.docs) {
+      const cards = snap.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      })) as Flashcard[];
+      
+      cards.sort((a, b) => {
+        const aTime = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
+        const bTime = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
+        return bTime - aTime;
+      });
+      
+      if (cards.length > 0) {
+        return cards.slice(0, limitCount);
+      }
+    }
+  } catch (error) {
+    console.warn("Flashcard network fetch fallback:", error);
+  }
+
+  // Fallback to instant native flashcards
+  return getDefaultFlashcards(language);
 }

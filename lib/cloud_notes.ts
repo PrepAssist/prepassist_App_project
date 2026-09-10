@@ -1,7 +1,9 @@
+import { getMarkdownContent } from "./normalize-content";
 import { collection, deleteDoc, doc, getDocs, query, where, setDoc, onSnapshot } from "firebase/firestore";
 import { deleteObject, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import * as FileSystem from 'react-native-fs';
 import { db, storage, auth } from "./firebase";
+import { API_BASE_URL } from "./api";
 
 export type NoteType = 'text' | 'file' | 'camera' | 'url';
 
@@ -16,6 +18,7 @@ export interface CloudNote {
   fileUrl?: string; 
   sourceUrl?: string; 
   size?: number;
+  fileSizeBytes?: number;
   tags?: string[]; 
   createdAt?: number;
   isStaged?: boolean; 
@@ -63,10 +66,12 @@ export const saveCloudNote = async (note: CloudNote): Promise<string> => {
     const noteId = note.id || "local_" + Date.now().toString(36);
     const token = await auth.currentUser?.getIdToken();
 
-    let API_BASE = "https://prepassist-extractor-848376794933.europe-west1.run.app";
+    let API_BASE = API_BASE_URL;
 
+    const sanitizedContent = getMarkdownContent(note.content || "");
     const payload = {
       ...note,
+      content: sanitizedContent,
       id: noteId,
       createdAt: note.createdAt || Date.now(),
     };

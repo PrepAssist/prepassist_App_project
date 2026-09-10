@@ -36,14 +36,6 @@ export default function ReelsCarousel() {
     return () => unsubscribe();
   }, []);
 
-  if (loading) {
-    return (
-      <View style={{ height: CARD_HEIGHT, justifyContent: 'center', alignItems: 'center' }}>
-        <ActivityIndicator color={colors.primary} />
-      </View>
-    );
-  }
-
   if (reels.length === 0) {
     return null;
   }

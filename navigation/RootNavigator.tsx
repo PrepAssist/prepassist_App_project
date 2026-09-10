@@ -63,7 +63,15 @@ export default function RootNavigator() {
   usePushNotifications();
 
   return (
-    <Stack.Navigator initialRouteName="Index" screenOptions={{ headerShown: false }}>
+    <Stack.Navigator
+      initialRouteName="Index"
+      screenOptions={{
+        headerShown: false,
+        gestureEnabled: true,
+        fullScreenGestureEnabled: true,
+        animation: "slide_from_right",
+      }}
+    >
       <Stack.Screen name="Index" component={IndexScreen} />
       <Stack.Screen name="Login" component={LoginScreen} />
       <Stack.Screen name="Onboarding" component={OnboardingScreen} />
@@ -72,7 +80,7 @@ export default function RootNavigator() {
       {/* Tabs */}
       <Stack.Screen name="Tabs" component={MainTabs} />
       
-      {/* Other Screens - gestureEnabled: false prevents accidental swipe-back on scroll screens */}
+      {/* Other Screens */}
       <Stack.Screen name="Account" component={AccountScreen} />
       <Stack.Screen name="AiMentor" component={AiMentorScreen} />
       <Stack.Screen name="AiPrelims" component={AiPrelimsScreen} />
@@ -103,7 +111,16 @@ export default function RootNavigator() {
       <Stack.Screen name="Upgrade" component={UpgradeScreen} />
       <Stack.Screen name="Version" component={VersionScreen} />
       <Stack.Screen name="WeakAreas" component={WeakAreasScreen} />
-      <Stack.Screen name="Xray" component={XrayScreen} />
+      <Stack.Screen
+        name="Xray"
+        component={XrayScreen}
+        options={{
+          gestureEnabled: true,
+          fullScreenGestureEnabled: true,
+          gestureDirection: "horizontal",
+          animation: "slide_from_right",
+        }}
+      />
       <Stack.Screen name="VaultChatSession" component={VaultChatSessionScreen} />
       <Stack.Screen name="MainsResultDetail" component={MainsResultDetailScreen} />
       <Stack.Screen name="ReelsFeed" component={ReelsFeedScreen} />

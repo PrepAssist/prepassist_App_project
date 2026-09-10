@@ -26,6 +26,10 @@ const safeStorage = {
 
   setItem: async (key: string, value: string): Promise<void> => {
     memoryStore.set(key, value);
+    // Guard against massive payloads (>200KB) causing native Java JNI OutOfMemoryError in AsyncStorageModule
+    if (typeof value === 'string' && value.length > 200 * 1024) {
+      return;
+    }
     try {
       if (rawAsyncStorage && rawAsyncStorage.setItem) {
         await rawAsyncStorage.setItem(key, value);

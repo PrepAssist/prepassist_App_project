@@ -2,7 +2,7 @@ import Feather from 'react-native-vector-icons/Feather';
 import ReactNativeHapticFeedback from "react-native-haptic-feedback";
 const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") };
 import { LinearGradient } from 'react-native-linear-gradient';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import React, { useState, useEffect } from "react";
 import {
   ActivityIndicator,
@@ -34,12 +34,120 @@ if (Platform.OS !== "web") {
   });
 }
 
+export interface UserFriendlyError {
+  title: string;
+  message: string;
+  action?: "forgot" | "retry" | "email";
+}
+
+function toUserFriendlyError(raw: string): UserFriendlyError {
+  const lower = raw.toLowerCase();
+
+  if (
+    lower.includes("missing id_token") ||
+    lower.includes("sign_in_error") ||
+    lower.includes("developer_error") ||
+    lower.includes("code: 10") ||
+    lower.includes("missing token")
+  ) {
+    return {
+      title: "Google Sign-In Unavailable",
+      message: "We couldn't connect with your Google Account right now. Please log in using your email and password below.",
+      action: "email",
+    };
+  }
+
+  if (lower.includes("network") || lower.includes("connection") || lower.includes("offline")) {
+    return {
+      title: "Connection Problem",
+      message: "Unable to reach PrepAssist. Please check your internet connection and try again.",
+      action: "retry",
+    };
+  }
+
+  if (lower.includes("play services")) {
+    return {
+      title: "Google Play Services Required",
+      message: "Please update Google Play Services on your device to continue with Google Sign-In.",
+    };
+  }
+
+  if (
+    lower.includes("wrong-password") ||
+    lower.includes("invalid-credential") ||
+    lower.includes("incorrect email or password") ||
+    lower.includes("incorrect password") ||
+    lower.includes("user-not-found")
+  ) {
+    return {
+      title: "Incorrect Credentials",
+      message: "The email or password you entered didn't match our records. Please verify your details or reset your password.",
+      action: "forgot",
+    };
+  }
+
+  if (lower.includes("already in use") || lower.includes("already-in-use") || lower.includes("already registered")) {
+    return {
+      title: "Account Already Exists",
+      message: "An account is already registered with this email address. Please switch to Sign In.",
+    };
+  }
+
+  if (lower.includes("too-many-requests") || lower.includes("too many")) {
+    return {
+      title: "Too Many Attempts",
+      message: "For your account's protection, access is temporarily locked. Please wait a few moments before trying again.",
+    };
+  }
+
+  if (lower.includes("apple sign-in is only supported") || lower.includes("apple sign-in requires")) {
+    return {
+      title: "Apple Sign-In Notice",
+      message: "Apple Sign-In is only available on physical iOS devices.",
+    };
+  }
+
+  if (lower.includes("not configured")) {
+    return {
+      title: "Sign-In Method Unavailable",
+      message: "This sign-in option is currently unavailable. Please sign in with your email and password.",
+    };
+  }
+
+  if (lower.includes("valid email") || lower.includes("badly formatted")) {
+    return {
+      title: "Invalid Email Address",
+      message: "Please enter a valid email address (e.g. name@example.com).",
+    };
+  }
+
+  if (lower.includes("password") && (lower.includes("character") || lower.includes("uppercase") || lower.includes("match"))) {
+    return {
+      title: "Password Requirements",
+      message: raw,
+    };
+  }
+
+  const cleanMsg = raw
+    .replace(/^Code:\s*[^|]+\|\s*Msg:\s*/i, "")
+    .replace(/Firebase:\s*Error\s*\(.*?\)\.?/i, "")
+    .replace(/auth\/[a-z-]+/i, "")
+    .trim();
+
+  return {
+    title: "Sign In Assistance",
+    message: cleanMsg.length > 5 ? cleanMsg : "We couldn't sign you in. Please check your credentials or try again.",
+  };
+}
+
 export default function LoginScreen() {
   const colors = useColors();
   const systemScheme = useColorScheme();
   const { signIn, signUp, signInWithGoogleIdToken, signInWithApple, resetPassword } = useAuth();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
+  const route = useRoute<any>();
+  const hasPendingShare = !!route?.params?.pendingShare;
 
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   const [name, setName] = useState("");
@@ -50,22 +158,55 @@ export default function LoginScreen() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [errorState, setErrorState] = useState<UserFriendlyError | null>(null);
+
+  const setError = (err: string | UserFriendlyError | null) => {
+    if (!err) {
+      setErrorState(null);
+      return;
+    }
+    if (typeof err === "object") {
+      setErrorState(err);
+      return;
+    }
+    if (typeof err === "string") {
+      if (!err.trim()) {
+        setErrorState(null);
+        return;
+      }
+      setErrorState(toUserFriendlyError(err));
+    }
+  };
   const [signedUpOk, setSignedUpOk] = useState(false);
 
 
 
   const handleGoogleSignIn = async () => {
     if (!GoogleSignin) {
-      setError("Google Sign-In is not configured.");
+      setError({
+        title: "Google Sign-In Unavailable",
+        message: "Google Sign-In is not supported on this device. Please sign in with your email and password.",
+        action: "email",
+      });
       return;
     }
     try {
       setLoading(true);
       setError("");
-      await GoogleSignin.hasPlayServices();
+      await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
       const userInfo: any = await GoogleSignin.signIn();
-      const idToken = userInfo?.data?.idToken || userInfo?.idToken;
+      let idToken = userInfo?.data?.idToken || userInfo?.idToken;
+
+      // Fallback: If idToken is not in the primary sign-in payload, retrieve from getTokens()
+      if (!idToken) {
+        try {
+          const tokens = await GoogleSignin.getTokens();
+          idToken = tokens?.idToken;
+        } catch (tokenErr) {
+          console.warn("Could not retrieve tokens from GoogleSignin.getTokens:", tokenErr);
+        }
+      }
+
       if (idToken) {
         const err = await signInWithGoogleIdToken(idToken);
         if (err) {
@@ -74,13 +215,30 @@ export default function LoginScreen() {
           navigation.replace("Tabs" as any);
         }
       } else {
-        setError("Google Sign-In Error: Missing id_token");
+        setError({
+          title: "Google Sign-In Issue",
+          message: "We couldn't connect with your Google Account right now. Please try again or log in with your email and password below.",
+          action: "email",
+        });
       }
     } catch (error: any) {
-      if (error?.code === statusCodes.SIGN_IN_CANCELLED || error?.code === '12501' || error?.code === statusCodes.IN_PROGRESS) {
-        console.log("Google Sign-In cancelled or in progress");
+      if (
+        error?.code === statusCodes.SIGN_IN_CANCELLED ||
+        error?.code === '12501' ||
+        error?.code === statusCodes.IN_PROGRESS
+      ) {
+        console.log("Google Sign-In cancelled by user or in progress");
+      } else if (error?.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+        setError({
+          title: "Google Play Services Required",
+          message: "Please ensure Google Play Services is up-to-date on your device to sign in with Google.",
+        });
       } else {
-        setError(`Code: ${error?.code || 'SIGN_IN_ERROR'} | Msg: ${error?.message || error}`);
+        setError({
+          title: "Google Sign-In Issue",
+          message: "Unable to complete Google Sign-In at this moment. Please try again or use your email and password below.",
+          action: "email",
+        });
       }
     } finally {
       setLoading(false);
@@ -93,7 +251,7 @@ export default function LoginScreen() {
       setError("");
 
       if (Platform.OS !== "ios" || !appleAuth.isSupported) {
-        setError("Apple Sign-In is only supported on Apple iOS devices.");
+        setError({ title: "Apple Sign-In Notice", message: "Apple Sign-In is only available on Apple iOS devices.", action: "email" });
         return;
       }
 
@@ -125,15 +283,15 @@ export default function LoginScreen() {
           navigation.replace("Tabs" as any);
         }
       } else {
-        setError("Apple Sign-In failed: Unauthorized credential state.");
+        setError({ title: "Apple Sign-In Failed", message: "We were unable to verify your Apple credentials. Please try again.", action: "retry" });
       }
     } catch (error: any) {
       if (error?.code === appleAuth.Error.CANCELED) {
         console.log("User canceled Apple Sign-In");
       } else if (error?.code === 1000 || error?.message?.includes('1000')) {
-        setError("Apple Sign-In requires a real iPhone device. It does not work on the iOS Simulator.");
+        setError({ title: "Device Requirement", message: "Apple Sign-In requires a physical iPhone device.", action: "email" });
       } else {
-        setError(`Apple Sign-In Error: ${error?.message || error}`);
+        setError({ title: "Apple Sign-In Issue", message: "Unable to complete Apple Sign-In at this time. Please try again or use your email.", action: "email" });
       }
     } finally {
       setLoading(false);
@@ -302,6 +460,25 @@ export default function LoginScreen() {
             </View>
           )}
 
+          {hasPendingShare && (
+            <View style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 8,
+              backgroundColor: "rgba(234, 88, 12, 0.1)",
+              borderColor: "rgba(234, 88, 12, 0.25)",
+              borderWidth: 1,
+              borderRadius: 12,
+              padding: 10,
+              marginBottom: 16,
+            }}>
+              <Feather name="share-2" size={16} color="#EA580C" />
+              <Text style={{ flex: 1, fontSize: 12, color: colors.foreground, fontFamily: "Outfit-Medium" }}>
+                Shared item received. Sign in to choose where to upload and analyze it.
+              </Text>
+            </View>
+          )}
+
           <Text style={[s.title, { color: colors.foreground }]}>
             {mode === "signin" ? "Welcome back" : mode === "signup" ? "Join PrepAssist" : "Reset Password"}
           </Text>
@@ -407,11 +584,37 @@ export default function LoginScreen() {
             </View>
           )}
 
-          {/* Error */}
-          {error ? (
-            <View style={[s.errorBox, { backgroundColor: "#DC2626" + "12" }]}>
-              <Feather name="alert-circle" size={14} color="#DC2626" />
-              <Text style={s.errorText}>{error}</Text>
+          {/* User-Perspective Error Representation Card */}
+          {errorState ? (
+            <View style={s.userErrorCard}>
+              <View style={s.userErrorTop}>
+                <View style={s.userErrorIconCircle}>
+                  <Feather name="alert-circle" size={15} color="#DC2626" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.userErrorTitle}>{errorState.title}</Text>
+                  <Text style={s.userErrorMessage}>{errorState.message}</Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => setErrorState(null)}
+                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                  style={s.userErrorCloseBtn}
+                >
+                  <Feather name="x" size={13} color="#991B1B" />
+                </TouchableOpacity>
+              </View>
+
+              {errorState.action === "forgot" && (
+                <TouchableOpacity
+                  style={s.userErrorActionBtn}
+                  onPress={() => {
+                    setErrorState(null);
+                    setMode("forgot");
+                  }}
+                >
+                  <Text style={s.userErrorActionText}>Reset your password →</Text>
+                </TouchableOpacity>
+              )}
             </View>
           ) : null}
 
@@ -534,6 +737,58 @@ const s = StyleSheet.create({
     padding: 10,
   },
   errorText: { fontSize: 13, color: "#DC2626", flex: 1 },
+  userErrorCard: {
+    backgroundColor: "#FEF2F2",
+    borderWidth: 1,
+    borderColor: "#FECACA",
+    borderRadius: 12,
+    padding: 12,
+    marginVertical: 4,
+  },
+  userErrorTop: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+  },
+  userErrorIconCircle: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: "#FEE2E2",
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 1,
+  },
+  userErrorTitle: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#991B1B",
+    marginBottom: 2,
+  },
+  userErrorMessage: {
+    fontSize: 12,
+    color: "#B91C1C",
+    lineHeight: 18,
+  },
+  userErrorCloseBtn: {
+    padding: 4,
+    borderRadius: 6,
+    backgroundColor: "#FEE2E2",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  userErrorActionBtn: {
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "#FECACA",
+    alignSelf: "flex-start",
+  },
+  userErrorActionText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#DC2626",
+  },
   btn: {
     height: 56,
     borderRadius: 14,
