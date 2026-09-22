@@ -2,11 +2,16 @@ package com.native_app
 
 import android.app.Activity
 import android.content.ContentResolver
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Log
+import androidx.core.content.FileProvider
 import com.facebook.react.bridge.*
 import com.facebook.react.modules.core.DeviceEventManagerModule
 import java.io.File
@@ -168,7 +173,29 @@ class ShareIntentModule(private val reactContext: ReactApplicationContext) : Rea
                 }
 
                 // 2. Check clipData (modern Android 10+ standard)
-                if (fileList.isEmpty() && intent.clipData != null) {
+                if (intent.clipData != null && detectedType == null) {
+                    val clipData = intent.clipData!!
+                    for (i in 0 until clipData.itemCount) {
+                        val item = clipData.getItemAt(i)
+                        val itemUri = item.uri
+                        if (itemUri != null && (itemUri.scheme == "http" || itemUri.scheme == "https")) {
+                            extractedUrl = itemUri.toString()
+                            detectedType = "link"
+                            break
+                        }
+                        val itemText = item.text?.toString()
+                        if (!itemText.isNullOrBlank()) {
+                            val urlMatcher = Pattern.compile("https?://[\\w\\-._~:/?#\\[\\]@!$&'()*+,;=%]+").matcher(itemText)
+                            if (urlMatcher.find()) {
+                                extractedUrl = urlMatcher.group(0).replace("[.,;:!)]+$".toRegex(), "")
+                                detectedType = "link"
+                                break
+                            }
+                        }
+                    }
+                }
+
+                if (fileList.isEmpty() && intent.clipData != null && detectedType != "link") {
                     val clipData = intent.clipData!!
                     for (i in 0 until clipData.itemCount) {
                         val itemUri = clipData.getItemAt(i).uri
@@ -179,7 +206,7 @@ class ShareIntentModule(private val reactContext: ReactApplicationContext) : Rea
                     }
                 }
 
-                if (fileList.isNotEmpty()) {
+                if (fileList.isNotEmpty() && detectedType != "link") {
                     val first = fileList[0]
                     detectedType = if (first.mimeType.startsWith("image/")) "image" else "document"
                 }
@@ -363,6 +390,111 @@ class ShareIntentModule(private val reactContext: ReactApplicationContext) : Rea
             currentActivity?.intent?.action = Intent.ACTION_MAIN
         } catch (e: Exception) {
             // ignore
+        }
+    }
+
+    @ReactMethod
+    fun savePdfToDownloads(base64Data: String, fileName: String, promise: Promise) {
+        try {
+            val bytes = android.util.Base64.decode(base64Data, android.util.Base64.DEFAULT)
+            var cleanFileName = fileName.trim()
+            if (!cleanFileName.endsWith(".pdf", ignoreCase = true)) {
+                cleanFileName += ".pdf"
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val contentValues = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, cleanFileName)
+                    put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
+                }
+
+                val resolver = reactContext.contentResolver
+                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues)
+                    ?: throw Exception("Could not create MediaStore entry in Downloads")
+
+                resolver.openOutputStream(uri)?.use { outputStream ->
+                    outputStream.write(bytes)
+                    outputStream.flush()
+                } ?: throw Exception("Could not open output stream for Downloads URI")
+
+                contentValues.clear()
+                contentValues.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                resolver.update(uri, contentValues, null, null)
+
+                Log.d(TAG, "Successfully saved PDF to MediaStore.Downloads: $uri")
+                val result = Arguments.createMap().apply {
+                    putString("uri", uri.toString())
+                    putString("path", Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath + "/" + cleanFileName)
+                    putString("name", cleanFileName)
+                    putBoolean("success", true)
+                }
+                promise.resolve(result)
+            } else {
+                val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                if (!downloadsDir.exists()) {
+                    downloadsDir.mkdirs()
+                }
+                val destFile = File(downloadsDir, cleanFileName)
+                FileOutputStream(destFile).use { output ->
+                    output.write(bytes)
+                    output.flush()
+                }
+                android.media.MediaScannerConnection.scanFile(
+                    reactContext.applicationContext,
+                    arrayOf(destFile.absolutePath),
+                    arrayOf("application/pdf"),
+                    null
+                )
+                Log.d(TAG, "Successfully saved PDF to legacy Downloads: ${destFile.absolutePath}")
+                val result = Arguments.createMap().apply {
+                    putString("uri", Uri.fromFile(destFile).toString())
+                    putString("path", destFile.absolutePath)
+                    putString("name", cleanFileName)
+                    putBoolean("success", true)
+                }
+                promise.resolve(result)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error in savePdfToDownloads", e)
+            promise.reject("SAVE_PDF_ERROR", e.message, e)
+        }
+    }
+
+    @ReactMethod
+    fun openPdf(uriOrPath: String, title: String?, promise: Promise) {
+        try {
+            val activity = currentActivity ?: throw Exception("Activity not available")
+            val targetUri: Uri = if (uriOrPath.startsWith("content://")) {
+                Uri.parse(uriOrPath)
+            } else {
+                val cleanPath = uriOrPath.replace("file://", "")
+                val file = File(cleanPath)
+                if (!file.exists()) {
+                    throw Exception("File does not exist at: $cleanPath")
+                }
+                FileProvider.getUriForFile(
+                    activity,
+                    "${activity.packageName}.provider",
+                    file
+                )
+            }
+
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(targetUri, "application/pdf")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+
+            val chooser = Intent.createChooser(intent, title ?: "Open PDF Document").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            activity.startActivity(chooser)
+            promise.resolve(true)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error opening PDF", e)
+            promise.reject("OPEN_PDF_ERROR", e.message, e)
         }
     }
 

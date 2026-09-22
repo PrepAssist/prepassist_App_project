@@ -1,14 +1,14 @@
-import React from "react";
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Platform } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import React from 'react';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Feather from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
-import { auth } from "@/lib/firebase";
-import { useColors } from "@/hooks/useColors";
-import { useAuth } from "@/contexts/AuthContext";
-import ReactNativeHapticFeedback from "react-native-haptic-feedback";
-const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") };
-import { BlurView } from '@react-native-community/blur';
+import { auth } from '@/lib/firebase';
+import { useColors } from '@/hooks/useColors';
+import { useAuth } from '@/contexts/AuthContext';
+import { APP_VERSION } from '@/constants/version';
+import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
+const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger('impactLight'), notificationAsync: () => ReactNativeHapticFeedback.trigger('notificationSuccess'), selectionAsync: () => ReactNativeHapticFeedback.trigger('selection') };
 
 export default function MoreScreen() {
   const colors = useColors();
@@ -30,22 +30,22 @@ export default function MoreScreen() {
       style={[
         styles.listItem,
         {
-          backgroundColor: highlight ? "rgba(79, 70, 229, 0.1)" : colors.card,
-          borderColor: highlight ? "rgba(79, 70, 229, 0.3)" : colors.border
-        }
+          backgroundColor: highlight ? 'rgba(79, 70, 229, 0.1)' : colors.card,
+          borderColor: highlight ? 'rgba(79, 70, 229, 0.3)' : colors.border,
+        },
       ]}
       onPress={() => handleAction(route)}
     >
       <View style={[
         styles.iconWrap,
-        { backgroundColor: danger ? "rgba(239,68,68,0.1)" : highlight ? "rgba(79, 70, 229, 0.2)" : colors.background }
+        { backgroundColor: danger ? 'rgba(239,68,68,0.1)' : highlight ? 'rgba(79, 70, 229, 0.2)' : colors.background },
       ]}>
-        <Feather name={icon} size={20} color={danger ? "#EF4444" : highlight ? "#4F46E5" : colors.primary} />
+        <Feather name={icon} size={20} color={danger ? '#EF4444' : highlight ? '#4F46E5' : colors.primary} />
       </View>
       <View style={styles.listTextWrap}>
         <Text style={[
           styles.listTitle,
-          { color: danger ? "#EF4444" : highlight ? "#4F46E5" : colors.foreground }
+          { color: danger ? '#EF4444' : highlight ? '#4F46E5' : colors.foreground },
         ]}>{title}</Text>
         {subtitle && <Text style={[styles.listSubtitle, { color: colors.mutedForeground }]}>{subtitle}</Text>}
       </View>
@@ -54,7 +54,7 @@ export default function MoreScreen() {
   );
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={["top"]}>
+    <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={styles.header}>
         <Text style={[styles.headerTitle, { color: colors.foreground }]}>Ecosystem</Text>
       </View>
@@ -64,14 +64,14 @@ export default function MoreScreen() {
         {/* Profile Card */}
         <View style={[styles.profileCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.avatarWrap}>
-            <Text style={styles.avatarText}>{(profile?.fullName || user?.displayName || user?.email || "E")[0]?.toUpperCase()}</Text>
+            <Text style={styles.avatarText}>{(profile?.fullName || user?.displayName || user?.email || 'E')[0]?.toUpperCase()}</Text>
           </View>
           <View style={styles.profileInfo}>
             <Text style={[styles.profileName, { color: colors.foreground }]}>
-              {profile?.fullName || user?.displayName || "Explorer"}
+              {profile?.fullName || user?.displayName || 'Explorer'}
             </Text>
             <Text style={[styles.profileEmail, { color: colors.mutedForeground }]}>
-              {user?.email || "Terminal unlinked"}
+              {user?.email || 'Terminal unlinked'}
             </Text>
             <View style={styles.tierBadge}>
               <Feather name="cpu" size={12} color="#4F46E5" />
@@ -98,7 +98,7 @@ export default function MoreScreen() {
         <View style={styles.footerInfo}>
           <Feather name="shield" size={24} color={colors.mutedForeground} style={{ opacity: 0.3, marginBottom: 8 }} />
           <Text style={[styles.versionText, { color: colors.mutedForeground }]}>
-            Version {Platform.OS === 'ios' ? '1.0.8' : '1.1.8'}
+            Version {APP_VERSION}
           </Text>
           <Text style={[styles.versionText, { color: colors.mutedForeground }]}>Powered by PrepAssist</Text>
         </View>
@@ -124,8 +124,8 @@ const styles = StyleSheet.create({
     paddingBottom: 100,
   },
   profileCard: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     padding: 20,
     borderRadius: 24,
     borderWidth: 1,
@@ -135,13 +135,13 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: "#4F46E5",
-    alignItems: "center",
-    justifyContent: "center",
+    backgroundColor: '#4F46E5',
+    alignItems: 'center',
+    justifyContent: 'center',
     marginRight: 16,
   },
   avatarText: {
-    color: "#fff",
+    color: '#fff',
     fontSize: 24,
   },
   profileInfo: {
@@ -155,19 +155,19 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   tierBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(79, 70, 229, 0.1)",
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(79, 70, 229, 0.1)',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
-    alignSelf: "flex-start",
+    alignSelf: 'flex-start',
     marginTop: 8,
     gap: 4,
   },
   tierText: {
     fontSize: 10,
-    color: "#4F46E5",
+    color: '#4F46E5',
     letterSpacing: 0.5,
   },
   sectionHeader: {
@@ -178,8 +178,8 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   listItem: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     padding: 16,
     borderRadius: 20,
     borderWidth: 1,
@@ -189,8 +189,8 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
     marginRight: 16,
   },
   listTextWrap: {
@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   footerInfo: {
-    alignItems: "center",
+    alignItems: 'center',
     marginVertical: 32,
     gap: 4,
   },

@@ -1,63 +1,79 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback } from 'react';
 
 /**
  * Calculates continuous, sequence-wise progress based on elapsed seconds.
- * Increases smoothly without ever stalling or freezing on a single percentage.
+ * Increases smoothly and responsively across the full duration of AI/OCR document
+ * analysis without ever stalling, freezing, or prematurely clustering near 95%.
+ *
+ * Pacing targets:
+ *  - 0s - 2.5s: 0% -> 12% (responsive quick start on ingest)
+ *  - 2.5s - 15s: 12% -> 28% (~1.28%/s: OCR & layout parsing)
+ *  - 15s - 35s: 28% -> 52% (~1.20%/s: Entity & concept extraction)
+ *  - 35s - 65s: 52% -> 74% (~0.73%/s: Syllabus & knowledge graph mapping)
+ *  - 65s - 95s: 74% -> 88% (~0.47%/s: Multi-criteria matrix synthesis)
+ *  - 95s - 130s: 88% -> 94% (~0.17%/s: Verification & formatting)
+ *  - 130s - 180s: 94% -> 97% (~0.06%/s: Deep payload finalization)
+ *  - 180s+: asymptotic approach to 98.8% with continuous micro-ticks
  */
 export function calculateContinuousProgress(elapsedSeconds: number): number {
-  if (elapsedSeconds <= 0) return 0;
-  if (elapsedSeconds <= 5) {
-    // 0 -> 20% in first 5s (responsive initial start)
-    return Math.min(20, elapsedSeconds * 4.0);
+  if (elapsedSeconds <= 0) {return 0;}
+  if (elapsedSeconds <= 2.5) {
+    return (elapsedSeconds / 2.5) * 12;
   }
-  if (elapsedSeconds <= 18) {
-    // 20% -> 46% from 5s to 18s (~2% / sec)
-    return Math.min(46, 20 + (elapsedSeconds - 5) * 2.0);
+  if (elapsedSeconds <= 15) {
+    return 12 + ((elapsedSeconds - 2.5) / 12.5) * 16;
   }
-  if (elapsedSeconds <= 40) {
-    // 46% -> 68% from 18s to 40s (~1% / sec)
-    return Math.min(68, 46 + (elapsedSeconds - 18) * 1.0);
+  if (elapsedSeconds <= 35) {
+    return 28 + ((elapsedSeconds - 15) / 20) * 24;
   }
-  if (elapsedSeconds <= 75) {
-    // 68% -> 84% from 40s to 75s (~0.45% / sec)
-    return Math.min(84, 68 + (elapsedSeconds - 40) * 0.45);
+  if (elapsedSeconds <= 65) {
+    return 52 + ((elapsedSeconds - 35) / 30) * 22;
+  }
+  if (elapsedSeconds <= 95) {
+    return 74 + ((elapsedSeconds - 65) / 30) * 14;
   }
   if (elapsedSeconds <= 130) {
-    // 84% -> 94% from 75s to 130s (~0.18% / sec)
-    return Math.min(94, 84 + (elapsedSeconds - 75) * 0.18);
+    return 88 + ((elapsedSeconds - 95) / 35) * 6;
   }
-  // Beyond 130s: Smoothly creeps towards 98.5% so it constantly increments without freezing
-  const extra = elapsedSeconds - 130;
-  return Math.min(98.5, 94 + (1 - Math.exp(-extra / 45)) * 4.5);
+  if (elapsedSeconds <= 180) {
+    return 94 + ((elapsedSeconds - 130) / 50) * 3;
+  }
+  const extra = elapsedSeconds - 180;
+  return Math.min(98.8, 97 + (1 - Math.exp(-extra / 60)) * 1.8);
 }
 
 interface UsePipelineProgressOptions {
   active: boolean;
+  externalProgress?: number;
   onFinished?: () => void;
 }
 
-export function usePipelineProgress({ active, onFinished }: UsePipelineProgressOptions) {
+export function usePipelineProgress({ active, externalProgress, onFinished }: UsePipelineProgressOptions) {
   const [progress, setProgress] = useState(0);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [isCompleting, setIsCompleting] = useState(false);
   const intervalRef = useRef<any>(null);
   const startTimeRef = useRef<number | null>(null);
+  const maxReachedProgressRef = useRef<number>(0);
 
   useEffect(() => {
     if (active) {
       setProgress(0);
       setElapsedSeconds(0);
       setIsCompleting(false);
+      maxReachedProgressRef.current = 0;
       startTimeRef.current = Date.now();
 
       intervalRef.current = setInterval(() => {
-        if (!startTimeRef.current) return;
+        if (!startTimeRef.current) {return;}
         const now = Date.now();
         const elapsedSec = (now - startTimeRef.current) / 1000;
         setElapsedSeconds(Math.floor(elapsedSec));
-        const nextProgress = calculateContinuousProgress(elapsedSec);
-        setProgress(nextProgress);
-      }, 350);
+        const computed = calculateContinuousProgress(elapsedSec);
+        const blended = Math.max(computed, maxReachedProgressRef.current);
+        maxReachedProgressRef.current = blended;
+        setProgress(blended);
+      }, 200);
     } else {
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
@@ -66,6 +82,7 @@ export function usePipelineProgress({ active, onFinished }: UsePipelineProgressO
       setProgress(0);
       setElapsedSeconds(0);
       setIsCompleting(false);
+      maxReachedProgressRef.current = 0;
       startTimeRef.current = null;
     }
 
@@ -76,12 +93,23 @@ export function usePipelineProgress({ active, onFinished }: UsePipelineProgressO
     };
   }, [active]);
 
+  // If external Firestore progress arrives, blend it forward smoothly
+  useEffect(() => {
+    if (typeof externalProgress === 'number' && externalProgress > 0 && active) {
+      if (externalProgress > maxReachedProgressRef.current) {
+        maxReachedProgressRef.current = Math.min(99, externalProgress);
+        setProgress(maxReachedProgressRef.current);
+      }
+    }
+  }, [externalProgress, active]);
+
   const triggerSuccess = useCallback(() => {
     if (intervalRef.current) {
       clearInterval(intervalRef.current);
       intervalRef.current = null;
     }
     setIsCompleting(true);
+    maxReachedProgressRef.current = 100;
     setProgress(100);
     if (onFinished) {
       setTimeout(onFinished, 200);

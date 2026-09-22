@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -8,28 +8,27 @@ import {
   Modal,
   TextInput,
   Platform,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+} from 'react-native';
 import Feather from 'react-native-vector-icons/Feather';
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import ReactNativeHapticFeedback from "react-native-haptic-feedback";
-const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") };
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
+const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger('impactLight'), notificationAsync: () => ReactNativeHapticFeedback.trigger('notificationSuccess'), selectionAsync: () => ReactNativeHapticFeedback.trigger('selection') };
 
 
-import { useApp } from "@/contexts/AppContext";
+import { useApp } from '@/contexts/AppContext';
 import { useNavigation } from '@react-navigation/native';
-import { useColors } from "@/hooks/useColors";
-import { Card, Button, Pill, GradientButton } from "@/components/ui";
+import { useColors } from '@/hooks/useColors';
+import { Pill, GradientButton } from '@/components/ui';
 
-const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
+const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const MONTH_NAMES = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December"
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
 const AVAILABLE_COLORS = [
-  "#3B82F6", "#10B981", "#F59E0B", "#6366F1",
-  "#A855F7", "#14B8A6", "#F43F5E", "#06B6D4"
+  '#3B82F6', '#10B981', '#F59E0B', '#6366F1',
+  '#A855F7', '#14B8A6', '#F43F5E', '#06B6D4',
 ];
 
 const formatDateStr = (year: number, month: number, day: number) => {
@@ -48,8 +47,8 @@ export default function CalendarScreen() {
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [taskTitle, setTaskTitle] = useState("");
-  const [taskSubject, setTaskSubject] = useState("Polity");
+  const [taskTitle, setTaskTitle] = useState('');
+  const [taskSubject, setTaskSubject] = useState('Polity');
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
@@ -67,7 +66,7 @@ export default function CalendarScreen() {
   const totalCells = Math.ceil((firstDay + daysInMonth) / 7) * 7;
   const days = Array.from({ length: totalCells }, (_, i) => {
     const dayNumber = i - firstDay + 1;
-    if (dayNumber > 0 && dayNumber <= daysInMonth) return dayNumber;
+    if (dayNumber > 0 && dayNumber <= daysInMonth) {return dayNumber;}
     return null;
   });
 
@@ -76,7 +75,7 @@ export default function CalendarScreen() {
   }, [calendarTasks, selectedDateStr]);
 
   const saveTask = () => {
-    if (!taskTitle.trim()) return;
+    if (!taskTitle.trim()) {return;}
 
     // Assign a deterministic color based on subject length
     const color = AVAILABLE_COLORS[taskSubject.length % AVAILABLE_COLORS.length];
@@ -88,15 +87,14 @@ export default function CalendarScreen() {
       color,
     });
 
-    if (Platform.OS !== "web") Haptics.notificationAsync();
-    setTaskTitle("");
+    if (Platform.OS !== 'web') {Haptics.notificationAsync();}
+    setTaskTitle('');
     setIsModalOpen(false);
   };
 
   return (
     <View style={[s.root, { backgroundColor: colors.background, paddingTop: insets.top }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8 }}>
-        {Platform.OS !== 'ios' && (
         <TouchableOpacity
           onPress={() => {
             if (navigation?.canGoBack && navigation.canGoBack()) {
@@ -109,12 +107,11 @@ export default function CalendarScreen() {
         >
           <Feather name="arrow-left" size={20} color={colors.foreground} />
         </TouchableOpacity>
-        )}
       </View>
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 100 }} showsVerticalScrollIndicator={false}>
 
         <View style={s.header}>
-          <Pill label="Master Study Planner" icon="calendar" color={colors.primary} background={colors.primary + "1A"} />
+          <Pill label="Master Study Planner" icon="calendar" color={colors.primary} background={colors.primary + '1A'} />
           <Text style={[s.title, { color: colors.foreground }]}>
             Study <Text style={{ color: colors.primary }}>Calendar.</Text>
           </Text>
@@ -156,7 +153,7 @@ export default function CalendarScreen() {
             {/* Days */}
             <View style={s.daysGrid}>
               {days.map((d, i) => {
-                if (!d) return <View key={`empty-${i}`} style={s.dayCell} />;
+                if (!d) {return <View key={`empty-${i}`} style={s.dayCell} />;}
 
                 const dStr = formatDateStr(year, month, d);
                 const isSelected = dStr === selectedDateStr;
@@ -169,21 +166,21 @@ export default function CalendarScreen() {
                     key={dStr}
                     style={[
                       s.dayCell,
-                      isSelected && { backgroundColor: colors.primary + "15", borderRadius: 12 },
+                      isSelected && { backgroundColor: colors.primary + '15', borderRadius: 12 },
                     ]}
                     onPress={() => {
-                      if (Platform.OS !== "web") Haptics.selectionAsync();
+                      if (Platform.OS !== 'web') {Haptics.selectionAsync();}
                       setSelectedDateStr(dStr);
                     }}
                   >
                     <View style={[
                       s.dayNumBox,
                       isTodayStr && { backgroundColor: colors.primary },
-                      isSelected && !isTodayStr && { borderColor: colors.primary, borderWidth: 1 }
+                      isSelected && !isTodayStr && { borderColor: colors.primary, borderWidth: 1 },
                     ]}>
                       <Text style={[
                         s.dayText,
-                        { color: isTodayStr ? "#fff" : (isSelected ? colors.primary : colors.foreground) }
+                        { color: isTodayStr ? '#fff' : (isSelected ? colors.primary : colors.foreground) },
                       ]}>
                         {d}
                       </Text>
@@ -210,14 +207,14 @@ export default function CalendarScreen() {
           <View style={s.agendaHeader}>
             <View>
               <Text style={[s.agendaTitle, { color: colors.foreground }]}>
-                {selectedDateStr === formatDateStr(today.getFullYear(), today.getMonth(), today.getDate()) ? "Today's Agenda" : "Selected Agenda"}
+                {selectedDateStr === formatDateStr(today.getFullYear(), today.getMonth(), today.getDate()) ? "Today's Agenda" : 'Selected Agenda'}
               </Text>
               <Text style={[s.agendaSub, { color: colors.mutedForeground }]}>{selectedDateStr}</Text>
             </View>
             <TouchableOpacity
               style={[s.addBtn, { backgroundColor: colors.primary }]}
               onPress={() => {
-                if (Platform.OS !== "web") Haptics.impactAsync();
+                if (Platform.OS !== 'web') {Haptics.impactAsync();}
                 setIsModalOpen(true);
               }}
             >
@@ -253,7 +250,7 @@ export default function CalendarScreen() {
 
       {/* Add Task Modal */}
       <Modal visible={isModalOpen} animationType="slide" transparent>
-        <View style={[s.modalOverlay, { backgroundColor: "rgba(0,0,0,0.5)" }]}>
+        <View style={[s.modalOverlay, { backgroundColor: 'rgba(0,0,0,0.5)' }]}>
           <View style={[s.modalContent, { backgroundColor: colors.background, paddingBottom: insets.bottom + 20 }]}>
             <View style={[s.modalHeader, { borderBottomColor: colors.border }]}>
               <Text style={[s.modalTitle, { color: colors.foreground }]}>New Mission</Text>
@@ -274,7 +271,7 @@ export default function CalendarScreen() {
 
               <Text style={[s.inputLabel, { color: colors.foreground, marginTop: 16 }]}>Subject</Text>
               <View style={s.subjectRow}>
-                {["Polity", "Economy", "History", "Geography", ...customSubjects].slice(0, 8).map(sub => (
+                {['Polity', 'Economy', 'History', 'Geography', ...customSubjects].slice(0, 8).map(sub => (
                   <TouchableOpacity
                     key={sub}
                     onPress={() => setTaskSubject(sub)}
@@ -282,11 +279,11 @@ export default function CalendarScreen() {
                       s.subBadge,
                       {
                         backgroundColor: taskSubject === sub ? colors.primary : colors.card,
-                        borderColor: taskSubject === sub ? colors.primary : colors.border
-                      }
+                        borderColor: taskSubject === sub ? colors.primary : colors.border,
+                      },
                     ]}
                   >
-                    <Text style={[s.subBadgeText, { color: taskSubject === sub ? "#fff" : colors.mutedForeground }]}>
+                    <Text style={[s.subBadgeText, { color: taskSubject === sub ? '#fff' : colors.mutedForeground }]}>
                       {sub}
                     </Text>
                   </TouchableOpacity>
@@ -313,7 +310,7 @@ const s = StyleSheet.create({
   header: {
     padding: 20,
     paddingBottom: 10,
-    alignItems: "flex-start",
+    alignItems: 'flex-start',
   },
   title: {
     fontSize: 32,
@@ -330,12 +327,12 @@ const s = StyleSheet.create({
     margin: 20,
     borderRadius: 24,
     borderWidth: 1,
-    overflow: "hidden",
+    overflow: 'hidden',
   },
   calHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     padding: 16,
     borderBottomWidth: 1,
   },
@@ -346,8 +343,8 @@ const s = StyleSheet.create({
     fontSize: 14,
     },
   calControls: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
   },
   iconBtn: {
@@ -367,38 +364,38 @@ const s = StyleSheet.create({
     padding: 10,
   },
   weekRow: {
-    flexDirection: "row",
+    flexDirection: 'row',
     marginBottom: 8,
   },
   weekdayText: {
     flex: 1,
-    textAlign: "center",
+    textAlign: 'center',
     fontSize: 11,
-    textTransform: "uppercase",
+    textTransform: 'uppercase',
   },
   daysGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
+    flexDirection: 'row',
+    flexWrap: 'wrap',
   },
   dayCell: {
     width: `${100 / 7}%`,
     paddingVertical: 6,
-    alignItems: "center",
+    alignItems: 'center',
   },
   dayNumBox: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   dayText: {
     fontSize: 14,
     },
   dotsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 3,
     marginTop: 4,
   },
@@ -413,9 +410,9 @@ const s = StyleSheet.create({
     paddingTop: 10,
   },
   agendaHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: 16,
   },
   agendaTitle: {
@@ -426,24 +423,24 @@ const s = StyleSheet.create({
     marginTop: 2,
   },
   addBtn: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 16,
   },
   addBtnText: {
-    color: "#fff",
+    color: '#fff',
     fontSize: 13,
     },
   emptyState: {
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
     padding: 30,
     borderRadius: 20,
     borderWidth: 1,
-    borderStyle: "dashed",
+    borderStyle: 'dashed',
     gap: 10,
   },
   emptyText: {
@@ -451,15 +448,15 @@ const s = StyleSheet.create({
     },
 
   taskCard: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     borderRadius: 16,
     borderWidth: 1,
-    overflow: "hidden",
+    overflow: 'hidden',
   },
   taskColorBar: {
     width: 6,
-    height: "100%",
+    height: '100%',
   },
   taskContent: {
     flex: 1,
@@ -467,7 +464,7 @@ const s = StyleSheet.create({
   },
   taskSubject: {
     fontSize: 11,
-    textTransform: "uppercase",
+    textTransform: 'uppercase',
     marginBottom: 4,
   },
   taskTitle: {
@@ -479,17 +476,17 @@ const s = StyleSheet.create({
 
   modalOverlay: {
     flex: 1,
-    justifyContent: "flex-end",
+    justifyContent: 'flex-end',
   },
   modalContent: {
     borderTopLeftRadius: 32,
     borderTopRightRadius: 32,
-    minHeight: "70%",
+    minHeight: '70%',
   },
   modalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     padding: 20,
     borderBottomWidth: 1,
   },
@@ -508,8 +505,8 @@ const s = StyleSheet.create({
     fontSize: 15,
     },
   subjectRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
   subBadge: {

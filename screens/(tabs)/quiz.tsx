@@ -1,8 +1,8 @@
 import Feather from 'react-native-vector-icons/Feather';
-import ReactNativeHapticFeedback from "react-native-haptic-feedback";
-const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") };
+import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
+const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger('impactLight'), notificationAsync: () => ReactNativeHapticFeedback.trigger('notificationSuccess'), selectionAsync: () => ReactNativeHapticFeedback.trigger('selection') };
 import { useNavigation } from '@react-navigation/native';
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -14,24 +14,23 @@ import {
   Text,
   TextInput,
   View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   Button,
   Card,
   EmptyState,
   GradientButton,
-  Pill,
   ScreenHeader,
   SectionHeader,
-} from "@/components/ui";
-import { useApp, type QuizAttempt, type VaultDocument } from "@/contexts/AppContext";
-import { useColors } from "@/hooks/useColors";
-import { generateQuiz, pickRandomTopic } from "@/lib/ai";
-import { useAuth } from "@/contexts/AuthContext";
-import { auth, db } from "@/lib/firebase";
-import { doc, updateDoc, increment } from "firebase/firestore";
+} from '@/components/ui';
+import { useApp, type QuizAttempt, type VaultDocument } from '@/contexts/AppContext';
+import { useColors } from '@/hooks/useColors';
+import { generateQuiz, pickRandomTopic } from '@/lib/ai';
+import { useAuth } from '@/contexts/AuthContext';
+import { auth, db } from '@/lib/firebase';
+import { doc, updateDoc, increment } from 'firebase/firestore';
 
 function WeakAreaTeaser({
   quizzes,
@@ -72,8 +71,8 @@ function WeakAreaTeaser({
           {!hasWeak ? (
             <View
               style={{
-                flexDirection: "row",
-                alignItems: "center",
+                flexDirection: 'row',
+                alignItems: 'center',
                 gap: 10,
               }}
             >
@@ -82,9 +81,9 @@ function WeakAreaTeaser({
                   width: 36,
                   height: 36,
                   borderRadius: 12,
-                  backgroundColor: colors.success + "18",
-                  alignItems: "center",
-                  justifyContent: "center",
+                  backgroundColor: colors.success + '18',
+                  alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
                 <Feather name="award" size={16} color={colors.success} />
@@ -112,9 +111,9 @@ function WeakAreaTeaser({
                   <View key={s.topic}>
                     <View
                       style={{
-                        flexDirection: "row",
-                        justifyContent: "space-between",
-                        alignItems: "center",
+                        flexDirection: 'row',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
                         marginBottom: 5,
                       }}
                     >
@@ -142,14 +141,14 @@ function WeakAreaTeaser({
                       style={{
                         height: 5,
                         borderRadius: 999,
-                        backgroundColor: color + "22",
-                        overflow: "hidden",
+                        backgroundColor: color + '22',
+                        overflow: 'hidden',
                       }}
                     >
                       <View
                         style={{
                           width: `${s.accuracy}%`,
-                          height: "100%",
+                          height: '100%',
                           borderRadius: 999,
                           backgroundColor: color,
                         }}
@@ -166,14 +165,14 @@ function WeakAreaTeaser({
   );
 }
 
-const DAY_LABELS = ["M", "T", "W", "T", "F", "S", "S"];
+const DAY_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 const PRESET_TOPICS = [
-  { name: "Polity", icon: "shield" as const, color: "#4F39F6" },
-  { name: "History", icon: "book" as const, color: "#06B6D4" },
-  { name: "Geography", icon: "map" as const, color: "#F59E0B" },
-  { name: "Economy", icon: "trending-up" as const, color: "#EC4899" },
-  { name: "Environment", icon: "wind" as const, color: "#10B981" },
+  { name: 'Polity', icon: 'shield' as const, color: '#4F39F6' },
+  { name: 'History', icon: 'book' as const, color: '#06B6D4' },
+  { name: 'Geography', icon: 'map' as const, color: '#F59E0B' },
+  { name: 'Economy', icon: 'trending-up' as const, color: '#EC4899' },
+  { name: 'Environment', icon: 'wind' as const, color: '#10B981' },
 ];
 
 const COUNTS = [5, 10, 20];
@@ -182,11 +181,11 @@ export default function QuizScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
-  const isWeb = Platform.OS === "web";
+  const isWeb = Platform.OS === 'web';
   const { quizzes, addQuiz, documents, evaluations } = useApp();
   const { profile } = useAuth();
 
-  const [topic, setTopic] = useState("");
+  const [topic, setTopic] = useState('');
   const [count, setCount] = useState(10);
   const [generating, setGenerating] = useState(false);
 
@@ -196,15 +195,15 @@ export default function QuizScreen() {
   const [quizDocGenerating, setQuizDocGenerating] = useState(false);
 
   const handleGenerateFromDoc = async () => {
-    if (!quizDoc?.chunks?.length) return;
+    if (!quizDoc?.chunks?.length) {return;}
 
     if (!profile || profile.credits < 2) {
       Alert.alert(
-        "Insufficient AI Credits",
-        "AI Prelims Generation requires 2 AI Credits. Please upgrade to Pro to continue.",
+        'Insufficient AI Credits',
+        'AI Prelims Generation requires 2 AI Credits. Please upgrade to Pro to continue.',
         [
-          { text: "Cancel", style: "cancel" },
-          { text: "Upgrade", onPress: () => navigation.navigate("Pricing" as never) }
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Upgrade', onPress: () => navigation.navigate('Pricing' as never) },
         ]
       );
       return;
@@ -219,31 +218,31 @@ export default function QuizScreen() {
         documentPassages: quizDoc.chunks,
       });
       if (!questions.length) {
-        Alert.alert("No questions", "Couldn't generate questions from this document.");
+        Alert.alert('No questions', "Couldn't generate questions from this document.");
         return;
       }
       const q = addQuiz({
         topic: quizDoc.title,
-        source: "pdf",
+        source: 'pdf',
         questions,
         answers: questions.map(() => null),
         score: 0,
         durationSec: 0,
         completed: false,
       });
-      if (Platform.OS !== "web")
-        Haptics.impactAsync();
+      if (Platform.OS !== 'web')
+        {Haptics.impactAsync();}
 
       if (auth.currentUser) {
-        await updateDoc(doc(db, "users", auth.currentUser.uid), {
-          credits: increment(-2)
+        await updateDoc(doc(db, 'users', auth.currentUser.uid), {
+          credits: increment(-2),
         });
       }
 
       setQuizDoc(null);
-      navigation.navigate("QuizSession", { id: q.id } as never);
+      navigation.navigate('QuizSession', { id: q.id } as never);
     } catch {
-      Alert.alert("Failed", "Quiz generation failed. Check your connection and try again.");
+      Alert.alert('Failed', 'Quiz generation failed. Check your connection and try again.');
     } finally {
       setQuizDocGenerating(false);
     }
@@ -257,11 +256,11 @@ export default function QuizScreen() {
 
     if (!profile || profile.credits < 2) {
       Alert.alert(
-        "Insufficient AI Credits",
-        "AI Prelims Generation requires 2 AI Credits. Please upgrade to Pro to continue.",
+        'Insufficient AI Credits',
+        'AI Prelims Generation requires 2 AI Credits. Please upgrade to Pro to continue.',
         [
-          { text: "Cancel", style: "cancel" },
-          { text: "Upgrade", onPress: () => navigation.navigate("Pricing" as never) }
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Upgrade', onPress: () => navigation.navigate('Pricing' as never) },
         ]
       );
       return;
@@ -273,33 +272,33 @@ export default function QuizScreen() {
       if (!questions.length) {
         Alert.alert(
           "Couldn't generate questions",
-          "Please try a different topic or try again.",
+          'Please try a different topic or try again.',
         );
         return;
       }
       const q = addQuiz({
         topic: t,
-        source: "topic",
+        source: 'topic',
         questions,
         answers: questions.map(() => null),
         score: 0,
         durationSec: 0,
         completed: false,
       });
-      if (Platform.OS !== "web")
-        Haptics.impactAsync();
+      if (Platform.OS !== 'web')
+        {Haptics.impactAsync();}
 
       if (auth.currentUser) {
-        await updateDoc(doc(db, "users", auth.currentUser.uid), {
-          credits: increment(-2)
+        await updateDoc(doc(db, 'users', auth.currentUser.uid), {
+          credits: increment(-2),
         });
       }
 
-      setTopic("");
-      navigation.navigate("QuizSession", { id: q.id } as never);
+      setTopic('');
+      navigation.navigate('QuizSession', { id: q.id } as never);
     } catch (err) {
       Alert.alert(
-        "Quiz generation failed",
+        'Quiz generation failed',
         "The AI service didn't respond. Please check your connection and try again.",
       );
     } finally {
@@ -409,7 +408,7 @@ export default function QuizScreen() {
             >
               QUESTIONS
             </Text>
-            <View style={{ flexDirection: "row", gap: 8, marginBottom: 16 }}>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 16 }}>
               {COUNTS.map((c) => {
                 const active = count === c;
                 return (
@@ -423,9 +422,9 @@ export default function QuizScreen() {
                       borderWidth: 1,
                       borderColor: active ? colors.primary : colors.border,
                       backgroundColor: active
-                        ? colors.primary + "10"
+                        ? colors.primary + '10'
                         : colors.background,
-                      alignItems: "center",
+                      alignItems: 'center',
                     }}
                   >
                     <Text
@@ -442,7 +441,7 @@ export default function QuizScreen() {
             </View>
 
             <GradientButton
-              label={generating ? "Generating questions…" : "Generate quiz"}
+              label={generating ? 'Generating questions…' : 'Generate quiz'}
               icon="zap"
               onPress={() => start()}
               loading={generating}
@@ -458,7 +457,7 @@ export default function QuizScreen() {
             subtitle="Extract MCQs directly from any uploaded paper"
           />
           <Pressable
-            onPress={() => navigation.navigate("PdfQuiz" as never)}
+            onPress={() => navigation.navigate('PdfQuiz' as never)}
             style={({ pressed }) => ({
               transform: pressed ? [{ scale: 0.99 }] : [],
             })}
@@ -466,9 +465,9 @@ export default function QuizScreen() {
             <View
               style={{
                 borderRadius: 20,
-                overflow: "hidden",
+                overflow: 'hidden',
                 borderWidth: 1,
-                borderColor: colors.primary + "30",
+                borderColor: colors.primary + '30',
                 backgroundColor: colors.card,
               }}
             >
@@ -482,8 +481,8 @@ export default function QuizScreen() {
               />
               <View
                 style={{
-                  flexDirection: "row",
-                  alignItems: "center",
+                  flexDirection: 'row',
+                  alignItems: 'center',
                   gap: 14,
                   padding: 16,
                 }}
@@ -493,9 +492,9 @@ export default function QuizScreen() {
                     width: 48,
                     height: 48,
                     borderRadius: 14,
-                    backgroundColor: colors.primary + "15",
-                    alignItems: "center",
-                    justifyContent: "center",
+                    backgroundColor: colors.primary + '15',
+                    alignItems: 'center',
+                    justifyContent: 'center',
                   }}
                 >
                   <Feather name="upload-cloud" size={22} color={colors.primary} />
@@ -522,8 +521,8 @@ export default function QuizScreen() {
                 </View>
                 <View
                   style={{
-                    flexDirection: "row",
-                    alignItems: "center",
+                    flexDirection: 'row',
+                    alignItems: 'center',
                     gap: 4,
                     backgroundColor: colors.primary,
                     borderRadius: 10,
@@ -534,7 +533,7 @@ export default function QuizScreen() {
                   <Feather name="zap" size={13} color="#fff" />
                   <Text
                     style={{
-                      color: "#fff",
+                      color: '#fff',
                       fontSize: 12,
                     }}
                   >
@@ -568,7 +567,7 @@ export default function QuizScreen() {
                 <View
                   style={[
                     styles.presetIcon,
-                    { backgroundColor: p.color + "15" },
+                    { backgroundColor: p.color + '15' },
                   ]}
                 >
                   <Feather name={p.icon} size={18} color={p.color} />
@@ -608,7 +607,7 @@ export default function QuizScreen() {
                   key={doc.id}
                   onPress={() => {
                     if (!doc.chunks?.length) {
-                      Alert.alert("Not indexed", "This document has no extracted text for quiz generation.");
+                      Alert.alert('Not indexed', 'This document has no extracted text for quiz generation.');
                       return;
                     }
                     setQuizDoc(doc);
@@ -619,15 +618,15 @@ export default function QuizScreen() {
                   })}
                 >
                   <Card>
-                    <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
+                    <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
                       <View
                         style={{
                           width: 42,
                           height: 42,
                           borderRadius: 12,
-                          backgroundColor: (doc.color ?? colors.primary) + "18",
-                          alignItems: "center",
-                          justifyContent: "center",
+                          backgroundColor: (doc.color ?? colors.primary) + '18',
+                          alignItems: 'center',
+                          justifyContent: 'center',
                         }}
                       >
                         <Feather name="file-text" size={18} color={doc.color ?? colors.primary} />
@@ -655,10 +654,10 @@ export default function QuizScreen() {
                       </View>
                       <View
                         style={{
-                          flexDirection: "row",
-                          alignItems: "center",
+                          flexDirection: 'row',
+                          alignItems: 'center',
                           gap: 4,
-                          backgroundColor: doc.chunks?.length ? colors.primary + "12" : colors.secondary,
+                          backgroundColor: doc.chunks?.length ? colors.primary + '12' : colors.secondary,
                           borderRadius: 8,
                           paddingHorizontal: 10,
                           paddingVertical: 6,
@@ -684,16 +683,16 @@ export default function QuizScreen() {
 
         {/* Weak Areas teaser */}
         {completed.length >= 1 && (
-          <WeakAreaTeaser quizzes={completed} onPress={() => navigation.navigate("WeakAreas" as never)} />
+          <WeakAreaTeaser quizzes={completed} onPress={() => navigation.navigate('WeakAreas' as never)} />
         )}
 
         {/* Study streak calendar */}
         <View style={{ paddingHorizontal: 20, marginTop: 24 }}>
           <View
             style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
               marginBottom: 12,
             }}
           >
@@ -715,18 +714,18 @@ export default function QuizScreen() {
                 }}
               >
                 {calendarData.totalActive > 0
-                  ? `${calendarData.totalActive} active ${calendarData.totalActive === 1 ? "day" : "days"} in this period`
-                  : "Complete a quiz or evaluation to start"}
+                  ? `${calendarData.totalActive} active ${calendarData.totalActive === 1 ? 'day' : 'days'} in this period`
+                  : 'Complete a quiz or evaluation to start'}
               </Text>
             </View>
             <View
               style={{
-                flexDirection: "row",
-                alignItems: "center",
+                flexDirection: 'row',
+                alignItems: 'center',
                 gap: 5,
                 backgroundColor:
                   calendarData.streak > 0
-                    ? colors.primary + "15"
+                    ? colors.primary + '15'
                     : colors.secondary,
                 paddingHorizontal: 12,
                 paddingVertical: 7,
@@ -734,8 +733,8 @@ export default function QuizScreen() {
                 borderWidth: 1,
                 borderColor:
                   calendarData.streak > 0
-                    ? colors.primary + "30"
-                    : "transparent",
+                    ? colors.primary + '30'
+                    : 'transparent',
               }}
             >
               <Feather
@@ -749,7 +748,7 @@ export default function QuizScreen() {
                   fontSize: 13,
                 }}
               >
-                {calendarData.streak > 0 ? `${calendarData.streak}d streak` : "No streak yet"}
+                {calendarData.streak > 0 ? `${calendarData.streak}d streak` : 'No streak yet'}
               </Text>
             </View>
           </View>
@@ -758,8 +757,8 @@ export default function QuizScreen() {
             {/* Day-of-week header */}
             <View
               style={{
-                flexDirection: "row",
-                justifyContent: "space-between",
+                flexDirection: 'row',
+                justifyContent: 'space-between',
                 marginBottom: 6,
                 paddingHorizontal: 2,
               }}
@@ -769,7 +768,7 @@ export default function QuizScreen() {
                   key={i}
                   style={{
                     flex: 1,
-                    textAlign: "center",
+                    textAlign: 'center',
                     color: colors.mutedForeground,
                     fontSize: 10,
                     letterSpacing: 0.3,
@@ -785,7 +784,7 @@ export default function QuizScreen() {
               {calendarData.rows.map((row, ri) => (
                 <View
                   key={ri}
-                  style={{ flexDirection: "row", justifyContent: "space-between", gap: 5 }}
+                  style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 5 }}
                 >
                   {row.map((cell, ci) =>
                     cell === null ? (
@@ -798,18 +797,18 @@ export default function QuizScreen() {
                           aspectRatio: 1,
                           borderRadius: 7,
                           backgroundColor: cell.isFuture
-                            ? "transparent"
+                            ? 'transparent'
                             : cell.count === 0
                               ? colors.secondary
                               : cell.count === 1
-                                ? colors.primary + "45"
+                                ? colors.primary + '45'
                                 : cell.count === 2
-                                  ? colors.primary + "80"
+                                  ? colors.primary + '80'
                                   : colors.primary,
                           borderWidth: cell.isToday ? 2 : 0,
-                          borderColor: cell.isToday ? colors.primary : "transparent",
-                          alignItems: "center",
-                          justifyContent: "center",
+                          borderColor: cell.isToday ? colors.primary : 'transparent',
+                          alignItems: 'center',
+                          justifyContent: 'center',
                         }}
                       >
                         {cell.isToday && (
@@ -818,7 +817,7 @@ export default function QuizScreen() {
                               width: 4,
                               height: 4,
                               borderRadius: 2,
-                              backgroundColor: cell.count > 0 ? "#fff" : colors.primary,
+                              backgroundColor: cell.count > 0 ? '#fff' : colors.primary,
                             }}
                           />
                         )}
@@ -832,9 +831,9 @@ export default function QuizScreen() {
             {/* Legend */}
             <View
               style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "flex-end",
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'flex-end',
                 gap: 5,
                 marginTop: 12,
                 paddingTop: 10,
@@ -845,7 +844,7 @@ export default function QuizScreen() {
               <Text style={{ color: colors.mutedForeground, fontSize: 10 }}>
                 Less
               </Text>
-              {[colors.secondary, colors.primary + "45", colors.primary + "80", colors.primary].map(
+              {[colors.secondary, colors.primary + '45', colors.primary + '80', colors.primary].map(
                 (bg, i) => (
                   <View key={i} style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: bg }} />
                 ),
@@ -880,15 +879,15 @@ export default function QuizScreen() {
                       : colors.destructive;
                 return (
                   <Card key={q.id}>
-                    <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}>
+                    <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
                       <View
                         style={{
                           width: 52,
                           height: 52,
                           borderRadius: 14,
-                          backgroundColor: accColor + "15",
-                          alignItems: "center",
-                          justifyContent: "center",
+                          backgroundColor: accColor + '15',
+                          alignItems: 'center',
+                          justifyContent: 'center',
                         }}
                       >
                         <Text
@@ -913,10 +912,10 @@ export default function QuizScreen() {
                         </Text>
                         <View
                           style={{
-                            flexDirection: "row",
+                            flexDirection: 'row',
                             gap: 8,
                             marginTop: 4,
-                            alignItems: "center",
+                            alignItems: 'center',
                           }}
                         >
                           <Text
@@ -945,8 +944,8 @@ export default function QuizScreen() {
                           height: 36,
                           borderRadius: 999,
                           backgroundColor: colors.secondary,
-                          alignItems: "center",
-                          justifyContent: "center",
+                          alignItems: 'center',
+                          justifyContent: 'center',
                         }}
                       >
                         <Feather
@@ -974,8 +973,8 @@ export default function QuizScreen() {
         <Pressable
           style={{
             flex: 1,
-            backgroundColor: "rgba(15,23,43,0.45)",
-            justifyContent: "center",
+            backgroundColor: 'rgba(15,23,43,0.45)',
+            justifyContent: 'center',
             paddingHorizontal: 20,
           }}
           onPress={() => !quizDocGenerating && setQuizDoc(null)}
@@ -991,15 +990,15 @@ export default function QuizScreen() {
             onPress={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 18 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 18 }}>
               <View
                 style={{
                   width: 46,
                   height: 46,
                   borderRadius: 14,
-                  backgroundColor: (quizDoc?.color ?? colors.primary) + "18",
-                  alignItems: "center",
-                  justifyContent: "center",
+                  backgroundColor: (quizDoc?.color ?? colors.primary) + '18',
+                  alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
                 <Feather name="zap" size={20} color={quizDoc?.color ?? colors.primary} />
@@ -1031,16 +1030,16 @@ export default function QuizScreen() {
             {quizDoc?.chunkCount ? (
               <View
                 style={{
-                  flexDirection: "row",
-                  alignItems: "center",
+                  flexDirection: 'row',
+                  alignItems: 'center',
                   gap: 6,
-                  backgroundColor: colors.primary + "0E",
+                  backgroundColor: colors.primary + '0E',
                   borderRadius: 10,
                   paddingHorizontal: 12,
                   paddingVertical: 8,
                   marginBottom: 18,
                   borderWidth: 1,
-                  borderColor: colors.primary + "25",
+                  borderColor: colors.primary + '25',
                 }}
               >
                 <Feather name="layers" size={13} color={colors.primary} />
@@ -1067,7 +1066,7 @@ export default function QuizScreen() {
             >
               NUMBER OF QUESTIONS
             </Text>
-            <View style={{ flexDirection: "row", gap: 8, marginBottom: 20 }}>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 20 }}>
               {COUNTS.map((c) => {
                 const active = quizDocCount === c;
                 return (
@@ -1080,8 +1079,8 @@ export default function QuizScreen() {
                       borderRadius: 14,
                       borderWidth: 1.5,
                       borderColor: active ? colors.primary : colors.border,
-                      backgroundColor: active ? colors.primary + "10" : colors.background,
-                      alignItems: "center",
+                      backgroundColor: active ? colors.primary + '10' : colors.background,
+                      alignItems: 'center',
                     }}
                   >
                     <Text
@@ -1107,7 +1106,7 @@ export default function QuizScreen() {
             </View>
 
             {/* Actions */}
-            <View style={{ flexDirection: "row", gap: 10 }}>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
               <Button
                 label="Cancel"
                 variant="ghost"
@@ -1121,16 +1120,16 @@ export default function QuizScreen() {
                       height: 50,
                       borderRadius: 999,
                       backgroundColor: colors.primary,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      flexDirection: "row",
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexDirection: 'row',
                       gap: 10,
                     }}
                   >
                     <ActivityIndicator color="#fff" />
                     <Text
                       style={{
-                        color: "#fff",
+                        color: '#fff',
                         fontSize: 14,
                       }}
                     >
@@ -1155,12 +1154,12 @@ export default function QuizScreen() {
 
 const styles = StyleSheet.create({
   presetGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
   },
   presetCard: {
-    width: "31%",
+    width: '31%',
     minWidth: 100,
     flexGrow: 1,
     borderWidth: 1,
@@ -1172,7 +1171,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

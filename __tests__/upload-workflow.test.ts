@@ -1,17 +1,15 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert';
+import { describe, it, expect } from '@jest/globals';
 import {
     executeUploadWorkflow,
     pollJobWorkflow,
     validateFileSelection,
-    INITIAL_WORKFLOW_STATE
-} from '../lib/upload-workflow.ts';
+} from '../lib/upload-workflow';
 import type {
     SelectedFileInfo,
     JobStatusResponse,
     DocumentStatusResponse,
-    UploadDocumentResponse
-} from '../lib/upload-workflow.ts';
+    UploadDocumentResponse,
+} from '../lib/upload-workflow';
 
 describe('Document Upload Workflow & Polling', () => {
 
@@ -32,7 +30,7 @@ describe('Document Upload Workflow & Polling', () => {
 
             for (const file of validFiles) {
                 const res = validateFileSelection(file);
-                assert.strictEqual(res.valid, true, `Expected ${file.name} to be valid`);
+                expect(res.valid).toBe(true);
             }
         });
 
@@ -46,21 +44,21 @@ describe('Document Upload Workflow & Polling', () => {
 
             for (const file of invalidFiles) {
                 const res = validateFileSelection(file);
-                assert.strictEqual(res.valid, false);
-                assert.match(res.error || '', /Unsupported file type/);
+                expect(res.valid).toBe(false);
+                expect(res.error || '').toMatch(/Unsupported file type/);
             }
         });
 
         it('rejects 0-byte empty files', () => {
             const res = validateFileSelection({ name: 'empty.pdf', size: 0 });
-            assert.strictEqual(res.valid, false);
-            assert.strictEqual(res.error, 'File is empty (0 bytes).');
+            expect(res.valid).toBe(false);
+            expect(res.error).toBe('File is empty (0 bytes).');
         });
 
         it('rejects files exceeding 100MB', () => {
             const res = validateFileSelection({ name: 'huge.pdf', size: 101 * 1024 * 1024 });
-            assert.strictEqual(res.valid, false);
-            assert.match(res.error || '', /exceeds maximum allowed size/);
+            expect(res.valid).toBe(false);
+            expect(res.error || '').toMatch(/exceeds maximum allowed size/);
         });
     });
 
@@ -71,18 +69,18 @@ describe('Document Upload Workflow & Polling', () => {
                 name: 'test_upsc.pdf',
                 size: 2048,
                 type: 'application/pdf',
-                uri: 'file:///path/to/test_upsc.pdf'
+                uri: 'file:///path/to/test_upsc.pdf',
             };
 
             let uploadCalled = false;
             const mockUploadFn = async (uri: string, name: string, type: string): Promise<UploadDocumentResponse> => {
                 uploadCalled = true;
-                assert.strictEqual(name, testFile.name);
-                assert.strictEqual(type, testFile.type);
+                expect(name).toBe(testFile.name);
+                expect(type).toBe(testFile.type);
                 return {
                     success: true,
                     documentId: 'doc-uuid-101',
-                    jobId: 'job-uuid-202'
+                    jobId: 'job-uuid-202',
                 };
             };
 
@@ -91,7 +89,7 @@ describe('Document Upload Workflow & Polling', () => {
                     jobId,
                     type: 'DOCUMENT_EXTRACTION',
                     status: 'completed',
-                    retryCount: 0
+                    retryCount: 0,
                 };
             };
 
@@ -101,7 +99,7 @@ describe('Document Upload Workflow & Polling', () => {
                     status: 'ready',
                     stage: 'ready',
                     chunks: 5,
-                    pages: 2
+                    pages: 2,
                 };
             };
 
@@ -112,19 +110,19 @@ describe('Document Upload Workflow & Polling', () => {
                 getJobStatusFn: mockGetJobStatus,
                 getDocumentStatusFn: mockGetDocStatus,
                 delayFn: async () => {},
-                onStateChange: (s) => stateHistory.push(s.stage)
+                onStateChange: (s) => stateHistory.push(s.stage),
             });
 
-            assert.strictEqual(uploadCalled, true);
-            assert.strictEqual(result.documentId, 'doc-uuid-101');
-            assert.strictEqual(result.jobId, 'job-uuid-202');
-            assert.strictEqual(result.stage, 'completed');
-            assert.strictEqual(result.documentStatus, 'ready');
-            assert.strictEqual(result.chunks, 5);
-            assert.strictEqual(result.pages, 2);
-            assert.ok(stateHistory.includes('uploading'));
-            assert.ok(stateHistory.includes('queued'));
-            assert.ok(stateHistory.includes('completed'));
+            expect(uploadCalled).toBe(true);
+            expect(result.documentId).toBe('doc-uuid-101');
+            expect(result.jobId).toBe('job-uuid-202');
+            expect(result.stage).toBe('completed');
+            expect(result.documentStatus).toBe('ready');
+            expect(result.chunks).toBe(5);
+            expect(result.pages).toBe(2);
+            expect(stateHistory.includes('uploading')).toBe(true);
+            expect(stateHistory.includes('queued')).toBe(true);
+            expect(stateHistory.includes('completed')).toBe(true);
         });
     });
 
@@ -141,7 +139,7 @@ describe('Document Upload Workflow & Polling', () => {
                     jobId,
                     type: 'DOCUMENT_EXTRACTION',
                     status: currentStatus,
-                    retryCount: 0
+                    retryCount: 0,
                 };
             };
 
@@ -153,7 +151,7 @@ describe('Document Upload Workflow & Polling', () => {
                     status: 'ready',
                     stage: 'ready',
                     chunks: 12,
-                    pages: 3
+                    pages: 3,
                 };
             };
 
@@ -163,17 +161,17 @@ describe('Document Upload Workflow & Polling', () => {
                 delayFn: async () => {},
                 getJobStatusFn: mockGetJobStatus,
                 getDocumentStatusFn: mockGetDocStatus,
-                onStateChange: (s) => observedStages.push(s.stage)
+                onStateChange: (s) => observedStages.push(s.stage),
             });
 
-            assert.strictEqual(finalState.stage, 'completed');
-            assert.strictEqual(finalState.documentStatus, 'ready');
-            assert.strictEqual(finalState.chunks, 12);
-            assert.strictEqual(finalState.pages, 3);
-            assert.strictEqual(docStatusQueried, true);
-            assert.ok(observedStages.includes('queued'));
-            assert.ok(observedStages.includes('running'));
-            assert.ok(observedStages.includes('completed'));
+            expect(finalState.stage).toBe('completed');
+            expect(finalState.documentStatus).toBe('ready');
+            expect(finalState.chunks).toBe(12);
+            expect(finalState.pages).toBe(3);
+            expect(docStatusQueried).toBe(true);
+            expect(observedStages.includes('queued')).toBe(true);
+            expect(observedStages.includes('running')).toBe(true);
+            expect(observedStages.includes('completed')).toBe(true);
         });
     });
 
@@ -187,7 +185,7 @@ describe('Document Upload Workflow & Polling', () => {
                     status: 'failed',
                     retryCount: 3,
                     error: 'Corrupted DOCX archive (missing document.xml)',
-                    diagnostic: { reason: 'invalid_zip_structure', code: 400 }
+                    diagnostic: { reason: 'invalid_zip_structure', code: 400 },
                 };
             };
 
@@ -204,14 +202,14 @@ describe('Document Upload Workflow & Polling', () => {
                 getDocumentStatusFn: mockGetDocStatus,
             });
 
-            assert.strictEqual(finalState.stage, 'failed');
-            assert.strictEqual(finalState.documentStatus, 'failed');
-            assert.strictEqual(finalState.retryCount, 3);
-            assert.strictEqual(finalState.error, 'Corrupted DOCX archive (missing document.xml)');
-            assert.deepStrictEqual(finalState.diagnostic, { reason: 'invalid_zip_structure', code: 400 });
-            assert.strictEqual(docStatusCalled, false, 'Document status query should not be called when job fails');
-            assert.strictEqual(finalState.isPolling, false);
-            assert.strictEqual(finalState.isProcessing, false);
+            expect(finalState.stage).toBe('failed');
+            expect(finalState.documentStatus).toBe('failed');
+            expect(finalState.retryCount).toBe(3);
+            expect(finalState.error).toBe('Corrupted DOCX archive (missing document.xml)');
+            expect(finalState.diagnostic).toEqual({ reason: 'invalid_zip_structure', code: 400 });
+            expect(docStatusCalled).toBe(false);
+            expect(finalState.isPolling).toBe(false);
+            expect(finalState.isProcessing).toBe(false);
         });
     });
 
@@ -225,7 +223,7 @@ describe('Document Upload Workflow & Polling', () => {
                     jobId,
                     type: 'DOCUMENT_EXTRACTION',
                     status: 'completed',
-                    retryCount: 0
+                    retryCount: 0,
                 };
             };
 
@@ -241,7 +239,7 @@ describe('Document Upload Workflow & Polling', () => {
             });
 
             // Exactly 1 poll was sufficient because status was 'completed'
-            assert.strictEqual(polls, 1);
+            expect(polls).toBe(1);
         });
     });
 
@@ -256,7 +254,7 @@ describe('Document Upload Workflow & Polling', () => {
                     type: 'DOCUMENT_EXTRACTION',
                     status: 'failed',
                     retryCount: 1,
-                    error: 'Extraction syntax error'
+                    error: 'Extraction syntax error',
                 };
             };
 
@@ -266,7 +264,7 @@ describe('Document Upload Workflow & Polling', () => {
                 getJobStatusFn: mockGetJobStatus,
             });
 
-            assert.strictEqual(polls, 1);
+            expect(polls).toBe(1);
         });
     });
 
@@ -284,7 +282,7 @@ describe('Document Upload Workflow & Polling', () => {
                     jobId,
                     type: 'DOCUMENT_EXTRACTION',
                     status: 'completed',
-                    retryCount: 0
+                    retryCount: 0,
                 };
             };
 
@@ -313,10 +311,10 @@ describe('Document Upload Workflow & Polling', () => {
             const [res1, res2] = await Promise.all([poll1, poll2]);
 
             // Both callers get the exact same completed state
-            assert.strictEqual(res1.stage, 'completed');
-            assert.strictEqual(res2.stage, 'completed');
+            expect(res1.stage).toBe('completed');
+            expect(res2.stage).toBe('completed');
             // Exactly 1 polling loop executed!
-            assert.strictEqual(polls, 1, 'Expected only 1 poll loop execution, not duplicates');
+            expect(polls).toBe(1);
         });
     });
 
@@ -333,7 +331,7 @@ describe('Document Upload Workflow & Polling', () => {
                     jobId,
                     type: 'DOCUMENT_EXTRACTION',
                     status: 'completed',
-                    retryCount: 0
+                    retryCount: 0,
                 };
             };
 
@@ -348,8 +346,8 @@ describe('Document Upload Workflow & Polling', () => {
                 getDocumentStatusFn: mockGetDocStatus,
             });
 
-            assert.strictEqual(res.stage, 'completed');
-            assert.strictEqual(attempts, 3);
+            expect(res.stage).toBe('completed');
+            expect(attempts).toBe(3);
         });
 
         it('fails gracefully when network errors exceed consecutive threshold', async () => {
@@ -363,9 +361,9 @@ describe('Document Upload Workflow & Polling', () => {
                 getJobStatusFn: mockGetJobStatus,
             });
 
-            assert.strictEqual(res.stage, 'failed');
-            assert.match(res.error || '', /Network error/);
-            assert.strictEqual(res.isPolling, false);
+            expect(res.stage).toBe('failed');
+            expect(res.error || '').toMatch(/Network error/);
+            expect(res.isPolling).toBe(false);
         });
     });
 
@@ -380,7 +378,7 @@ describe('Document Upload Workflow & Polling', () => {
                     jobId,
                     type: 'DOCUMENT_EXTRACTION',
                     status: 'running',
-                    retryCount: 0
+                    retryCount: 0,
                 };
             };
 
@@ -391,8 +389,8 @@ describe('Document Upload Workflow & Polling', () => {
                 getJobStatusFn: mockGetJobStatus,
             });
 
-            assert.strictEqual(res.isPolling, false);
-            assert.strictEqual(res.progressMessage, 'Polling cancelled.');
+            expect(res.isPolling).toBe(false);
+            expect(res.progressMessage).toBe('Polling cancelled.');
         });
     });
 });

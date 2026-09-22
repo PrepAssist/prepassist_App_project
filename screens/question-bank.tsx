@@ -1,11 +1,10 @@
 import Feather from 'react-native-vector-icons/Feather';
-import ReactNativeHapticFeedback from "react-native-haptic-feedback";
-const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") };
+import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
+const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger('impactLight'), notificationAsync: () => ReactNativeHapticFeedback.trigger('notificationSuccess'), selectionAsync: () => ReactNativeHapticFeedback.trigger('selection') };
 import { useNavigation, useRoute } from '@react-navigation/native';
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from 'react';
 import {
   ActivityIndicator,
-  FlatList,
   Platform,
   StyleSheet,
   Text,
@@ -14,17 +13,14 @@ import {
   Modal,
   ScrollView,
   Alert,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { collection, query, where, getDocs, Timestamp, doc, getDoc, setDoc, updateDoc, onSnapshot, limit, startAfter, getCountFromServer } from "firebase/firestore";
-import { db } from "@/lib/firebase";
-import { useAuth } from "@/contexts/AuthContext";
-import { extractUPSCKeywords, recordUserKeywordAttendance } from "@/lib/keywords";
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { collection, query, where, getDocs, doc, getDoc, setDoc, updateDoc, onSnapshot, limit, startAfter, getCountFromServer } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { useAuth } from '@/contexts/AuthContext';
 
-const memoryCache: Record<string, any[]> = {};
-
-import { useColors } from "@/hooks/useColors";
-import { Pill } from "@/components/ui";
+import { useColors } from '@/hooks/useColors';
+import { Pill } from '@/components/ui';
 
 export interface Question {
   id?: string;
@@ -49,7 +45,7 @@ export default function QuestionBankScreen() {
 
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loading, setLoading] = useState(true);
-  const [language, setLanguage] = useState<"English" | "Hindi">("English");
+  const [language, setLanguage] = useState<'English' | 'Hindi'>('English');
 
   const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
   const [revealedAnswers, setRevealedAnswers] = useState<Record<string, boolean>>({});
@@ -64,7 +60,7 @@ export default function QuestionBankScreen() {
 
   const [selectedDateQuestions, setSelectedDateQuestions] = useState<Question[] | null>(null);
   const [loadingHistoryQuestions, setLoadingHistoryQuestions] = useState(false);
-  const [selectedDateStr, setSelectedDateStr] = useState<string | null>(null);
+  const [_selectedDateStr, setSelectedDateStr] = useState<string | null>(null);
 
   const handleViewDateQuestions = async (blockTs: number, dateStr: string) => {
     setLoadingHistoryQuestions(true);
@@ -79,7 +75,7 @@ export default function QuestionBankScreen() {
 
       const qList = await Promise.all(
         ids.map(async (id) => {
-          const docRef = doc(db, "question_bank", id);
+          const docRef = doc(db, 'question_bank', id);
           const docSnap = await getDoc(docRef);
           if (docSnap.exists()) {
             return { id: docSnap.id, ...docSnap.data() } as Question;
@@ -87,42 +83,42 @@ export default function QuestionBankScreen() {
           return null;
         })
       );
-      
+
       setSelectedDateQuestions(qList.filter(q => q !== null) as Question[]);
     } catch (err) {
-      console.error("Failed to fetch history questions:", err);
+      console.error('Failed to fetch history questions:', err);
     } finally {
       setLoadingHistoryQuestions(false);
     }
   };
 
-  const fetchInitialQuestions = async (currentRevealed: Record<string, boolean>) => {
+  const fetchInitialQuestions = useCallback(async (currentRevealed: Record<string, boolean>) => {
     setLoading(true);
     setCurrentIndex(0);
     try {
       const countQuery = query(
-        collection(db, "question_bank"),
-        where("language", "==", language)
+        collection(db, 'question_bank'),
+        where('language', '==', language)
       );
       getCountFromServer(countQuery).then(snap => {
         setTotalQuestionsCount(snap.data().count);
-      }).catch(err => console.error("Failed to fetch count:", err));
+      }).catch(err => console.error('Failed to fetch count:', err));
 
       let loadedQuestions: Question[] = [];
       let tempLastDocSnapshot: any = null;
       let tempHasMore = true;
-      
+
       let currentQuery = query(
-        collection(db, "question_bank"),
-        where("language", "==", language),
+        collection(db, 'question_bank'),
+        where('language', '==', language),
         limit(50)
       );
 
       while (loadedQuestions.length < 15 && tempHasMore) {
         const querySnapshot = await getDocs(currentQuery);
-        const fetched = querySnapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
+        const fetched = querySnapshot.docs.map((d) => ({
+          id: d.id,
+          ...d.data(),
         })) as Question[];
 
         if (querySnapshot.docs.length > 0) {
@@ -139,21 +135,21 @@ export default function QuestionBankScreen() {
         // If target initialQuestionId was requested, ensure it is at the front
         if (route.params?.initialQuestionId) {
           try {
-            const targetDocRef = doc(db, "question_bank", route.params.initialQuestionId);
+            const targetDocRef = doc(db, 'question_bank', route.params.initialQuestionId);
             const targetSnap = await getDoc(targetDocRef);
             if (targetSnap.exists()) {
               const targetQ = { id: targetSnap.id, ...targetSnap.data() } as Question;
               loadedQuestions = [targetQ, ...loadedQuestions.filter(q => q.id !== targetQ.id)];
             }
           } catch (err) {
-            console.error("Failed to load target initial question:", err);
+            console.error('Failed to load target initial question:', err);
           }
         }
 
         if (tempHasMore && tempLastDocSnapshot) {
           currentQuery = query(
-            collection(db, "question_bank"),
-            where("language", "==", language),
+            collection(db, 'question_bank'),
+            where('language', '==', language),
             startAfter(tempLastDocSnapshot),
             limit(50)
           );
@@ -166,14 +162,14 @@ export default function QuestionBankScreen() {
       setLastDocSnapshot(tempLastDocSnapshot);
       setHasMore(tempHasMore);
     } catch (err) {
-      console.error("Failed to fetch initial questions:", err);
+      console.error('Failed to fetch initial questions:', err);
     } finally {
       setLoading(false);
     }
-  };
+  }, [language, route.params?.initialQuestionId]);
 
   const fetchNextPage = async () => {
-    if (!lastDocSnapshot || loadingNext || !hasMore) return;
+    if (!lastDocSnapshot || loadingNext || !hasMore) {return;}
     setLoadingNext(true);
     try {
       let loadedQuestions: Question[] = [];
@@ -181,8 +177,8 @@ export default function QuestionBankScreen() {
       let tempHasMore: boolean = hasMore;
 
       let currentQuery = query(
-        collection(db, "question_bank"),
-        where("language", "==", language),
+        collection(db, 'question_bank'),
+        where('language', '==', language),
         startAfter(tempLastDocSnapshot),
         limit(50)
       );
@@ -205,8 +201,8 @@ export default function QuestionBankScreen() {
 
         if (tempHasMore) {
           currentQuery = query(
-            collection(db, "question_bank"),
-            where("language", "==", language),
+            collection(db, 'question_bank'),
+            where('language', '==', language),
             startAfter(tempLastDocSnapshot),
             limit(50)
           );
@@ -220,11 +216,11 @@ export default function QuestionBankScreen() {
         setLastDocSnapshot(tempLastDocSnapshot);
         setCurrentIndex(prev => prev + 1);
       } else {
-        Alert.alert("End of Questions", "You have reached the end of the question bank.");
+        Alert.alert('End of Questions', 'You have reached the end of the question bank.');
       }
       setHasMore(tempHasMore);
     } catch (err) {
-      console.error("Failed to fetch next page:", err);
+      console.error('Failed to fetch next page:', err);
     } finally {
       setLoadingNext(false);
     }
@@ -237,7 +233,7 @@ export default function QuestionBankScreen() {
       if (hasMore) {
         await fetchNextPage();
       } else {
-        Alert.alert("End of Questions", "You have reached the end of the question bank.");
+        Alert.alert('End of Questions', 'You have reached the end of the question bank.');
       }
     }
   };
@@ -249,7 +245,7 @@ export default function QuestionBankScreen() {
     const loadData = async () => {
       let rev = {};
       if (user?.uid) {
-         const progressRef = doc(db, "users", user.uid, "progress", "questionBank");
+         const progressRef = doc(db, 'users', user.uid, 'progress', 'questionBank');
          const progressSnap = await getDoc(progressRef);
          if (progressSnap.exists() && mounted) {
            const p = progressSnap.data();
@@ -267,7 +263,7 @@ export default function QuestionBankScreen() {
     loadData();
 
     if (user?.uid) {
-       const progressRef = doc(db, "users", user.uid, "progress", "questionBank");
+       const progressRef = doc(db, 'users', user.uid, 'progress', 'questionBank');
        unsubscribeSnapshot = onSnapshot(progressRef, (snap) => {
          if (snap.exists() && mounted) {
            const p = snap.data();
@@ -282,18 +278,18 @@ export default function QuestionBankScreen() {
       mounted = false;
       unsubscribeSnapshot();
     };
-  }, [user?.uid, language]);
+  }, [user?.uid, language, fetchInitialQuestions]);
 
   const handleSelectOption = (questionId: string, option: string) => {
-    if (revealedAnswers[questionId]) return;
+    if (revealedAnswers[questionId]) {return;}
     Haptics.impactAsync();
     setSelectedOptions(prev => ({ ...prev, [questionId]: option }));
   };
 
   const handleReveal = async (questionId: string) => {
-    if (!selectedOptions[questionId]) return;
+    if (!selectedOptions[questionId]) {return;}
     Haptics.notificationAsync();
-    
+
     const now = Date.now();
     const updatedRevealed = { ...revealedAnswers, [questionId]: true };
     setRevealedAnswers(updatedRevealed);
@@ -301,14 +297,14 @@ export default function QuestionBankScreen() {
 
     if (user?.uid) {
        try {
-         const progressRef = doc(db, "users", user.uid, "progress", "questionBank");
+         const progressRef = doc(db, 'users', user.uid, 'progress', 'questionBank');
          await setDoc(progressRef, {
            revealedAnswers: { [questionId]: true },
            selectedOptions: { [questionId]: selectedOptions[questionId] },
-           solvedTimestamps: { [questionId]: now }
+           solvedTimestamps: { [questionId]: now },
          }, { merge: true });
        } catch (error) {
-         console.error("Failed to save progress", error);
+         console.error('Failed to save progress', error);
        }
     }
   };
@@ -344,7 +340,7 @@ export default function QuestionBankScreen() {
         onPress={() => handleSelectOption(item.id!, optionKey)}
         style={[
           styles.optionButton,
-          { backgroundColor: bgColor, borderColor }
+          { backgroundColor: bgColor, borderColor },
         ]}
         disabled={isRevealed}
       >
@@ -403,13 +399,13 @@ export default function QuestionBankScreen() {
               styles.revealButton,
               {
                 backgroundColor: hasSelected ? colors.primary : colors.card,
-                borderColor: hasSelected ? colors.primary : colors.border
-              }
+                borderColor: hasSelected ? colors.primary : colors.border,
+              },
             ]}
           >
             <Text style={[
               styles.revealButtonText,
-              { color: hasSelected ? 'white' : colors.mutedForeground }
+              { color: hasSelected ? 'white' : colors.mutedForeground },
             ]}>
               Check Answer
             </Text>
@@ -450,7 +446,7 @@ export default function QuestionBankScreen() {
                   <Feather name="bar-chart-2" size={24} color={colors.primary} />
                 )}
                 <Text style={{ fontSize: 20, fontFamily: 'Inter-Black', color: colors.text }}>
-                  {selectedDateQuestions ? "Solved Items" : "Daily Analytics"}
+                  {selectedDateQuestions ? 'Solved Items' : 'Daily Analytics'}
                 </Text>
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -483,20 +479,20 @@ export default function QuestionBankScreen() {
                           </Text>
                           <View style={{ backgroundColor: isCorrect ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 }}>
                             <Text style={{ fontSize: 9, fontFamily: 'Inter-Black', color: isCorrect ? '#10B981' : '#EF4444' }}>
-                              {isCorrect ? "CORRECT" : "INCORRECT"}
+                              {isCorrect ? 'CORRECT' : 'INCORRECT'}
                             </Text>
                           </View>
                         </View>
                         <Text style={{ fontSize: 14, fontFamily: 'Inter-Bold', color: colors.text, marginBottom: 16, lineHeight: 20 }}>
                           {item.question}
                         </Text>
-                        
+
                         <View style={{ gap: 8, marginBottom: 12 }}>
                           {['A', 'B', 'C', 'D'].map(key => {
                             const optText = item[`option${key}` as keyof Question];
                             const isSel = selectedOptions[item.id!] === key;
                             const isAns = item.correctAnswer === key;
-                            
+
                             let bg = colors.background;
                             let border = colors.border;
                             let txt = colors.text;
@@ -601,41 +597,41 @@ export default function QuestionBankScreen() {
 
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <View style={styles.filterScroll}>
-            <TouchableOpacity onPress={() => setLanguage("English")}>
+            <TouchableOpacity onPress={() => setLanguage('English')}>
               <Pill
                 label="ENG Mode"
-                background={language === "English" ? colors.primary : colors.muted}
-                color={language === "English" ? colors.primaryForeground : colors.mutedForeground}
+                background={language === 'English' ? colors.primary : colors.muted}
+                color={language === 'English' ? colors.primaryForeground : colors.mutedForeground}
               />
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => setLanguage("Hindi")}>
+            <TouchableOpacity onPress={() => setLanguage('Hindi')}>
               <Pill
                 label="HIN Mode"
-                background={language === "Hindi" ? colors.primary : colors.muted}
-                color={language === "Hindi" ? colors.primaryForeground : colors.mutedForeground}
+                background={language === 'Hindi' ? colors.primary : colors.muted}
+                color={language === 'Hindi' ? colors.primaryForeground : colors.mutedForeground}
               />
             </TouchableOpacity>
           </View>
-          
+
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <TouchableOpacity 
+            <TouchableOpacity
               onPress={async () => {
                 Alert.alert(
-                  "Reset Progress",
-                  "Are you sure you want to reset all question progress? This will clear your options and scores.",
+                  'Reset Progress',
+                  'Are you sure you want to reset all question progress? This will clear your options and scores.',
                   [
-                    { text: "Cancel", style: "cancel" },
-                    { 
-                      text: "Reset", 
-                      style: "destructive",
+                    { text: 'Cancel', style: 'cancel' },
+                    {
+                      text: 'Reset',
+                      style: 'destructive',
                       onPress: async () => {
                         if (user?.uid) {
                            try {
-                             const progressRef = doc(db, "users", user.uid, "progress", "questionBank");
+                             const progressRef = doc(db, 'users', user.uid, 'progress', 'questionBank');
                              await updateDoc(progressRef, {
                                revealedAnswers: {},
                                selectedOptions: {},
-                               solvedTimestamps: {}
+                               solvedTimestamps: {},
                              });
                            } catch(e) {}
                         }
@@ -643,12 +639,12 @@ export default function QuestionBankScreen() {
                         setSelectedOptions({});
                         setSolvedTimestamps({});
                         setCurrentIndex(0);
-                        Alert.alert("Progress Reset", "Your question bank progress has been reset.");
-                      }
-                    }
+                        Alert.alert('Progress Reset', 'Your question bank progress has been reset.');
+                      },
+                    },
                   ]
                 );
-              }} 
+              }}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(239, 68, 68, 0.1)', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20 }}
             >
               <Feather name="refresh-cw" size={14} color="#EF4444" />
@@ -668,7 +664,7 @@ export default function QuestionBankScreen() {
               style={{
                 height: '100%',
                 backgroundColor: '#10B981',
-                width: `${Math.min((Object.keys(revealedAnswers).length / 50) * 100, 100)}%`
+                width: `${Math.min((Object.keys(revealedAnswers).length / 50) * 100, 100)}%`,
               }}
             />
           </View>
@@ -689,17 +685,17 @@ export default function QuestionBankScreen() {
       ) : (
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
           {questions[currentIndex] && renderCard({ item: questions[currentIndex], index: currentIndex })}
-          
+
           {/* Navigation Controls */}
           <View style={[styles.navigationContainer, { borderColor: colors.border }]}>
             <TouchableOpacity
               onPress={() => {
-                if (currentIndex > 0) setCurrentIndex(currentIndex - 1);
+                if (currentIndex > 0) {setCurrentIndex(currentIndex - 1);}
               }}
               disabled={currentIndex === 0}
               style={[
                 styles.navButtonTextOnly,
-                currentIndex === 0 && { opacity: 0.4 }
+                currentIndex === 0 && { opacity: 0.4 },
               ]}
             >
               <Feather name="arrow-left" size={18} color={colors.text} style={{ marginRight: 6 }} />
@@ -750,8 +746,8 @@ const styles = StyleSheet.create({
     }),
   },
   headerTop: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 16,
     marginBottom: 20,
   },
@@ -759,20 +755,20 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerTitle: {
     fontSize: 20,
-    fontFamily: "Inter-Black",
+    fontFamily: 'Inter-Black',
     letterSpacing: -0.5,
   },
   headerSubtitle: {
     fontSize: 13,
-    fontFamily: "Inter-Medium",
+    fontFamily: 'Inter-Medium',
   },
   filterScroll: {
-    flexDirection: "row",
+    flexDirection: 'row',
     gap: 12,
   },
   listContent: {
@@ -790,7 +786,7 @@ const styles = StyleSheet.create({
   },
   questionText: {
     fontSize: 16,
-    fontFamily: "Inter-Bold",
+    fontFamily: 'Inter-Bold',
     lineHeight: 24,
     marginBottom: 20,
   },
@@ -857,15 +853,15 @@ const styles = StyleSheet.create({
   },
   center: {
     flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
     padding: 40,
     gap: 16,
   },
   emptyText: {
     fontSize: 15,
-    fontFamily: "Inter-Medium",
-    textAlign: "center",
+    fontFamily: 'Inter-Medium',
+    textAlign: 'center',
     lineHeight: 22,
   },
   cardHeaderRow: {
@@ -895,28 +891,28 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     fontSize: 11,
-    fontFamily: "Inter-Bold",
+    fontFamily: 'Inter-Bold',
   },
   navigationContainer: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     borderTopWidth: 1,
     paddingTop: 16,
     marginTop: 20,
   },
   navButtonTextOnly: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingVertical: 10,
     paddingHorizontal: 16,
   },
   navText: {
-    fontFamily: "Inter-Bold",
+    fontFamily: 'Inter-Bold',
     fontSize: 15,
   },
   indicatorText: {
-    fontFamily: "Inter-Bold",
+    fontFamily: 'Inter-Bold',
     fontSize: 14,
   },
 });

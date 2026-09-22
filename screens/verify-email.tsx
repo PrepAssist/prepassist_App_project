@@ -1,12 +1,12 @@
-import React, { useState, useEffect } from "react";
-import {  View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Alert } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useAuth } from "@/contexts/AuthContext";
-import { useColors } from "@/hooks/useColors";
+import React, { useState, useEffect } from 'react';
+import {  View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAuth } from '@/contexts/AuthContext';
+import { useColors } from '@/hooks/useColors';
 import Feather from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
-import { sendEmailVerification } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { sendEmailVerification } from 'firebase/auth';
+import { auth } from '@/lib/firebase';
 
 export default function VerifyEmailScreen() {
   const colors = useColors();
@@ -17,19 +17,19 @@ export default function VerifyEmailScreen() {
 
   useEffect(() => {
     if (user && user.emailVerified) {
-      navigation.replace("Tabs" as any);
+      navigation.replace('Tabs' as any);
     }
-  }, [user]);
+  }, [user, navigation]);
 
   const handleResend = async () => {
     setLoading(true);
     try {
       if (auth.currentUser) {
         await sendEmailVerification(auth.currentUser);
-        Alert.alert("Success", "Verification email sent! Please check your inbox and spam folder.");
+        Alert.alert('Success', 'Verification email sent! Please check your inbox and spam folder.');
       }
     } catch (error: any) {
-      Alert.alert("Error", error.message || "Failed to send email. Please try again later.");
+      Alert.alert('Error', error.message || 'Failed to send email. Please try again later.');
     } finally {
       setLoading(false);
     }
@@ -41,23 +41,23 @@ export default function VerifyEmailScreen() {
       if (auth.currentUser) {
         await auth.currentUser.reload();
         if (auth.currentUser.emailVerified) {
-          Alert.alert("Success", "Email verified successfully!");
-          navigation.replace("Tabs" as any);
+          Alert.alert('Success', 'Email verified successfully!');
+          navigation.replace('Tabs' as any);
         } else {
-          Alert.alert("Not Verified", "Your email is not verified yet. Please click the link in your email.");
+          Alert.alert('Not Verified', 'Your email is not verified yet. Please click the link in your email.');
         }
       }
     } catch (error: any) {
-      Alert.alert("Error", "Failed to check status. Please try again.");
+      Alert.alert('Error', 'Failed to check status. Please try again.');
     } finally {
       setChecking(false);
     }
   };
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={["top", "bottom"]}>
+    <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
       <View style={styles.container}>
-        <View style={[styles.iconContainer, { backgroundColor: colors.primary + "15" }]}>
+        <View style={[styles.iconContainer, { backgroundColor: colors.primary + '15' }]}>
           <Feather name="shield" size={64} color={colors.primary} />
         </View>
 
@@ -72,7 +72,7 @@ export default function VerifyEmailScreen() {
           {user?.email}
         </Text>
 
-        <TouchableOpacity 
+        <TouchableOpacity
           style={[styles.primaryButton, { backgroundColor: colors.primary }]}
           onPress={handleCheckStatus}
           disabled={checking || loading}
@@ -88,7 +88,7 @@ export default function VerifyEmailScreen() {
           )}
         </TouchableOpacity>
 
-        <TouchableOpacity 
+        <TouchableOpacity
           style={[styles.secondaryButton, { borderColor: colors.border }]}
           onPress={handleResend}
           disabled={loading || checking}
@@ -104,12 +104,12 @@ export default function VerifyEmailScreen() {
           )}
         </TouchableOpacity>
 
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.logoutButton}
           onPress={async () => {
             await signOut();
             // router.dismissAll() equivalent for bare React Navigation is handled by replace
-            navigation.replace("Login");
+            navigation.replace('Login');
           }}
         >
           <Text style={[styles.logoutText, { color: colors.primary }]}>LOG OUT</Text>
@@ -124,58 +124,58 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     padding: 32,
-    justifyContent: "center",
-    alignItems: "center",
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   iconContainer: {
     width: 120,
     height: 120,
     borderRadius: 60,
-    justifyContent: "center",
-    alignItems: "center",
+    justifyContent: 'center',
+    alignItems: 'center',
     marginBottom: 32,
   },
   title: {
     fontSize: 28,
     marginBottom: 16,
-    textAlign: "center",
+    textAlign: 'center',
   },
   subtitle: {
     fontSize: 15,
-    textAlign: "center",
+    textAlign: 'center',
     lineHeight: 24,
     marginBottom: 8,
   },
   emailText: {
     fontSize: 16,
-    textAlign: "center",
+    textAlign: 'center',
     marginBottom: 48,
   },
   primaryButton: {
-    width: "100%",
+    width: '100%',
     paddingVertical: 16,
     borderRadius: 12,
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
     marginBottom: 16,
-    shadowColor: "#000",
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 4,
   },
   primaryButtonText: {
-    color: "#ffffff",
+    color: '#ffffff',
     fontSize: 16,
   },
   secondaryButton: {
-    width: "100%",
+    width: '100%',
     paddingVertical: 16,
     borderRadius: 12,
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
     borderWidth: 1,
     marginBottom: 32,
   },
@@ -188,5 +188,5 @@ const styles = StyleSheet.create({
   logoutText: {
     fontSize: 13,
     letterSpacing: 1.5,
-  }
+  },
 });

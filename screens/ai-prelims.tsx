@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,22 +8,21 @@ import {
   ScrollView,
   ActivityIndicator,
   Alert,
-  Platform
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useNavigation, useRoute } from "@react-navigation/native";
-import Feather from "react-native-vector-icons/Feather";
-import ReactNativeHapticFeedback from "react-native-haptic-feedback";
-import { useColors } from "@/hooks/useColors";
-import { generateQuiz } from "@/lib/ai";
-import { useApp } from "@/contexts/AppContext";
-import { useAuth } from "@/contexts/AuthContext";
-import { GradientButton } from "@/components/ui";
-import { extractUPSCKeywords, recordUserKeywordAttendance } from "@/lib/keywords";
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import Feather from 'react-native-vector-icons/Feather';
+import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
+import { useColors } from '@/hooks/useColors';
+import { generateQuiz } from '@/lib/ai';
+import { useApp } from '@/contexts/AppContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { GradientButton } from '@/components/ui';
+import { extractUPSCKeywords, recordUserKeywordAttendance } from '@/lib/keywords';
 
 const Haptics = {
-  impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"),
-  notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"),
+  impactAsync: () => ReactNativeHapticFeedback.trigger('impactLight'),
+  notificationAsync: () => ReactNativeHapticFeedback.trigger('notificationSuccess'),
 };
 
 export default function AiPrelimsScreen() {
@@ -34,10 +33,10 @@ export default function AiPrelimsScreen() {
   const { user } = useAuth();
   const { addQuiz } = useApp();
 
-  const [topic, setTopic] = useState(route?.params?.topic || "");
+  const [topic, setTopic] = useState(route?.params?.topic || '');
   const [numQuestions, setNumQuestions] = useState(route?.params?.count || 10);
-  const [difficulty, setDifficulty] = useState("Medium");
-  const [language, setLanguage] = useState("English");
+  const [difficulty, setDifficulty] = useState('Medium');
+  const [language, setLanguage] = useState('English');
   const [isProcessing, setIsProcessing] = useState(false);
 
   useEffect(() => {
@@ -51,7 +50,7 @@ export default function AiPrelimsScreen() {
 
   const handleGenerate = async () => {
     if (!topic.trim()) {
-      Alert.alert("Topic Required", "Please enter a valid UPSC topic to generate MCQs.");
+      Alert.alert('Topic Required', 'Please enter a valid UPSC topic to generate MCQs.');
       return;
     }
 
@@ -65,12 +64,12 @@ export default function AiPrelimsScreen() {
       });
 
       if (!questions || questions.length === 0) {
-        throw new Error("Failed to generate questions. Try a different topic.");
+        throw new Error('Failed to generate questions. Try a different topic.');
       }
 
       const q = addQuiz({
         topic: `AI Prelims: ${topic.trim()}`,
-        source: "topic",
+        source: 'topic',
         questions,
         score: 0,
         answers: questions.map(() => null),
@@ -79,14 +78,14 @@ export default function AiPrelimsScreen() {
       });
 
       if (user?.uid) {
-        const kws = extractUPSCKeywords(topic.trim(), "", "", topic.trim());
-        recordUserKeywordAttendance(user.uid, kws.length > 0 ? kws : [topic.trim()], "ai_prelims").catch(console.error);
+        const kws = extractUPSCKeywords(topic.trim(), '', '', topic.trim());
+        recordUserKeywordAttendance(user.uid, kws.length > 0 ? kws : [topic.trim()], 'ai_prelims').catch(console.error);
       }
 
       Haptics.notificationAsync();
-      navigation.replace("QuizSession", { id: q.id });
+      navigation.replace('QuizSession', { id: q.id });
     } catch (err: any) {
-      Alert.alert("Generation Failed", err.message || "An unexpected error occurred.");
+      Alert.alert('Generation Failed', err.message || 'An unexpected error occurred.');
     } finally {
       setIsProcessing(false);
     }
@@ -95,7 +94,6 @@ export default function AiPrelimsScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
-        {Platform.OS !== 'ios' && (
         <TouchableOpacity
           onPress={() => {
             if (navigation?.canGoBack && navigation.canGoBack()) {
@@ -108,7 +106,6 @@ export default function AiPrelimsScreen() {
         >
           <Feather name="arrow-left" size={20} color={colors.foreground} />
         </TouchableOpacity>
-        )}
         <Text style={[styles.title, { color: colors.foreground }]}>AI Prelims Engine</Text>
       </View>
 
@@ -143,7 +140,7 @@ export default function AiPrelimsScreen() {
                     },
                   ]}
                 >
-                  <Text style={[styles.toggleText, { color: active ? "#fff" : colors.mutedForeground }]}>
+                  <Text style={[styles.toggleText, { color: active ? '#fff' : colors.mutedForeground }]}>
                     {num} MCQs
                   </Text>
                 </TouchableOpacity>
@@ -156,7 +153,7 @@ export default function AiPrelimsScreen() {
         <View style={styles.section}>
           <Text style={[styles.label, { color: colors.mutedForeground }]}>Complexity Matrix Framework</Text>
           <View style={styles.row}>
-            {["Beginner", "Medium", "Advanced"].map((level) => {
+            {['Beginner', 'Medium', 'Advanced'].map((level) => {
               const active = difficulty === level;
               return (
                 <TouchableOpacity
@@ -170,7 +167,7 @@ export default function AiPrelimsScreen() {
                     },
                   ]}
                 >
-                  <Text style={[styles.toggleText, { color: active ? "#fff" : colors.mutedForeground }]}>
+                  <Text style={[styles.toggleText, { color: active ? '#fff' : colors.mutedForeground }]}>
                     {level}
                   </Text>
                 </TouchableOpacity>
@@ -183,7 +180,7 @@ export default function AiPrelimsScreen() {
         <View style={styles.section}>
           <Text style={[styles.label, { color: colors.mutedForeground }]}>Language Priority</Text>
           <View style={styles.row}>
-            {["English", "Hindi"].map((lang) => {
+            {['English', 'Hindi'].map((lang) => {
               const active = language === lang;
               return (
                 <TouchableOpacity
@@ -197,7 +194,7 @@ export default function AiPrelimsScreen() {
                     },
                   ]}
                 >
-                  <Text style={[styles.toggleText, { color: active ? "#fff" : colors.mutedForeground }]}>
+                  <Text style={[styles.toggleText, { color: active ? '#fff' : colors.mutedForeground }]}>
                     {lang} Nodes
                   </Text>
                 </TouchableOpacity>
@@ -211,7 +208,7 @@ export default function AiPrelimsScreen() {
           {isProcessing ? (
             <View style={[styles.loadingBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <ActivityIndicator size="large" color={colors.primary} />
-              <Text style={{ color: colors.foreground, marginTop: 12, fontWeight: "600" }}>Forging Topic Arrays...</Text>
+              <Text style={{ color: colors.foreground, marginTop: 12, fontWeight: '600' }}>Forging Topic Arrays...</Text>
               <Text style={{ color: colors.mutedForeground, marginTop: 4, fontSize: 12 }}>Connecting analytical logic strings dynamically.</Text>
             </View>
           ) : (
@@ -226,8 +223,8 @@ export default function AiPrelimsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: 20,
     paddingBottom: 16,
   },
@@ -235,13 +232,13 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
     marginRight: 16,
   },
   title: {
     fontSize: 22,
-    fontWeight: "800",
+    fontWeight: '800',
     letterSpacing: -0.5,
   },
   scrollContent: {
@@ -253,8 +250,8 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 12,
-    fontWeight: "700",
-    textTransform: "uppercase",
+    fontWeight: '700',
+    textTransform: 'uppercase',
     letterSpacing: 1.2,
     marginBottom: 12,
   },
@@ -263,11 +260,11 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 16,
     fontSize: 16,
-    fontWeight: "600",
+    fontWeight: '600',
   },
   row: {
-    flexDirection: "row",
-    flexWrap: "wrap",
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 12,
   },
   toggleBtn: {
@@ -276,17 +273,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 12,
     flexGrow: 1,
-    alignItems: "center",
+    alignItems: 'center',
   },
   toggleText: {
     fontSize: 14,
-    fontWeight: "700",
+    fontWeight: '700',
   },
   loadingBox: {
     borderWidth: 1,
     borderRadius: 20,
     padding: 32,
-    alignItems: "center",
-    justifyContent: "center",
-  }
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

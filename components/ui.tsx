@@ -1,6 +1,6 @@
 import Feather from 'react-native-vector-icons/Feather';
 import { LinearGradient } from 'react-native-linear-gradient';
-import React from "react";
+import React from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -10,9 +10,9 @@ import {
   TextStyle,
   View,
   ViewStyle,
-} from "react-native";
+} from 'react-native';
 
-import { useColors } from "@/hooks/useColors";
+import { useColors } from '@/hooks/useColors';
 
 export function GradientText({
   children,
@@ -58,34 +58,34 @@ export function Card({
   );
 }
 
-type ButtonVariant = "primary" | "secondary" | "ghost" | "destructive";
+type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive';
 
 export function Button({
   label,
   onPress,
-  variant = "primary",
+  variant = 'primary',
   icon,
   loading,
   disabled,
   style,
   fullWidth = true,
-  size = "md",
+  size = 'md',
 }: {
   label: string;
-  onPress?: PressableProps["onPress"];
+  onPress?: PressableProps['onPress'];
   variant?: ButtonVariant;
-  icon?: React.ComponentProps<typeof Feather>["name"];
+  icon?: React.ComponentProps<typeof Feather>['name'];
   loading?: boolean;
   disabled?: boolean;
   style?: ViewStyle;
   fullWidth?: boolean;
-  size?: "sm" | "md" | "lg";
+  size?: 'sm' | 'md' | 'lg';
 }) {
   const colors = useColors();
-  const isPrimary = variant === "primary";
-  const isSecondary = variant === "secondary";
-  const isGhost = variant === "ghost";
-  const isDestructive = variant === "destructive";
+  const isPrimary = variant === 'primary';
+  const isSecondary = variant === 'secondary';
+  const isGhost = variant === 'ghost';
+  const isDestructive = variant === 'destructive';
 
   const bg = isPrimary
     ? colors.primary
@@ -93,7 +93,7 @@ export function Button({
       ? colors.secondary
       : isDestructive
         ? colors.destructive
-        : "transparent";
+        : 'transparent';
   const fg = isPrimary || isDestructive
     ? colors.primaryForeground
     : isSecondary
@@ -114,12 +114,12 @@ export function Button({
           paddingHorizontal: horizontalPadding[size],
           borderRadius: 999,
           backgroundColor: bg,
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "center",
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
           gap: 8,
           opacity: disabled ? 0.45 : pressed ? 0.85 : 1,
-          alignSelf: fullWidth ? "stretch" : "flex-start",
+          alignSelf: fullWidth ? 'stretch' : 'flex-start',
           borderWidth: isGhost ? 1 : 0,
           borderColor: colors.border,
           transform: pressed ? [{ scale: 0.98 }] : [],
@@ -131,7 +131,7 @@ export function Button({
         <ActivityIndicator size="small" color={fg} />
       ) : (
         <>
-          {icon && <Feather name={icon} size={size === "sm" ? 14 : 17} color={fg} />}
+          {icon && <Feather name={icon} size={size === 'sm' ? 14 : 17} color={fg} />}
           <Text
             style={{
               color: fg,
@@ -153,15 +153,15 @@ export function GradientButton({
   icon,
   loading,
   disabled,
-  size = "md",
+  size = 'md',
   style,
 }: {
   label: string;
-  onPress?: PressableProps["onPress"];
-  icon?: React.ComponentProps<typeof Feather>["name"];
+  onPress?: PressableProps['onPress'];
+  icon?: React.ComponentProps<typeof Feather>['name'];
   loading?: boolean;
   disabled?: boolean;
-  size?: "sm" | "md" | "lg";
+  size?: 'sm' | 'md' | 'lg';
   style?: ViewStyle;
 }) {
   const colors = useColors();
@@ -194,10 +194,10 @@ export function GradientButton({
         style={{
           flex: 1,
           borderRadius: 999,
-          overflow: "hidden",
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "center",
+          overflow: 'hidden',
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
           gap: 8,
           paddingHorizontal: 22,
         }}
@@ -209,9 +209,9 @@ export function GradientButton({
             {icon && <Feather name={icon} size={17} color="#fff" />}
             <Text
               style={{
-                color: "#fff",
+                color: '#fff',
                 fontSize: fontSizes[size],
-                fontFamily: "Inter_600SemiBold",
+                fontFamily: 'Inter_600SemiBold',
                 letterSpacing: -0.1,
               }}
             >
@@ -232,7 +232,7 @@ export function Pill({
   style,
 }: {
   label: string;
-  icon?: React.ComponentProps<typeof Feather>["name"];
+  icon?: React.ComponentProps<typeof Feather>['name'];
   color?: string;
   background?: string;
   style?: ViewStyle;
@@ -242,14 +242,14 @@ export function Pill({
     <View
       style={[
         {
-          flexDirection: "row",
-          alignItems: "center",
+          flexDirection: 'row',
+          alignItems: 'center',
           gap: 6,
           paddingHorizontal: 10,
           paddingVertical: 5,
           borderRadius: 999,
           backgroundColor: background ?? colors.secondary,
-          alignSelf: "flex-start",
+          alignSelf: 'flex-start',
         },
         style,
       ]}
@@ -260,7 +260,7 @@ export function Pill({
           color: color ?? colors.secondaryForeground,
           fontSize: 11,
           letterSpacing: 0.2,
-          textTransform: "uppercase",
+          textTransform: 'uppercase',
         }}
       >
         {label}
@@ -328,7 +328,7 @@ export function EmptyState({
   cta,
   onCtaPress,
 }: {
-  icon: React.ComponentProps<typeof Feather>["name"];
+  icon: React.ComponentProps<typeof Feather>['name'];
   title: string;
   subtitle: string;
   cta?: string;
@@ -343,8 +343,8 @@ export function EmptyState({
           height: 64,
           borderRadius: 999,
           backgroundColor: colors.secondary,
-          alignItems: "center",
-          justifyContent: "center",
+          alignItems: 'center',
+          justifyContent: 'center',
           marginBottom: 16,
         }}
       >
@@ -355,7 +355,7 @@ export function EmptyState({
           color: colors.foreground,
           fontSize: 17,
           marginBottom: 6,
-          textAlign: "center",
+          textAlign: 'center',
         }}
       >
         {title}
@@ -364,7 +364,7 @@ export function EmptyState({
         style={{
           color: colors.mutedForeground,
           fontSize: 14,
-          textAlign: "center",
+          textAlign: 'center',
           lineHeight: 20,
           maxWidth: 280,
           marginBottom: cta ? 20 : 0,
@@ -435,12 +435,12 @@ export function ProgressBar({
         height,
         backgroundColor: colors.muted,
         borderRadius: 999,
-        overflow: "hidden",
+        overflow: 'hidden',
       }}
     >
       <View
         style={{
-          height: "100%",
+          height: '100%',
           width: `${pct * 100}%`,
           backgroundColor: color ?? colors.primary,
           borderRadius: 999,
@@ -452,21 +452,21 @@ export function ProgressBar({
 
 const styles = StyleSheet.create({
   sectionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 12,
   },
   empty: {
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingVertical: 40,
     paddingHorizontal: 24,
   },
   screenHeader: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingTop: 8,
     paddingBottom: 16,
@@ -475,16 +475,16 @@ const styles = StyleSheet.create({
 
 import Svg, { Circle } from 'react-native-svg';
 
-export function CircularProgress({ 
-  progress, 
-  size = 50, 
-  strokeWidth = 4, 
-  color = '#F97316' 
-}: { 
-  progress: number; 
-  size?: number; 
-  strokeWidth?: number; 
-  color?: string; 
+export function CircularProgress({
+  progress,
+  size = 50,
+  strokeWidth = 4,
+  color = '#F97316',
+}: {
+  progress: number;
+  size?: number;
+  strokeWidth?: number;
+  color?: string;
 }) {
   const radius = (size - strokeWidth) / 2;
   const circumference = radius * 2 * Math.PI;
@@ -511,7 +511,7 @@ export function CircularProgress({
           strokeDasharray={circumference}
           strokeDashoffset={strokeDashoffset}
           strokeLinecap="round"
-          transform={`rotate(-90 ${size/2} ${size/2})`}
+          transform={`rotate(-90 ${size / 2} ${size / 2})`}
         />
       </Svg>
       <Text style={{ fontSize: size * 0.25, fontWeight: 'bold', color: color }}>

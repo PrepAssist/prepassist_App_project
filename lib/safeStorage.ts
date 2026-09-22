@@ -1,18 +1,29 @@
-import { Platform } from 'react-native';
-
 const memoryStore = new Map<string, string>();
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 const rawAsyncStorage: any = AsyncStorage;
+const CHUNK_SIZE = 150 * 1024; // 150KB per chunk to prevent Android SQLite/JNI cursor window errors
 
 const safeStorage = {
   getItem: async (key: string): Promise<string | null> => {
     try {
       if (rawAsyncStorage && rawAsyncStorage.getItem) {
-        const val = await Promise.race([
-          rawAsyncStorage.getItem(key),
-          new Promise<null>((res) => setTimeout(() => res(null), 1500))
-        ]);
+        // Check if value was stored in chunked format
+        const chunkMeta = await rawAsyncStorage.getItem(`${key}__meta_chunks`);
+        if (chunkMeta) {
+          const numChunks = parseInt(chunkMeta, 10);
+          if (!isNaN(numChunks) && numChunks > 0) {
+            const chunkKeys = Array.from({ length: numChunks }, (_, i) => `${key}__chunk_${i}`);
+            const chunks = await rawAsyncStorage.multiGet(chunkKeys);
+            const fullVal = chunks.map((c: [string, string | null]) => c[1] || '').join('');
+            if (fullVal) {
+              memoryStore.set(key, fullVal);
+              return fullVal;
+            }
+          }
+        }
+
+        const val = await rawAsyncStorage.getItem(key);
         if (val !== null && val !== undefined) {
           memoryStore.set(key, val);
           return val;
@@ -26,13 +37,33 @@ const safeStorage = {
 
   setItem: async (key: string, value: string): Promise<void> => {
     memoryStore.set(key, value);
-    // Guard against massive payloads (>200KB) causing native Java JNI OutOfMemoryError in AsyncStorageModule
-    if (typeof value === 'string' && value.length > 200 * 1024) {
-      return;
-    }
     try {
       if (rawAsyncStorage && rawAsyncStorage.setItem) {
-        await rawAsyncStorage.setItem(key, value);
+        if (typeof value === 'string' && value.length > CHUNK_SIZE) {
+          // Store in chunked format for payloads exceeding Android SQLite cursor limits
+          const chunks: [string, string][] = [];
+          let chunkIndex = 0;
+          for (let i = 0; i < value.length; i += CHUNK_SIZE) {
+            chunks.push([`${key}__chunk_${chunkIndex}`, value.substring(i, i + CHUNK_SIZE)]);
+            chunkIndex++;
+          }
+          await rawAsyncStorage.multiSet(chunks);
+          await rawAsyncStorage.setItem(`${key}__meta_chunks`, String(chunks.length));
+          // Clean up standard single key if it existed before
+          await rawAsyncStorage.removeItem(key).catch(() => {});
+        } else {
+          // If previously chunked, clean up chunks
+          const oldMeta = await rawAsyncStorage.getItem(`${key}__meta_chunks`).catch(() => null);
+          if (oldMeta) {
+            const numChunks = parseInt(oldMeta, 10);
+            if (!isNaN(numChunks)) {
+              const chunkKeys = Array.from({ length: numChunks }, (_, i) => `${key}__chunk_${i}`);
+              await rawAsyncStorage.multiRemove(chunkKeys).catch(() => {});
+              await rawAsyncStorage.removeItem(`${key}__meta_chunks`).catch(() => {});
+            }
+          }
+          await rawAsyncStorage.setItem(key, value);
+        }
       }
     } catch (e) {
       console.log(`[safeStorage] setItem fallback for ${key}:`, e);
@@ -42,8 +73,19 @@ const safeStorage = {
   removeItem: async (key: string): Promise<void> => {
     memoryStore.delete(key);
     try {
-      if (rawAsyncStorage && rawAsyncStorage.removeItem) {
-        await rawAsyncStorage.removeItem(key);
+      if (rawAsyncStorage) {
+        const oldMeta = await rawAsyncStorage.getItem(`${key}__meta_chunks`).catch(() => null);
+        if (oldMeta) {
+          const numChunks = parseInt(oldMeta, 10);
+          if (!isNaN(numChunks)) {
+            const chunkKeys = Array.from({ length: numChunks }, (_, i) => `${key}__chunk_${i}`);
+            await rawAsyncStorage.multiRemove(chunkKeys).catch(() => {});
+            await rawAsyncStorage.removeItem(`${key}__meta_chunks`).catch(() => {});
+          }
+        }
+        if (rawAsyncStorage.removeItem) {
+          await rawAsyncStorage.removeItem(key);
+        }
       }
     } catch (e) {
       console.log(`[safeStorage] removeItem fallback for ${key}:`, e);
@@ -65,47 +107,38 @@ const safeStorage = {
     try {
       if (rawAsyncStorage && rawAsyncStorage.getAllKeys) {
         const keys = await rawAsyncStorage.getAllKeys();
-        if (keys && keys.length > 0) return keys;
+        if (keys && keys.length > 0) {
+          // Filter out internal chunk keys
+          return keys.filter((k: string) => !k.includes('__chunk_') && !k.includes('__meta_chunks'));
+        }
       }
     } catch (e) {
       console.log('[safeStorage] getAllKeys fallback:', e);
     }
-    return Array.from(memoryStore.keys());
+    return Array.from(memoryStore.keys()).filter((k: string) => !k.includes('__chunk_') && !k.includes('__meta_chunks'));
   },
 
   multiGet: async (keys: string[]): Promise<[string, string | null][]> => {
-    try {
-      if (rawAsyncStorage && rawAsyncStorage.multiGet) {
-        const res = await rawAsyncStorage.multiGet(keys);
-        if (res) return res;
-      }
-    } catch (e) {
-      console.log('[safeStorage] multiGet fallback:', e);
+    const results: [string, string | null][] = [];
+    for (const key of keys) {
+      const val = await safeStorage.getItem(key);
+      results.push([key, val]);
     }
-    return keys.map(k => [k, memoryStore.get(k) ?? null]);
+    return results;
   },
 
   multiSet: async (keyValuePairs: [string, string][]): Promise<void> => {
-    keyValuePairs.forEach(([k, v]) => memoryStore.set(k, v));
-    try {
-      if (rawAsyncStorage && rawAsyncStorage.multiSet) {
-        await rawAsyncStorage.multiSet(keyValuePairs);
-      }
-    } catch (e) {
-      console.log('[safeStorage] multiSet fallback:', e);
+    for (const [k, v] of keyValuePairs) {
+      await safeStorage.setItem(k, v);
     }
   },
 
   multiRemove: async (keys: string[]): Promise<void> => {
-    keys.forEach(k => memoryStore.delete(k));
-    try {
-      if (rawAsyncStorage && rawAsyncStorage.multiRemove) {
-        await rawAsyncStorage.multiRemove(keys);
-      }
-    } catch (e) {
-      console.log('[safeStorage] multiRemove fallback:', e);
+    for (const key of keys) {
+      await safeStorage.removeItem(key);
     }
-  }
+  },
 };
 
 export default safeStorage;
+

@@ -17,10 +17,10 @@ export default function CircularProgress({
   size = 40,
   strokeWidth = 4,
   color = '#FFFFFF',
-  backgroundColor = 'rgba(255, 255, 255, 0.2)'
+  backgroundColor = 'rgba(255, 255, 255, 0.2)',
 }: CircularProgressProps) {
   const animatedProgress = useRef(new Animated.Value(0)).current;
-  
+
   const radius = (size - strokeWidth) / 2;
   const circumference = radius * 2 * Math.PI;
 
@@ -31,7 +31,7 @@ export default function CircularProgress({
       easing: Easing.out(Easing.ease),
       useNativeDriver: true,
     }).start();
-  }, [progress]);
+  }, [progress, animatedProgress]);
 
   const strokeDashoffset = animatedProgress.interpolate({
     inputRange: [0, 100],

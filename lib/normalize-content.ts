@@ -27,8 +27,8 @@ export function isFrontMatterKey(key: string): boolean {
 }
 
 export function parseObjectToMarkdown(val: any, depth = 1): string {
-  if (!val) return '';
-  if (typeof val === 'string') return val;
+  if (!val) {return '';}
+  if (typeof val === 'string') {return val;}
 
   if (Array.isArray(val)) {
     return val.map(item => {
@@ -69,7 +69,7 @@ export function parseObjectToMarkdown(val: any, depth = 1): string {
 
     for (const [key, value] of Object.entries(val)) {
       // HARD FILTER: skip any front-matter keys at any nesting level
-      if (isFrontMatterKey(key)) continue;
+      if (isFrontMatterKey(key)) {continue;}
 
       // Transparent pass-through for 'notes' / 'description' / 'markdown' / 'values' wrapper keys
       if (
@@ -77,26 +77,26 @@ export function parseObjectToMarkdown(val: any, depth = 1): string {
         (Array.isArray(value) || typeof value === 'string')
       ) {
         const rendered = parseObjectToMarkdown(value, depth);
-        if (rendered.trim()) lines.push(rendered);
+        if (rendered.trim()) {lines.push(rendered);}
         continue;
       }
 
-      if (key.includes('ALLOWED SUBJECTS')) continue;
+      if (key.includes('ALLOWED SUBJECTS')) {continue;}
 
       if (depth === 1) {
         // Top-level section: use ## heading
         const rendered = parseObjectToMarkdown(value, depth + 1);
-        if (rendered.trim()) lines.push(`## ${key}\n\n${rendered}`);
+        if (rendered.trim()) {lines.push(`## ${key}\n\n${rendered}`);}
       } else {
         // Nested keys: use inline bold bullet to prevent heading overcrowding
         if (typeof value === 'string' && value.trim()) {
           lines.push(`- **${key}:** ${value.trim()}`);
         } else if (Array.isArray(value)) {
           const rendered = parseObjectToMarkdown(value, depth + 1);
-          if (rendered.trim()) lines.push(`**${key}:**\n${rendered}`);
+          if (rendered.trim()) {lines.push(`**${key}:**\n${rendered}`);}
         } else if (typeof value === 'object' && value !== null) {
           const rendered = parseObjectToMarkdown(value, depth + 1);
-          if (rendered.trim()) lines.push(`**${key}:**\n${rendered}`);
+          if (rendered.trim()) {lines.push(`**${key}:**\n${rendered}`);}
         } else if (value !== null && value !== undefined) {
           lines.push(`- **${key}:** ${String(value)}`);
         }
@@ -118,7 +118,7 @@ export function parsePythonDictFallback(raw: string): string {
 }
 
 export function parsePythonLiteralToMarkdown(raw: string): string {
-  if (!raw || typeof raw !== 'string') return '';
+  if (!raw || typeof raw !== 'string') {return '';}
   let text = raw.trim();
 
   // Pattern 1: Plain python stringified list: ['- item 1', '- item 2']
@@ -132,9 +132,9 @@ export function parsePythonLiteralToMarkdown(raw: string): string {
     while ((match = strRegex.exec(text)) !== null) {
       const val = (match[1] !== undefined ? match[1] : match[2]).replace(/\\'/g, "'").replace(/\\"/g, '"');
       const cleanVal = val.replace(/^[-\*\u2022]\s*/, '').trim();
-      if (cleanVal) items.push(`- ${cleanVal}`);
+      if (cleanVal) {items.push(`- ${cleanVal}`);}
     }
-    if (items.length > 0) return items.join('\n');
+    if (items.length > 0) {return items.join('\n');}
   }
 
   // Pattern 2: Python dictionary string: {'Header': 'Content' or ['Item'], ...}
@@ -146,7 +146,7 @@ export function parsePythonLiteralToMarkdown(raw: string): string {
       const key = (match[1] !== undefined ? match[1] : match[2]).replace(/\\'/g, "'");
       const valStr = match[3] !== undefined ? match[3] : (match[4] !== undefined ? match[4] : match[5]);
 
-      if (!valStr) continue;
+      if (!valStr) {continue;}
 
       if (key.toLowerCase() !== 'notes' && key.toLowerCase() !== 'description') {
         blocks.push(`### ${key}\n`);
@@ -159,7 +159,7 @@ export function parsePythonLiteralToMarkdown(raw: string): string {
         while ((itemMatch = itemRegex.exec(valStr)) !== null) {
           const itemVal = (itemMatch[1] !== undefined ? itemMatch[1] : itemMatch[2]).replace(/\\'/g, "'");
           const cleanItem = itemVal.replace(/^[-\*\u2022]\s*/, '').trim();
-          if (cleanItem) listItems.push(`- ${cleanItem}`);
+          if (cleanItem) {listItems.push(`- ${cleanItem}`);}
         }
         blocks.push(listItems.join('\n'));
       } else if (valStr.startsWith('{') && valStr.endsWith('}')) {
@@ -170,14 +170,14 @@ export function parsePythonLiteralToMarkdown(raw: string): string {
       }
     }
 
-    if (blocks.length > 0) return blocks.join('\n\n');
+    if (blocks.length > 0) {return blocks.join('\n\n');}
   }
 
   return parsePythonDictFallback(text);
 }
 
 export function cleanPythonDictOrJsonToMarkdown(raw: string): string {
-  if (!raw || typeof raw !== 'string') return '';
+  if (!raw || typeof raw !== 'string') {return '';}
   let trimmed = raw.trim();
 
   if ((trimmed.startsWith('{') && trimmed.endsWith('}')) || (trimmed.startsWith('[') && trimmed.endsWith(']'))) {
@@ -201,60 +201,73 @@ export function cleanPythonDictOrJsonToMarkdown(raw: string): string {
 }
 
 export function cleanHtmlTagsToMarkdown(text: string): string {
-  if (!text || typeof text !== 'string') return '';
+  if (!text || typeof text !== 'string') {return '';}
 
   let res = text;
 
-  // 1. Decode common HTML entities first
+  // 1. Decode numeric & common named HTML entities
   res = res
     .replace(/&amp;/gi, '&')
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
     .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
-    .replace(/&apos;/gi, "'")
-    .replace(/&nbsp;/gi, ' ');
+    .replace(/&#39;|&apos;|&lsquo;|&rsquo;/gi, "'")
+    .replace(/&ldquo;|&rdquo;/gi, '"')
+    .replace(/&ndash;/gi, '–')
+    .replace(/&mdash;/gi, '—')
+    .replace(/&hellip;/gi, '...')
+    .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/&nbsp;|&#160;/gi, ' ');
 
-  // 2. Convert headings to markdown
-  res = res.replace(/<h1[^>]*>([\s\S]*?)<\/h1>/gi, '\n# $1\n');
-  res = res.replace(/<h2[^>]*>([\s\S]*?)<\/h2>/gi, '\n## $1\n');
-  res = res.replace(/<h3[^>]*>([\s\S]*?)<\/h3>/gi, '\n### $1\n');
-  res = res.replace(/<h4[^>]*>([\s\S]*?)<\/h4>/gi, '\n#### $1\n');
-  res = res.replace(/<h5[^>]*>([\s\S]*?)<\/h5>/gi, '\n##### $1\n');
-  res = res.replace(/<h6[^>]*>([\s\S]*?)<\/h6>/gi, '\n###### $1\n');
+  // 2. Convert HTML Headings (stripping nested tags inside heading titles)
+  res = res.replace(/<h1[^>]*>([\s\S]*?)<\/h1>/gi, (_, c) => '\n# ' + c.replace(/<[^>]+>/g, '').trim() + '\n\n');
+  res = res.replace(/<h2[^>]*>([\s\S]*?)<\/h2>/gi, (_, c) => '\n## ' + c.replace(/<[^>]+>/g, '').trim() + '\n\n');
+  res = res.replace(/<h3[^>]*>([\s\S]*?)<\/h3>/gi, (_, c) => '\n### ' + c.replace(/<[^>]+>/g, '').trim() + '\n\n');
+  res = res.replace(/<h4[^>]*>([\s\S]*?)<\/h4>/gi, (_, c) => '\n#### ' + c.replace(/<[^>]+>/g, '').trim() + '\n\n');
+  res = res.replace(/<h5[^>]*>([\s\S]*?)<\/h5>/gi, (_, c) => '\n##### ' + c.replace(/<[^>]+>/g, '').trim() + '\n\n');
+  res = res.replace(/<h6[^>]*>([\s\S]*?)<\/h6>/gi, (_, c) => '\n###### ' + c.replace(/<[^>]+>/g, '').trim() + '\n\n');
 
-  // 3. Convert blockquotes and horizontal rules
-  res = res.replace(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/gi, '\n> $1\n');
-  res = res.replace(/<hr\s*\/?>/gi, '\n---\n');
+  // 3. Convert Blockquotes & Horizontal Rules
+  res = res.replace(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/gi, (_, c) => {
+    const cleanLines = c.replace(/<p[^>]*>/gi, '').replace(/<\/p>/gi, '\n').trim().split('\n');
+    return '\n' + cleanLines.map((l: string) => '> ' + l.trim()).join('\n') + '\n\n';
+  });
+  res = res.replace(/<hr\s*\/?>/gi, '\n\n---\n\n');
 
-  // 4. Convert list items with bold headers: <li><b>Title</b>: text</li> or <li><strong>Title</strong>: text</li>
-  res = res.replace(/<li>\s*<(?:b|strong)>([\s\S]*?)<\/(?:b|strong)>\s*:?\s*/gi, '\n* **$1**: ');
+  // 4. Convert Links and Images
+  res = res.replace(/<a\s+[^>]*href=["']([^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi, (_, href, t) => `[${t.replace(/<[^>]+>/g, '').trim()}](${href.trim()})`);
+  res = res.replace(/<img\s+[^>]*src=["']([^"']*)["'][^>]*\/?>/gi, (_, src) => `![](${src.trim()})`);
 
-  // 5. Convert pre-numbered <li> items e.g. <li>1. Item</li>
-  res = res.replace(/<li>\s*(\d+[.)]\s*)/gi, '\n$1');
+  // 5. Convert Lists
+  res = res.replace(/<li[^>]*>\s*<(?:b|strong)>([\s\S]*?)<\/(?:b|strong)>\s*:?\s*([\s\S]*?)<\/li>/gi, (_, title, body) => '\n* **' + title.trim() + '**: ' + body.trim());
+  res = res.replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, (_, item) => '\n* ' + item.trim());
+  res = res.replace(/<\/?(?:ul|ol)[^>]*>/gi, '\n');
 
-  // 6. Convert general <li> items to markdown bullet points
-  res = res.replace(/<li>\s*/gi, '\n* ');
-  res = res.replace(/<\/li>\s*/gi, '\n');
+  // 6. Convert Inline Formatting
+  res = res.replace(/<(?:b|strong)>([\s\S]*?)<\/(?:b|strong)>/gi, (_, t) => '**' + t + '**');
+  res = res.replace(/<(?:i|em)>([\s\S]*?)<\/(?:i|em)>/gi, (_, t) => '*' + t + '*');
+  res = res.replace(/<code[^>]*>([\s\S]*?)<\/code>/gi, (_, t) => '`' + t + '`');
+  res = res.replace(/<\/?mark[^>]*>/gi, '');
 
-  // 7. Convert bold tags to markdown
-  res = res.replace(/<(?:b|strong)>([\s\S]*?)<\/(?:b|strong)>/gi, '**$1**');
+  // 7. Strip inline spans WITHOUT inserting rogue newlines
+  res = res.replace(/<\/?span[^>]*>/gi, '');
 
-  // 8. Convert italic tags to markdown
-  res = res.replace(/<(?:i|em)>([\s\S]*?)<\/(?:i|em)>/gi, '*$1*');
-
-  // 9. Convert paragraph tags to double newlines
+  // 8. Convert Paragraphs & Line Breaks
   res = res.replace(/<\/p>/gi, '\n\n');
-  res = res.replace(/<p[^>]*>/gi, '');
+  res = res.replace(/<p[^>]*>/gi, '\n\n');
   res = res.replace(/<br\s*\/?>/gi, '\n');
 
-  // 10. Remove structural container tags (div, ul, ol, span, section, article, header, footer, nav, aside, main, etc.)
-  res = res.replace(/<\/?(?:div|ul|ol|span|section|article|header|footer|nav|aside|main)[^>]*>/gi, '\n');
+  // 9. Remove Structural Block Container Tags
+  res = res.replace(/<\/?(?:div|section|article|header|footer|nav|aside|main|figure|figcaption|table|thead|tbody|tr|td|th)[^>]*>/gi, '\n');
 
-  // 11. Strip any remaining rogue HTML tags
+  // 10. Strip any remaining rogue HTML tags
   res = res.replace(/<[^>]+>/g, '');
 
-  // 12. Clean up extra whitespace and empty lines
+  // 11. Normalize blockquote lines (ensure space after >)
+  res = res.replace(/^>[ \t]*([^\s>])/gm, '> $1');
+
+  // 12. Normalize whitespace & blank lines
   res = res.replace(/[ \t]+/g, ' ');
   res = res.replace(/\n[ \t]+/g, '\n');
   res = res.replace(/\n{3,}/g, '\n\n');
@@ -268,7 +281,7 @@ export function cleanHtmlTagsToMarkdown(text: string): string {
  * cleans OCR stuttering, and ensures continuous reading flow.
  */
 export function sanitizeXrayMarkdown(content: string): string {
-  if (!content || typeof content !== 'string') return '';
+  if (!content || typeof content !== 'string') {return '';}
 
   let md = content;
 
@@ -343,7 +356,7 @@ export function sanitizeXrayMarkdown(content: string): string {
  * all HTML/OCR artifacts into pure, clean Markdown ready for react-native-markdown-display.
  */
 export function getMarkdownContent(content: string): string {
-  if (!content || typeof content !== 'string') return '';
+  if (!content || typeof content !== 'string') {return '';}
 
   let md = content
     .replace(/\\n/g, '\n')
@@ -363,17 +376,17 @@ export function getMarkdownContent(content: string): string {
  * corrects common typos (Lakshmikant -> Laxmikanth, Polit -> Polity), and Title-Cases.
  */
 export function cleanRawFilenameToTitle(filename: string): string {
-  if (!filename) return "Study Note";
-  let t = filename.replace(/\.[^/.]+$/, ""); // strip extension
-  t = t.replace(/^\[(Extracted|Vault Data)\]\s*/i, "");
-  t = t.replace(/[-_]+/g, " ");
-  t = t.replace(/[\(\)\[\]\{\}]/g, " ");
-  t = t.replace(/\b(19|20)\d{2}\b/g, ""); // strip years like 2026, 2025
-  t = t.replace(/\b(book|notes|pdf|document|scanned|converted|download|untitled)\b/gi, "");
-  t = t.replace(/\bLakshmikant\b/gi, "Laxmikanth");
-  t = t.replace(/\bPolit\b/gi, "Polity");
-  t = t.replace(/\s+/g, " ").trim();
-  return t.replace(/\w\S*/g, (txt) => txt.charAt(0).toUpperCase() + txt.substring(1).toLowerCase()) || "Study Note";
+  if (!filename) {return 'Study Note';}
+  let t = filename.replace(/\.[^/.]+$/, ''); // strip extension
+  t = t.replace(/^\[(Extracted|Vault Data)\]\s*/i, '');
+  t = t.replace(/[-_]+/g, ' ');
+  t = t.replace(/[\(\)\[\]\{\}]/g, ' ');
+  t = t.replace(/\b(19|20)\d{2}\b/g, ''); // strip years like 2026, 2025
+  t = t.replace(/\b(book|notes|pdf|document|scanned|converted|download|untitled)\b/gi, '');
+  t = t.replace(/\bLakshmikant\b/gi, 'Laxmikanth');
+  t = t.replace(/\bPolit\b/gi, 'Polity');
+  t = t.replace(/\s+/g, ' ').trim();
+  return t.replace(/\w\S*/g, (txt) => txt.charAt(0).toUpperCase() + txt.substring(1).toLowerCase()) || 'Study Note';
 }
 
 /**
@@ -387,30 +400,30 @@ export function cleanRawFilenameToTitle(filename: string): string {
  * 7. Falls back to cleaned filename
  */
 export function deriveAiNoteTitleFromContent(content: string, fallbackFilename?: string): string {
-  if (!content) return fallbackFilename ? cleanRawFilenameToTitle(fallbackFilename) : "Study Note";
+  if (!content) {return fallbackFilename ? cleanRawFilenameToTitle(fallbackFilename) : 'Study Note';}
 
   // Look for prominent Markdown headings (# or ## or ###)
   const headingMatches = content.match(/#{1,3}\s+([^\n#]+)/g);
   if (headingMatches && headingMatches.length > 0) {
     for (const h of headingMatches) {
-      let title = h.replace(/^#{1,3}\s+/, "").trim();
+      let title = h.replace(/^#{1,3}\s+/, '').trim();
       // Strip leading numbers or section identifiers (e.g. "1. ", "A. ", "Chapter 4: ")
-      title = title.replace(/^(?:\d+[\.\)]\s*|[A-Z][\.\)]\s*|Chapter\s+\d+[:\-]?\s*|Part\s+[IVXLCDM]+[:\-]?\s*)/i, "").trim();
+      title = title.replace(/^(?:\d+[\.\)]\s*|[A-Z][\.\)]\s*|Chapter\s+\d+[:\-]?\s*|Part\s+[IVXLCDM]+[:\-]?\s*)/i, '').trim();
       // Strip Markdown bold or italics
-      title = title.replace(/[\*_`]/g, "").trim();
+      title = title.replace(/[\*_`]/g, '').trim();
       if (title.length >= 5 && title.length <= 90) {
         if (fallbackFilename) {
           const fn = fallbackFilename.toLowerCase();
-          if ((fn.includes("lakshmikant") || fn.includes("polit")) && !title.toLowerCase().includes("polit")) {
+          if ((fn.includes('lakshmikant') || fn.includes('polit')) && !title.toLowerCase().includes('polit')) {
             return `${title} (Polity)`;
           }
-          if (fn.includes("economy") && !title.toLowerCase().includes("economy")) {
+          if (fn.includes('economy') && !title.toLowerCase().includes('economy')) {
             return `${title} (Economy)`;
           }
-          if (fn.includes("history") && !title.toLowerCase().includes("history")) {
+          if (fn.includes('history') && !title.toLowerCase().includes('history')) {
             return `${title} (History)`;
           }
-          if (fn.includes("geography") && !title.toLowerCase().includes("geography")) {
+          if (fn.includes('geography') && !title.toLowerCase().includes('geography')) {
             return `${title} (Geography)`;
           }
         }
@@ -422,13 +435,13 @@ export function deriveAiNoteTitleFromContent(content: string, fallbackFilename?:
   // Secondary fallback: Look for bold title line
   const boldMatches = content.match(/\*\*([^*]{5,80})\*\*/g);
   if (boldMatches && boldMatches.length > 0) {
-    let candidate = boldMatches[0].replace(/\*\*/g, "").replace(/[:\-]$/, "").trim();
+    let candidate = boldMatches[0].replace(/\*\*/g, '').replace(/[:\-]$/, '').trim();
     if (candidate.length >= 5 && candidate.length <= 80) {
       return candidate;
     }
   }
 
-  return fallbackFilename ? cleanRawFilenameToTitle(fallbackFilename) : "Study Note";
+  return fallbackFilename ? cleanRawFilenameToTitle(fallbackFilename) : 'Study Note';
 }
 
 /**
@@ -437,39 +450,39 @@ export function deriveAiNoteTitleFromContent(content: string, fallbackFilename?:
  * and formats "Title - Subject" into "Title (Subject)".
  */
 export function formatNoteTitle(title: string): string {
-  if (!title) return "Untitled";
-  
+  if (!title) {return 'Untitled';}
+
   let cleanTitle = title;
   let isSystemGenerated = false;
 
-  if (cleanTitle.startsWith("[Extracted] ")) {
-    cleanTitle = cleanTitle.replace("[Extracted] ", "");
+  if (cleanTitle.startsWith('[Extracted] ')) {
+    cleanTitle = cleanTitle.replace('[Extracted] ', '');
     isSystemGenerated = true;
   }
-  if (cleanTitle.startsWith("[Vault Data] ")) {
-    cleanTitle = cleanTitle.replace("[Vault Data] ", "");
+  if (cleanTitle.startsWith('[Vault Data] ')) {
+    cleanTitle = cleanTitle.replace('[Vault Data] ', '');
     isSystemGenerated = true;
   }
-  
-  if (cleanTitle.includes("_") || cleanTitle.includes("(") || cleanTitle.includes(")")) {
+
+  if (cleanTitle.includes('_') || cleanTitle.includes('(') || cleanTitle.includes(')')) {
     isSystemGenerated = true;
   }
 
   if (isSystemGenerated) {
-    let subject = "";
-    if (cleanTitle.includes(" - ")) {
-      const parts = cleanTitle.split(" - ");
-      subject = parts[1] || "";
-      cleanTitle = parts[0] || "";
+    let subject = '';
+    if (cleanTitle.includes(' - ')) {
+      const parts = cleanTitle.split(' - ');
+      subject = parts[1] || '';
+      cleanTitle = parts[0] || '';
     }
     cleanTitle = cleanRawFilenameToTitle(cleanTitle);
     if (subject) {
-      const cleanSub = subject.replace(/[-_]/g, " ").trim();
+      const cleanSub = subject.replace(/[-_]/g, ' ').trim();
       if (!cleanTitle.toLowerCase().includes(cleanSub.toLowerCase())) {
         cleanTitle = `${cleanTitle} (${cleanSub})`;
       }
     }
   }
-  
+
   return cleanTitle;
 }

@@ -1,0 +1,6 @@
+ios/
+android/
+node_modules/
+build/
+dist/
+jest.setup.js

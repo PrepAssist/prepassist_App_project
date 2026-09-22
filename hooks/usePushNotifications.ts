@@ -9,7 +9,7 @@ import messaging from '@react-native-firebase/messaging';
 import notifee, { AndroidImportance, EventType } from '@notifee/react-native';
 
 function isFirebaseReady(): boolean {
-  if (Platform.OS === 'web') return false;
+  if (Platform.OS === 'web') {return false;}
   try {
     return !!(firebase && firebase.apps && firebase.apps.length > 0);
   } catch (e) {
@@ -18,19 +18,19 @@ function isFirebaseReady(): boolean {
 }
 
 const VALID_SCREENS = new Set([
-  "Index", "Login", "Onboarding", "VerifyEmail", "Tabs", "Account", "AiMentor",
-  "Articles", "Calendar", "CloudVault", "CreditLedger", "CurrentAffairs",
-  "EvaluateMains", "MainsBank", "Mindmaps", "Notes", "PaymentSuccess", "Payments",
-  "PdfQuiz", "Pricing", "PrivacyPolicy", "Profile", "Progress", "QuestionBank",
-  "QuizSession", "RagNotes", "RawNotes", "Settings", "Telemetry",
-  "TermsAndConditions", "Upgrade", "Version", "WeakAreas",
-  "Xray", "VaultChatSession", "MainsResultDetail"
+  'Index', 'Login', 'Onboarding', 'VerifyEmail', 'Tabs', 'Account', 'AiMentor',
+  'Articles', 'Calendar', 'CloudVault', 'CreditLedger', 'CurrentAffairs',
+  'EvaluateMains', 'MainsBank', 'Mindmaps', 'Notes', 'PaymentSuccess', 'Payments',
+  'PdfQuiz', 'Pricing', 'PrivacyPolicy', 'Profile', 'Progress', 'QuestionBank',
+  'QuizSession', 'RagNotes', 'RawNotes', 'Settings', 'Telemetry',
+  'TermsAndConditions', 'Upgrade', 'Version', 'WeakAreas',
+  'Xray', 'VaultChatSession', 'MainsResultDetail',
 ]);
 
 function normalizeRoute(route: any): string | null {
-  if (!route || typeof route !== 'string') return null;
+  if (!route || typeof route !== 'string') {return null;}
   let cleanRoute = route.trim();
-  
+
   if (cleanRoute.startsWith('http://') || cleanRoute.startsWith('https://') || cleanRoute.toLowerCase().includes('prepassist.in')) {
     const url = cleanRoute.startsWith('http') ? cleanRoute : `https://${cleanRoute}`;
     const { Linking } = require('react-native');
@@ -42,24 +42,24 @@ function normalizeRoute(route: any): string | null {
     cleanRoute = cleanRoute.substring(1);
   }
 
-  if (cleanRoute === 'current-affairs' || cleanRoute === 'currentaffairs') return 'CurrentAffairs';
-  if (cleanRoute === 'pdf-quiz' || cleanRoute === 'pdfquiz') return 'PdfQuiz';
-  if (cleanRoute === 'evaluate-mains') return 'EvaluateMains';
-  if (cleanRoute === 'ai-mentor' || cleanRoute === 'aimentor') return 'AiMentor';
-  if (cleanRoute === 'cloud-vault' || cleanRoute === 'cloudvault') return 'CloudVault';
-  if (cleanRoute === 'mains-bank' || cleanRoute === 'mainsbank') return 'MainsBank';
-  if (cleanRoute === 'question-bank' || cleanRoute === 'questionbank') return 'QuestionBank';
-  if (cleanRoute === 'pricing' || cleanRoute === 'upgrade') return 'Pricing';
-  if (cleanRoute === 'articles') return 'Articles';
-  if (cleanRoute === 'notes') return 'Notes';
-  if (cleanRoute === 'progress') return 'Progress';
-  if (cleanRoute === 'calendar') return 'Calendar';
+  if (cleanRoute === 'current-affairs' || cleanRoute === 'currentaffairs') {return 'CurrentAffairs';}
+  if (cleanRoute === 'pdf-quiz' || cleanRoute === 'pdfquiz') {return 'PdfQuiz';}
+  if (cleanRoute === 'evaluate-mains') {return 'EvaluateMains';}
+  if (cleanRoute === 'ai-mentor' || cleanRoute === 'aimentor') {return 'AiMentor';}
+  if (cleanRoute === 'cloud-vault' || cleanRoute === 'cloudvault') {return 'CloudVault';}
+  if (cleanRoute === 'mains-bank' || cleanRoute === 'mainsbank') {return 'MainsBank';}
+  if (cleanRoute === 'question-bank' || cleanRoute === 'questionbank') {return 'QuestionBank';}
+  if (cleanRoute === 'pricing' || cleanRoute === 'upgrade') {return 'Pricing';}
+  if (cleanRoute === 'articles') {return 'Articles';}
+  if (cleanRoute === 'notes') {return 'Notes';}
+  if (cleanRoute === 'progress') {return 'Progress';}
+  if (cleanRoute === 'calendar') {return 'Calendar';}
 
   const candidate = cleanRoute.length > 0 ? cleanRoute.charAt(0).toUpperCase() + cleanRoute.slice(1) : null;
   if (candidate && VALID_SCREENS.has(candidate)) {
     return candidate;
   }
-  
+
   console.warn(`[Push Notification] Unrecognized target screen route: '${route}'. Ignoring navigation to prevent crash.`);
   return null;
 }
@@ -67,7 +67,7 @@ function normalizeRoute(route: any): string | null {
 async function registerForPushNotificationsAsync() {
   let deviceToken;
 
-  if (!isFirebaseReady()) return { deviceToken: undefined };
+  if (!isFirebaseReady()) {return { deviceToken: undefined };}
 
   try {
     if (Platform.OS === 'android') {
@@ -95,7 +95,7 @@ async function registerForPushNotificationsAsync() {
     } catch (err) {
       console.log('Firebase requestPermission error:', err);
     }
-    
+
     const enabled =
       authStatus === messaging.AuthorizationStatus.AUTHORIZED ||
       authStatus === messaging.AuthorizationStatus.PROVISIONAL;
@@ -137,14 +137,14 @@ export function usePushNotifications() {
   const navigation = useNavigation<any>();
 
   useEffect(() => {
-    if (!user || Platform.OS === 'web' || !isFirebaseReady()) return;
+    if (!user || Platform.OS === 'web' || !isFirebaseReady()) {return;}
 
     let isMounted = true;
     const unsubscribers: Array<() => void> = [];
 
     // Delay registration slightly to avoid RCTEventEmitter race condition on cold start
     const startupDelay = setTimeout(() => {
-      if (!isMounted) return;
+      if (!isMounted) {return;}
 
       try {
         registerForPushNotificationsAsync().then(async (tokens) => {
@@ -217,7 +217,7 @@ export function usePushNotifications() {
               const targetScreen = normalizeRoute(remoteMessage.data?.route);
               if (targetScreen) {
                 setTimeout(() => {
-                  if (isMounted) navigation.navigate(targetScreen as any);
+                  if (isMounted) {navigation.navigate(targetScreen as any);}
                 }, 500);
               }
             }
@@ -229,7 +229,7 @@ export function usePushNotifications() {
         // Firebase Listener for FOREGROUND messages
         try {
           const unsubMessage = messaging().onMessage(async remoteMessage => {
-            if (!isMounted) return;
+            if (!isMounted) {return;}
             console.log('Firebase foreground message received:', remoteMessage);
             const title = remoteMessage.notification?.title || (remoteMessage.data?.title as string) || 'PrepAssist Update';
             const body = remoteMessage.notification?.body || (remoteMessage.data?.body as string) || '';
@@ -279,7 +279,7 @@ export function usePushNotifications() {
         try { unsub(); } catch (_) {}
       });
     };
-  }, [user?.uid]);
+  }, [user?.uid, navigation, user]);
 }
 
 export default usePushNotifications;

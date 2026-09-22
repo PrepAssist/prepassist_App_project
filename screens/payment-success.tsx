@@ -1,56 +1,54 @@
-import React, { useEffect, useRef, useState } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, Animated, Dimensions } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useColors } from "@/hooks/useColors";
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Animated } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useColors } from '@/hooks/useColors';
 import Feather from 'react-native-vector-icons/Feather';
 import { useRoute, useNavigation } from '@react-navigation/native';
-import ReactNativeHapticFeedback from "react-native-haptic-feedback";
-const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") };
-import { auth, db } from "@/lib/firebase";
-import { doc, onSnapshot } from "firebase/firestore";
-
-const { width } = Dimensions.get("window");
+import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
+const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger('impactLight'), notificationAsync: () => ReactNativeHapticFeedback.trigger('notificationSuccess'), selectionAsync: () => ReactNativeHapticFeedback.trigger('selection') };
+import { auth, db } from '@/lib/firebase';
+import { doc, onSnapshot } from 'firebase/firestore';
 
 export default function PaymentSuccessScreen() {
   const colors = useColors();
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const params = route.params || {};
-  
-  const plan = params.plan || "Pack";
-  const amount = params.amount || "0";
-  const credits = params.credits || "0";
+
+  const plan = params.plan || 'Pack';
+  const amount = params.amount || '0';
+  const credits = params.credits || '0';
 
   const getBenefits = (planName: string) => {
-    if (planName === "Starter") {
+    if (planName === 'Starter') {
       return [
-        "1 AI Credit natively injected",
-        "Trial Pipeline Execution",
-        "Entry-level Analytics",
+        '1 AI Credit natively injected',
+        'Trial Pipeline Execution',
+        'Entry-level Analytics',
       ];
     }
-    if (planName === "UPSC Pro") {
+    if (planName === 'UPSC Pro') {
       return [
-        "200 AI Credits natively injected",
-        "Premium RAG DB Interface unlocked",
-        "Vision AI Mains Evaluator online",
-        "Priority Pipeline Extraction",
+        '200 AI Credits natively injected',
+        'Premium RAG DB Interface unlocked',
+        'Vision AI Mains Evaluator online',
+        'Priority Pipeline Extraction',
       ];
     }
-    if (planName === "Ultimate") {
+    if (planName === 'Ultimate') {
       return [
-        "400 AI Credits natively injected",
-        "2 GB Cloud Vault natively assigned",
-        "Dedicated Mentorship Dashboard",
-        "Early Access LLM Testing",
+        '400 AI Credits natively injected',
+        '2 GB Cloud Vault natively assigned',
+        'Dedicated Mentorship Dashboard',
+        'Early Access LLM Testing',
       ];
     }
-    if (planName === "Cloud Vault") {
+    if (planName === 'Cloud Vault') {
       return [
-        "1 GB Maximum Configurable Size",
-        "Permanent File Lifetime",
-        "Zero Data Archiving",
-        "Memory-Weight Analytics",
+        '1 GB Maximum Configurable Size',
+        'Permanent File Lifetime',
+        'Zero Data Archiving',
+        'Memory-Weight Analytics',
       ];
     }
     return null;
@@ -91,7 +89,7 @@ export default function PaymentSuccessScreen() {
     const user = auth.currentUser;
     let unsubscribe: (() => void) | null = null;
     if (user) {
-      const userRef = doc(db, "users", user.uid);
+      const userRef = doc(db, 'users', user.uid);
       unsubscribe = onSnapshot(userRef, (docSnap) => {
         if (docSnap.exists()) {
           setCurrentBalance(docSnap.data().credits || 0);
@@ -100,14 +98,14 @@ export default function PaymentSuccessScreen() {
     }
 
     return () => {
-      if (unsubscribe) unsubscribe();
+      if (unsubscribe) {unsubscribe();}
     };
-  }, []);
+  }, [fadeAnim, scaleAnim, slideAnim]);
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={["top", "bottom"]}>
+    <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
       <Animated.View style={[styles.container, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
-        
+
         {/* Success Icon */}
         <View style={styles.iconContainer}>
           <Animated.View style={[styles.iconWrap, { transform: [{ scale: scaleAnim }] }]}>
@@ -136,13 +134,13 @@ export default function PaymentSuccessScreen() {
           <View style={[styles.receiptDivider, { borderBottomColor: colors.border }]} />
           <View style={styles.receiptRow}>
             <Text style={[styles.receiptLabel, { color: colors.mutedForeground }]}>CREDITS RECEIVED</Text>
-            <Text style={[styles.receiptHighlight, { color: "#10B981" }]}>+{credits} AI</Text>
+            <Text style={[styles.receiptHighlight, { color: '#10B981' }]}>+{credits} AI</Text>
           </View>
         </View>
 
         {/* Unlocked Benefits */}
         {benefits && (
-          <View style={[styles.benefitsCard, { backgroundColor: "rgba(16, 185, 129, 0.05)", borderColor: "rgba(16, 185, 129, 0.2)" }]}>
+          <View style={[styles.benefitsCard, { backgroundColor: 'rgba(16, 185, 129, 0.05)', borderColor: 'rgba(16, 185, 129, 0.2)' }]}>
             <Text style={[styles.benefitsTitle, { color: colors.foreground }]}>Capabilities Unlocked:</Text>
             {benefits.map((benefit, idx) => (
               <View key={idx} style={styles.benefitRow}>
@@ -160,26 +158,26 @@ export default function PaymentSuccessScreen() {
               <Text style={[styles.balanceLabel, { color: colors.mutedForeground }]}>Syncing Ledger...</Text>
             </View>
           ) : (
-            <View style={[styles.balanceBox, { backgroundColor: "rgba(99, 102, 241, 0.1)", borderColor: "rgba(99, 102, 241, 0.2)" }]}>
+            <View style={[styles.balanceBox, { backgroundColor: 'rgba(99, 102, 241, 0.1)', borderColor: 'rgba(99, 102, 241, 0.2)' }]}>
               <Feather name="database" size={16} color="#6366F1" />
-              <Text style={[styles.balanceLabel, { color: "#6366F1" }]}>REAL-TIME BALANCE:</Text>
-              <Text style={[styles.balanceValue, { color: "#6366F1" }]}>{currentBalance}</Text>
+              <Text style={[styles.balanceLabel, { color: '#6366F1' }]}>REAL-TIME BALANCE:</Text>
+              <Text style={[styles.balanceValue, { color: '#6366F1' }]}>{currentBalance}</Text>
             </View>
           )}
         </View>
 
         {/* Actions */}
-        <TouchableOpacity 
-          style={[styles.primaryBtn, { backgroundColor: "#6366F1" }]}
-          onPress={() => navigation.replace("Tabs")}
+        <TouchableOpacity
+          style={[styles.primaryBtn, { backgroundColor: '#6366F1' }]}
+          onPress={() => navigation.replace('Tabs')}
         >
           <Text style={styles.primaryBtnText}>Return to Dashboard</Text>
           <Feather name="arrow-right" size={18} color="#fff" />
         </TouchableOpacity>
 
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.secondaryBtn}
-          onPress={() => navigation.replace("Payments")}
+          onPress={() => navigation.replace('Payments')}
         >
           <Text style={[styles.secondaryBtnText, { color: colors.mutedForeground }]}>VIEW PAYMENT HISTORY</Text>
         </TouchableOpacity>
@@ -194,31 +192,31 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     padding: 24,
-    justifyContent: "center",
-    alignItems: "center",
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   iconContainer: {
-    position: "relative",
+    position: 'relative',
     marginBottom: 24,
   },
   iconWrap: {
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: "rgba(16, 185, 129, 0.1)",
+    backgroundColor: 'rgba(16, 185, 129, 0.1)',
     borderWidth: 4,
-    borderColor: "rgba(16, 185, 129, 0.2)",
-    alignItems: "center",
-    justifyContent: "center",
+    borderColor: 'rgba(16, 185, 129, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   badgeWrap: {
-    position: "absolute",
+    position: 'absolute',
     bottom: -4,
     right: -4,
     borderWidth: 1,
     borderRadius: 16,
     padding: 6,
-    shadowColor: "#000",
+    shadowColor: '#000',
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 2,
@@ -226,27 +224,27 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 28,
     marginBottom: 8,
-    textAlign: "center",
+    textAlign: 'center',
     letterSpacing: -0.5,
   },
   subtitle: {
     fontSize: 14,
-    textAlign: "center",
+    textAlign: 'center',
     paddingHorizontal: 20,
     marginBottom: 32,
     lineHeight: 22,
   },
   receiptCard: {
-    width: "100%",
+    width: '100%',
     borderRadius: 20,
     borderWidth: 1,
     padding: 20,
     marginBottom: 32,
   },
   receiptRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginVertical: 8,
   },
   receiptLabel: {
@@ -264,7 +262,7 @@ const styles = StyleSheet.create({
     fontSize: 18,
     },
   benefitsCard: {
-    width: "100%",
+    width: '100%',
     borderRadius: 16,
     borderWidth: 1,
     padding: 16,
@@ -273,13 +271,13 @@ const styles = StyleSheet.create({
   benefitsTitle: {
     fontSize: 11,
     letterSpacing: 1,
-    textTransform: "uppercase",
+    textTransform: 'uppercase',
     marginBottom: 12,
     opacity: 0.7,
   },
   benefitRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
     marginBottom: 8,
   },
@@ -288,17 +286,17 @@ const styles = StyleSheet.create({
     },
   balanceContainer: {
     marginBottom: 40,
-    alignItems: "center",
+    alignItems: 'center',
   },
   balanceBox: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "transparent",
+    borderColor: 'transparent',
   },
   balanceLabel: {
     fontSize: 11,
@@ -308,22 +306,22 @@ const styles = StyleSheet.create({
     fontSize: 16,
     },
   primaryBtn: {
-    width: "100%",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
     paddingVertical: 16,
     borderRadius: 16,
     marginBottom: 16,
-    shadowColor: "#6366F1",
+    shadowColor: '#6366F1',
     shadowOpacity: 0.3,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
     elevation: 4,
   },
   primaryBtnText: {
-    color: "#fff",
+    color: '#fff',
     fontSize: 16,
     },
   secondaryBtn: {

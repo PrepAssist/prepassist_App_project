@@ -45,7 +45,7 @@ export default function MainTabs() {
         name="Home"
         component={TabHomeScreen}
         options={{
-          tabBarIcon: ({ color, size }) => (
+          tabBarIcon: ({ color }) => (
             <Feather name="home" size={24} color={color} />
           ),
         }}
@@ -54,7 +54,7 @@ export default function MainTabs() {
         name="Prelims"
         component={TabUnlimitedScreen}
         options={{
-          tabBarIcon: ({ color, size }) => (
+          tabBarIcon: ({ color }) => (
             <Feather name="book-open" size={24} color={color} />
           ),
         }}
@@ -63,7 +63,7 @@ export default function MainTabs() {
         name="Menu"
         component={TabAdvanceScreen}
         options={{
-          tabBarIcon: ({ color, size }) => (
+          tabBarIcon: ({ color }) => (
             <Feather name="grid" size={24} color={color} />
           ),
         }}
@@ -72,8 +72,8 @@ export default function MainTabs() {
         name="CurrentAffairs"
         component={CurrentAffairsScreen}
         options={{
-          tabBarLabel: "Current Affairs",
-          tabBarIcon: ({ color, size }) => (
+          tabBarLabel: 'Current Affairs',
+          tabBarIcon: ({ color }) => (
             <Feather name="globe" size={24} color={color} />
           ),
         }}
@@ -82,7 +82,7 @@ export default function MainTabs() {
         name="More"
         component={TabMoreScreen}
         options={{
-          tabBarIcon: ({ color, size }) => (
+          tabBarIcon: ({ color }) => (
             <Feather name="more-horizontal" size={24} color={color} />
           ),
         }}

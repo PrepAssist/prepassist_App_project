@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
-import { Alert, Platform } from 'react-native';
+import { Alert } from 'react-native';
 import DocumentPicker, { types } from 'react-native-document-picker';
 import {
     UploadWorkflowState,
@@ -108,7 +108,7 @@ export function useDocumentUpload(authToken?: string): UseDocumentUploadReturn {
         } finally {
             abortControllerRef.current = null;
         }
-    }, [state.isProcessing, authToken]);
+    }, [authToken, state]);
 
     const pickAndUploadDocument = useCallback(async (): Promise<UploadWorkflowState | null> => {
         if (state.isProcessing) {

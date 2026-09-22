@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from "react";
-import { 
+import React, { useState, useEffect, useRef } from 'react';
+import {
   View,
   Text,
   TextInput,
@@ -8,31 +8,29 @@ import {
   StyleSheet,
   ActivityIndicator,
   KeyboardAvoidingView,
-  Platform,
   Alert,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+  Platform,
+} from 'react-native';
 import Feather from 'react-native-vector-icons/Feather';
-import Markdown from "react-native-markdown-display";
-import ReactNativeHapticFeedback from "react-native-haptic-feedback";
-const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") };
+import Markdown from 'react-native-markdown-display';
+import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
+const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger('impactLight'), notificationAsync: () => ReactNativeHapticFeedback.trigger('notificationSuccess'), selectionAsync: () => ReactNativeHapticFeedback.trigger('selection') };
 
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useNavigation } from "@react-navigation/native";
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
 
-import { useAuth } from "@/contexts/AuthContext";
-import { useColors } from "@/hooks/useColors";
-import { getFunctions, httpsCallable } from "firebase/functions";
+import { useAuth } from '@/contexts/AuthContext';
+import { useColors } from '@/hooks/useColors';
 
-import { API_BASE_URL } from "@/lib/api";
+import { API_BASE_URL } from '@/lib/api';
 
 type MessagePart = { text: string };
-type ChatMessage = { role: "user" | "model"; parts: MessagePart[] };
+type ChatMessage = { role: 'user' | 'model'; parts: MessagePart[] };
 
 const QUICK_PROMPTS = [
-  "Analyze the Geography GS1 Syllabus",
-  "Draft a 250-word answer structure for IR Mains",
-  "Explain the Monetary Policy Committee",
+  'Analyze the Geography GS1 Syllabus',
+  'Draft a 250-word answer structure for IR Mains',
+  'Explain the Monetary Policy Committee',
 ];
 
 export default function AIMentorScreen() {
@@ -40,21 +38,21 @@ export default function AIMentorScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const { user } = useAuth();
-  
+
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
-  
+
   const scrollViewRef = useRef<ScrollView>(null);
 
   useEffect(() => {
     if (user) {
       setMessages([
         {
-          role: "model",
+          role: 'model',
           parts: [
             {
-              text: "### Greetings, Aspirant.\nI am the PrepAssist Core Mentor. How can I assist you with your UPSC Strategy, Syllabus Analysis, or Conceptual doubt clearing today?",
+              text: '### Greetings, Aspirant.\nI am the PrepAssist Core Mentor. How can I assist you with your UPSC Strategy, Syllabus Analysis, or Conceptual doubt clearing today?',
             },
           ],
         },
@@ -64,50 +62,50 @@ export default function AIMentorScreen() {
 
   const submitPrompt = async (forcedPrompt?: string) => {
     const payloadText = forcedPrompt || input;
-    if (!payloadText.trim() || isGenerating || !user) return;
+    if (!payloadText.trim() || isGenerating || !user) {return;}
 
-    const newUserMsg: ChatMessage = { role: "user", parts: [{ text: payloadText }] };
+    const newUserMsg: ChatMessage = { role: 'user', parts: [{ text: payloadText }] };
     const currentHistory = [...messages, newUserMsg];
 
     setMessages(currentHistory);
-    setInput("");
+    setInput('');
     setIsGenerating(true);
-    
+
     // Scroll to bottom immediately on send
     setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 100);
 
     try {
       Haptics.impactAsync();
       const token = await user.getIdToken();
-      
+
       const baseUrl = process.env.EXPO_PUBLIC_EXTRACTOR_API_URL || API_BASE_URL;
-      
+
       const res = await fetch(`${baseUrl}/api/agent`, {
-         method: "POST",
+         method: 'POST',
          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${token}`
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
          },
-         body: JSON.stringify({ 
-            messages: currentHistory
-         })
+         body: JSON.stringify({
+            messages: currentHistory,
+         }),
       });
 
       const data = await res.json();
       if (!res.ok) {
          if (res.status === 402) {
-            throw new Error("Insufficient AI Credits. Please upgrade plan.");
+            throw new Error('Insufficient AI Credits. Please upgrade plan.');
          }
-         throw new Error(data.detail || data.error || "Network matrix failure.");
+         throw new Error(data.detail || data.error || 'Network matrix failure.');
       }
       const textOutput = data.text || data.answer;
-      
-      if (!textOutput) throw new Error("AI Returned Null Output Mapping");
-      
-      setMessages([...currentHistory, { role: "model", parts: [{ text: textOutput }] }]);
+
+      if (!textOutput) {throw new Error('AI Returned Null Output Mapping');}
+
+      setMessages([...currentHistory, { role: 'model', parts: [{ text: textOutput }] }]);
       Haptics.notificationAsync();
     } catch (err: any) {
-      Alert.alert("Error", err.message || "Failed to reach the AI Mentor.");
+      Alert.alert('Error', err.message || 'Failed to reach the AI Mentor.');
       setMessages(messages); // rollback
     } finally {
       setIsGenerating(false);
@@ -117,10 +115,9 @@ export default function AIMentorScreen() {
 
   return (
     <View style={[s.root, { backgroundColor: colors.background, paddingTop: insets.top }]}>
-      
+
       {/* Header */}
-      <View style={[s.header, { borderBottomColor: colors.border, backgroundColor: colors.card, flexDirection: "row", alignItems: "center" }]}>
-        {Platform.OS !== 'ios' && (
+      <View style={[s.header, { borderBottomColor: colors.border, backgroundColor: colors.card, flexDirection: 'row', alignItems: 'center' }]}>
         <TouchableOpacity
           onPress={() => {
             if (navigation?.canGoBack && navigation.canGoBack()) {
@@ -133,7 +130,6 @@ export default function AIMentorScreen() {
         >
           <Feather name="arrow-left" size={24} color={colors.foreground} />
         </TouchableOpacity>
-        )}
         <View style={s.headerTitleRow}>
           <View style={[s.iconBox, { backgroundColor: colors.primary }]}>
             <Feather name="cpu" size={20} color="#fff" />
@@ -147,7 +143,7 @@ export default function AIMentorScreen() {
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={90}
       >
         {/* Chat Area */}
@@ -159,7 +155,7 @@ export default function AIMentorScreen() {
           onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: true })}
         >
           {messages.map((msg, idx) => {
-            const isUser = msg.role === "user";
+            const isUser = msg.role === 'user';
             return (
               <View key={idx} style={[s.messageRow, isUser ? s.messageRowUser : s.messageRowModel]}>
                 {!isUser && (
@@ -252,7 +248,7 @@ export default function AIMentorScreen() {
             </TouchableOpacity>
           </View>
           <Text style={[s.creditText, { color: colors.mutedForeground }]}>
-            Usage deducts exactly <Text style={{ color: "#F59E0B" }}>1 AI Credit</Text> globally.
+            Usage deducts exactly <Text style={{ color: '#F59E0B' }}>1 AI Credit</Text> globally.
           </Text>
         </View>
       </KeyboardAvoidingView>
@@ -268,20 +264,20 @@ const s = StyleSheet.create({
     borderBottomWidth: 1,
   },
   headerTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
   },
   iconBox: {
     width: 40,
     height: 40,
     borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  title: { fontSize: 18, },
-  sub: { fontSize: 11, letterSpacing: 0.5, textTransform: "uppercase" },
-  
+  title: { fontSize: 18 },
+  sub: { fontSize: 11, letterSpacing: 0.5, textTransform: 'uppercase' },
+
   chatArea: {
     flex: 1,
   },
@@ -290,26 +286,26 @@ const s = StyleSheet.create({
     gap: 16,
   },
   messageRow: {
-    flexDirection: "row",
-    alignItems: "flex-end",
+    flexDirection: 'row',
+    alignItems: 'flex-end',
     gap: 8,
     marginBottom: 12,
   },
   messageRowUser: {
-    justifyContent: "flex-end",
+    justifyContent: 'flex-end',
   },
   messageRowModel: {
-    justifyContent: "flex-start",
+    justifyContent: 'flex-start',
   },
   avatar: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   bubble: {
-    maxWidth: "80%",
+    maxWidth: '80%',
     padding: 14,
     borderRadius: 20,
   },
@@ -324,13 +320,13 @@ const s = StyleSheet.create({
     fontSize: 15,
     lineHeight: 22,
   },
-  
+
   inputContainer: {
     padding: 12,
     borderTopWidth: 1,
   },
   quickPrompts: {
-    flexDirection: "row",
+    flexDirection: 'row',
     marginBottom: 12,
   },
   quickBtn: {
@@ -344,8 +340,8 @@ const s = StyleSheet.create({
     fontSize: 13,
     },
   inputRow: {
-    flexDirection: "row",
-    alignItems: "flex-end",
+    flexDirection: 'row',
+    alignItems: 'flex-end',
     borderRadius: 24,
     paddingHorizontal: 16,
     paddingVertical: 8,
@@ -362,15 +358,15 @@ const s = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
     marginLeft: 8,
     marginBottom: 2,
   },
   creditText: {
-    textAlign: "center",
+    textAlign: 'center',
     fontSize: 10,
-    textTransform: "uppercase",
+    textTransform: 'uppercase',
     marginTop: 12,
     marginBottom: 4,
     letterSpacing: 0.5,

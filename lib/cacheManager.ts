@@ -11,7 +11,7 @@ const DEFAULT_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const memoryCache = new Map<string, CacheEntry<any>>();
 
 const getCacheDir = () => {
-  if (Platform.OS === 'web' || !RNFS.CachesDirectoryPath) return null;
+  if (Platform.OS === 'web' || !RNFS.CachesDirectoryPath) {return null;}
   return `${RNFS.CachesDirectoryPath}/app_cache`;
 };
 
@@ -21,7 +21,7 @@ const sanitizeKey = (key: string): string => {
 
 let cacheDirEnsured = false;
 const ensureCacheDir = async (dir: string) => {
-  if (cacheDirEnsured) return;
+  if (cacheDirEnsured) {return;}
   try {
     const exists = await RNFS.exists(dir);
     if (!exists) {
@@ -48,14 +48,14 @@ export const cacheManager = {
 
       // 2. Check disk file cache
       const cacheDir = getCacheDir();
-      if (!cacheDir) return null;
+      if (!cacheDir) {return null;}
 
       const filePath = `${cacheDir}/${sanitizeKey(key)}.json`;
       const fileExists = await RNFS.exists(filePath);
-      if (!fileExists) return null;
+      if (!fileExists) {return null;}
 
       const raw = await RNFS.readFile(filePath, 'utf8');
-      if (!raw) return null;
+      if (!raw) {return null;}
 
       const entry: CacheEntry<T> = JSON.parse(raw);
       if (entry.expiresAt && Date.now() > entry.expiresAt) {
@@ -84,7 +84,7 @@ export const cacheManager = {
       memoryCache.set(key, entry);
 
       const cacheDir = getCacheDir();
-      if (!cacheDir) return;
+      if (!cacheDir) {return;}
 
       await ensureCacheDir(cacheDir);
       const filePath = `${cacheDir}/${sanitizeKey(key)}.json`;
@@ -98,7 +98,7 @@ export const cacheManager = {
     try {
       memoryCache.delete(key);
       const cacheDir = getCacheDir();
-      if (!cacheDir) return;
+      if (!cacheDir) {return;}
 
       const filePath = `${cacheDir}/${sanitizeKey(key)}.json`;
       const fileExists = await RNFS.exists(filePath);
@@ -120,10 +120,10 @@ export const cacheManager = {
       }
 
       const cacheDir = getCacheDir();
-      if (!cacheDir) return;
+      if (!cacheDir) {return;}
 
       const exists = await RNFS.exists(cacheDir);
-      if (!exists) return;
+      if (!exists) {return;}
 
       const files = await RNFS.readDir(cacheDir);
       for (const file of files) {
@@ -134,7 +134,7 @@ export const cacheManager = {
     } catch (e) {
       console.warn(`[cacheManager] clearPrefix error for ${prefix}:`, e);
     }
-  }
+  },
 };
 
 export default cacheManager;

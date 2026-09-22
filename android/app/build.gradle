@@ -82,8 +82,8 @@ android {
         applicationId "com.prepassist.mobile"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 27
-        versionName "1.1.9"
+        versionCode 30
+        versionName "1.1.8"
         missingDimensionStrategy 'store', 'play'
 
         ndk {
@@ -120,6 +120,11 @@ android {
                 storePassword localProperties.getProperty('STORE_PASSWORD')
                 keyAlias localProperties.getProperty('KEY_ALIAS')
                 keyPassword localProperties.getProperty('KEY_PASSWORD')
+            } else {
+                storeFile file('debug.keystore')
+                storePassword 'android'
+                keyAlias 'androiddebugkey'
+                keyPassword 'android'
             }
         }
     }

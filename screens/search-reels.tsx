@@ -1,15 +1,15 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Platform, View, 
-  Text, 
-  StyleSheet, 
-  Dimensions, 
-  FlatList, 
-  Pressable, 
+import { View,
+  Text,
+  StyleSheet,
+  Dimensions,
+  FlatList,
+  Pressable,
   ActivityIndicator,
   TextInput,
-  Image } from "react-native";
+  Image } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { collection, query, orderBy, getDocs, onSnapshot } from 'firebase/firestore';
+import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import Feather from 'react-native-vector-icons/Feather';
 import Video from 'react-native-video';
@@ -38,7 +38,7 @@ export default function SearchReelsScreen() {
   const [allReels, setAllReels] = useState<Reel[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  
+
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
 
@@ -61,11 +61,11 @@ export default function SearchReelsScreen() {
   }, []);
 
   const filteredReels = useMemo(() => {
-    if (!searchQuery.trim()) return allReels;
-    
+    if (!searchQuery.trim()) {return allReels;}
+
     const queryLower = searchQuery.toLowerCase();
-    return allReels.filter(reel => 
-      reel.title?.toLowerCase().includes(queryLower) || 
+    return allReels.filter(reel =>
+      reel.title?.toLowerCase().includes(queryLower) ||
       reel.description?.toLowerCase().includes(queryLower)
     );
   }, [allReels, searchQuery]);
@@ -81,8 +81,8 @@ export default function SearchReelsScreen() {
 
   const renderItem = useCallback(({ item }: { item: Reel }) => {
     return (
-      <Pressable 
-        style={styles.gridItem} 
+      <Pressable
+        style={styles.gridItem}
         onPress={() => handleReelPress(item)}
       >
         <View style={styles.thumbnail}>
@@ -106,7 +106,7 @@ export default function SearchReelsScreen() {
               <Feather name="play" size={24} color="#FFF" style={{ marginLeft: 2 }} />
             </View>
           </View>
-          
+
           <LinearGradient
             colors={['transparent', 'rgba(0,0,0,0.9)']}
             style={styles.titleOverlay}
@@ -123,9 +123,8 @@ export default function SearchReelsScreen() {
       {/* Header & Search Bar */}
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
         <View style={styles.searchRow}>
-          {Platform.OS !== 'ios' && (
-          <Pressable 
-            style={styles.backButton} 
+          <Pressable
+            style={styles.backButton}
             onPress={() => {
               if (navigation?.canGoBack && navigation.canGoBack()) {
                 navigation.goBack();
@@ -136,8 +135,7 @@ export default function SearchReelsScreen() {
           >
             <Feather name="chevron-left" size={28} color="#000" />
           </Pressable>
-          )}
-          
+
           <View style={styles.searchContainer}>
             <Feather name="search" size={20} color="#9CA3AF" style={styles.searchIcon} />
             <TextInput
@@ -150,8 +148,8 @@ export default function SearchReelsScreen() {
               selectionColor="#4F46E5"
             />
             {searchQuery.length > 0 && (
-              <Pressable 
-                style={styles.clearButton} 
+              <Pressable
+                style={styles.clearButton}
                 onPress={() => setSearchQuery('')}
               >
                 <Feather name="x-circle" size={18} color="#9CA3AF" />
@@ -287,5 +285,5 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: 'Inter_600SemiBold',
     lineHeight: 14,
-  }
+  },
 });

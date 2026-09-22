@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo, useCallback } from "react";
+import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -6,56 +6,50 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
-  Dimensions,
   Modal,
-  Platform,
   ActivityIndicator,
   StatusBar,
-} from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import Feather from "react-native-vector-icons/Feather";
-import LinearGradient from "react-native-linear-gradient";
-import Svg, { Circle, Defs, LinearGradient as SvgGradient, Stop } from "react-native-svg";
-import { useColors } from "@/hooks/useColors";
-import { useAuth } from "@/contexts/AuthContext";
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Feather from 'react-native-vector-icons/Feather';
+import LinearGradient from 'react-native-linear-gradient';
+import Svg, { Circle, Defs, LinearGradient as SvgGradient, Stop } from 'react-native-svg';
+import { useAuth } from '@/contexts/AuthContext';
 import {
   fetchAllUpscKeywords,
-  fetchUserKeywordAttendanceMap,
   subscribeUserKeywordAttendance,
   fetchAssociatedQuestionsForKeyword,
   AssociatedQuestionItem,
   getMasteryDetails,
-  UPSCKeyword,
   UserKeywordAttendance,
-} from "@/lib/keywords";
-import ReactNativeHapticFeedback from "react-native-haptic-feedback";
+} from '@/lib/keywords';
+import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
 
 const Haptics = {
   impactAsync: () => {
     try {
-      ReactNativeHapticFeedback.trigger("impactLight");
+      ReactNativeHapticFeedback.trigger('impactLight');
     } catch (e) {}
   },
   notificationAsync: () => {
     try {
-      ReactNativeHapticFeedback.trigger("notificationSuccess");
+      ReactNativeHapticFeedback.trigger('notificationSuccess');
     } catch (e) {}
   },
   selectionAsync: () => {
     try {
-      ReactNativeHapticFeedback.trigger("selection");
+      ReactNativeHapticFeedback.trigger('selection');
     } catch (e) {}
   },
 };
 
-const { width } = Dimensions.get("window");
 
 export interface KeywordItem {
   id: string;
   name: string;
   keyword: string;
   topic?: string;
-  paper?: "GS1" | "GS2" | "GS3" | "GS4" | "General";
+  paper?: 'GS1' | 'GS2' | 'GS3' | 'GS4' | 'General';
   category?: string;
   totalOccurrences: number; // total available questions
   totalPrelimsCount: number; // total in Prelims Bank
@@ -77,51 +71,50 @@ interface KeywordGroup {
 }
 
 const CATEGORIES = [
-  "All",
-  "History",
-  "Polity",
-  "Economy",
-  "Environment",
-  "Art & Culture",
-  "Geography",
-  "Ethics",
+  'All',
+  'History',
+  'Polity',
+  'Economy',
+  'Environment',
+  'Art & Culture',
+  'Geography',
+  'Ethics',
 ] as const;
 
-const PAPERS = ["All", "GS1", "GS2", "GS3", "GS4"] as const;
+const PAPERS = ['All', 'GS1', 'GS2', 'GS3', 'GS4'] as const;
 
 // ─── COLOR COMBINATIONS (Exact PrepAssist Dashboard Theme) ─────────
 const THEME = {
-  bg: "#fff9f2",
-  card: "#fdfbf7",
-  cardHover: "#f3efe9",
-  cardSecondary: "#f9f7f4",
-  border: "#e5e0d8",
-  borderLight: "rgba(229, 224, 216, 0.6)",
-  textDark: "#2a2a2a",
-  textMuted: "#8b5a2b",
-  primary: "#f97316",
-  primaryLight: "rgba(249, 115, 22, 0.12)",
-  emerald: "#10b981",
-  emeraldText: "#059669",
-  emeraldBg: "#f2f8f5",
-  rose: "#f43f5e",
-  roseText: "#e11d48",
-  roseBg: "#fdf2f2",
-  amber: "#f59e0b",
-  amberText: "#d97706",
-  amberBg: "rgba(245, 158, 11, 0.1)",
-  indigo: "#6366f1",
-  indigoText: "#4f46e5",
-  indigoBg: "rgba(99, 102, 241, 0.1)",
-  purple: "#a855f7",
-  purpleText: "#7c3aed",
-  purpleBg: "rgba(168, 85, 247, 0.1)",
-  cyan: "#06b6d4",
-  cyanText: "#0891b2",
+  bg: '#fff9f2',
+  card: '#fdfbf7',
+  cardHover: '#f3efe9',
+  cardSecondary: '#f9f7f4',
+  border: '#e5e0d8',
+  borderLight: 'rgba(229, 224, 216, 0.6)',
+  textDark: '#2a2a2a',
+  textMuted: '#8b5a2b',
+  primary: '#f97316',
+  primaryLight: 'rgba(249, 115, 22, 0.12)',
+  emerald: '#10b981',
+  emeraldText: '#059669',
+  emeraldBg: '#f2f8f5',
+  rose: '#f43f5e',
+  roseText: '#e11d48',
+  roseBg: '#fdf2f2',
+  amber: '#f59e0b',
+  amberText: '#d97706',
+  amberBg: 'rgba(245, 158, 11, 0.1)',
+  indigo: '#6366f1',
+  indigoText: '#4f46e5',
+  indigoBg: 'rgba(99, 102, 241, 0.1)',
+  purple: '#a855f7',
+  purpleText: '#7c3aed',
+  purpleBg: 'rgba(168, 85, 247, 0.1)',
+  cyan: '#06b6d4',
+  cyanText: '#0891b2',
 };
 
 export default function SyllabusScreen({ navigation }: any) {
-  const insets = useSafeAreaInsets();
   const { user } = useAuth();
 
   // Data states
@@ -130,10 +123,10 @@ export default function SyllabusScreen({ navigation }: any) {
   const [isLoading, setIsLoading] = useState(true);
 
   // Filter & Search states
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedPaper, setSelectedPaper] = useState<string>("All");
-  const [selectedCategory, setSelectedCategory] = useState<string>("All");
-  const [filterCoverage, setFilterCoverage] = useState<"all" | "covered" | "pending" | "unattempted">("all");
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedPaper, setSelectedPaper] = useState<string>('All');
+  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [filterCoverage, setFilterCoverage] = useState<'all' | 'covered' | 'pending' | 'unattempted'>('all');
   const [visibleCount, setVisibleCount] = useState(24);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
 
@@ -141,7 +134,7 @@ export default function SyllabusScreen({ navigation }: any) {
   const [selectedKeyword, setSelectedKeyword] = useState<KeywordItem | null>(null);
   const [associatedQuestions, setAssociatedQuestions] = useState<AssociatedQuestionItem[]>([]);
   const [loadingQuestions, setLoadingQuestions] = useState(false);
-  const [questionFilter, setQuestionFilter] = useState<"all" | "prelims" | "quiz" | "mains">("all");
+  const [questionFilter, setQuestionFilter] = useState<'all' | 'prelims' | 'quiz' | 'mains'>('all');
 
   // 1. Fetch syllabus keywords once on mount & calculate occurrences identically to website
   useEffect(() => {
@@ -163,9 +156,9 @@ export default function SyllabusScreen({ navigation }: any) {
                 id: k.id,
                 name: k.keyword,
                 keyword: k.keyword,
-                topic: (k as any).topic || k.keyword || "General Topic",
-                paper: (k.paper as any) || "General",
-                category: k.category || "General",
+                topic: (k as any).topic || k.keyword || 'General Topic',
+                paper: (k.paper as any) || 'General',
+                category: k.category || 'General',
                 totalOccurrences: occ,
                 totalPrelimsCount: k.totalPrelimsCount || 0,
                 totalMainsCount: k.totalMainsCount || 0,
@@ -180,9 +173,9 @@ export default function SyllabusScreen({ navigation }: any) {
           }
         }
       } catch (err) {
-        console.error("Error loading syllabus keywords:", err);
+        console.error('Error loading syllabus keywords:', err);
       } finally {
-        if (isMounted) setIsLoading(false);
+        if (isMounted) {setIsLoading(false);}
       }
     }
     loadKeywords();
@@ -213,7 +206,7 @@ export default function SyllabusScreen({ navigation }: any) {
     }
     let isMounted = true;
     setLoadingQuestions(true);
-    setQuestionFilter("all");
+    setQuestionFilter('all');
     fetchAssociatedQuestionsForKeyword(selectedKeyword.name, selectedKeyword.topic || selectedKeyword.name)
       .then((items) => {
         if (isMounted) {
@@ -222,8 +215,8 @@ export default function SyllabusScreen({ navigation }: any) {
         }
       })
       .catch((err) => {
-        console.error("Error fetching associated questions:", err);
-        if (isMounted) setLoadingQuestions(false);
+        console.error('Error fetching associated questions:', err);
+        if (isMounted) {setLoadingQuestions(false);}
       });
     return () => {
       isMounted = false;
@@ -252,12 +245,12 @@ export default function SyllabusScreen({ navigation }: any) {
       const avail = k.totalOccurrences || 1;
       const pct = (totalSolved / avail) * 100;
 
-      if (filterCoverage === "covered" && pct < 90) return false;
-      if (filterCoverage === "pending" && (totalSolved === 0 || pct >= 90)) return false;
-      if (filterCoverage === "unattempted" && totalSolved > 0) return false;
+      if (filterCoverage === 'covered' && pct < 90) {return false;}
+      if (filterCoverage === 'pending' && (totalSolved === 0 || pct >= 90)) {return false;}
+      if (filterCoverage === 'unattempted' && totalSolved > 0) {return false;}
 
-      const matchesCategory = selectedCategory === "All" || k.category === selectedCategory;
-      const matchesPaper = selectedPaper === "All" || k.paper === selectedPaper;
+      const matchesCategory = selectedCategory === 'All' || k.category === selectedCategory;
+      const matchesPaper = selectedPaper === 'All' || k.paper === selectedPaper;
 
       const q = searchQuery.toLowerCase().trim();
       const matchesSearch =
@@ -265,7 +258,7 @@ export default function SyllabusScreen({ navigation }: any) {
         k.name.toLowerCase().includes(q) ||
         (k.topic && k.topic.toLowerCase().includes(q)) ||
         (k.category && k.category.toLowerCase().includes(q)) ||
-        k.id.includes(q.replace(/\s+/g, "-"));
+        k.id.includes(q.replace(/\s+/g, '-'));
 
       return matchesCategory && matchesPaper && matchesSearch;
     });
@@ -281,7 +274,7 @@ export default function SyllabusScreen({ navigation }: any) {
 
       if (!topicGroups[topicName]) {
         topicGroups[topicName] = {
-          id: "topic-" + topicName.toLowerCase().replace(/[^a-z0-9]/g, "-"),
+          id: 'topic-' + topicName.toLowerCase().replace(/[^a-z0-9]/g, '-'),
           name: topicName,
           keyword: topicName,
           paper: item.paper,
@@ -290,7 +283,7 @@ export default function SyllabusScreen({ navigation }: any) {
           totalPrelimsCount: 0,
           totalMainsCount: 0,
           totalQuizSeriesCount: 0,
-          groupTag: item.groupTag || "#General",
+          groupTag: item.groupTag || '#General',
           rawItems: [],
         };
       }
@@ -307,12 +300,12 @@ export default function SyllabusScreen({ navigation }: any) {
     const baseGroups: Record<string, KeywordItem[]> = {};
 
     Object.values(topicGroups).forEach((topicItem: KeywordItem) => {
-      let rawTag = topicItem.groupTag || "#General";
-      if (rawTag.startsWith("#")) rawTag = rawTag.substring(1);
+      let rawTag = topicItem.groupTag || '#General';
+      if (rawTag.startsWith('#')) {rawTag = rawTag.substring(1);}
 
       // Format CamelCase with spaces
-      const formattedName = rawTag.replace(/([a-z])([A-Z])/g, "$1 $2").trim();
-      const groupName = "#" + formattedName;
+      const formattedName = rawTag.replace(/([a-z])([A-Z])/g, '$1 $2').trim();
+      const groupName = '#' + formattedName;
 
       if (!baseGroups[groupName]) {
         baseGroups[groupName] = [];
@@ -342,7 +335,7 @@ export default function SyllabusScreen({ navigation }: any) {
         const available = Math.max(topicSolved, topicItem.totalOccurrences || 1);
         totalSolved += topicSolved;
         totalAvailable += available;
-        if (topicSolved > 0) isAttempted = true;
+        if (topicSolved > 0) {isAttempted = true;}
       });
 
       finalGroups.push({
@@ -352,7 +345,7 @@ export default function SyllabusScreen({ navigation }: any) {
         totalSolved,
         totalAvailable,
         isAttempted,
-        paper: items[0]?.paper || "General",
+        paper: items[0]?.paper || 'General',
       });
     });
 
@@ -408,45 +401,45 @@ export default function SyllabusScreen({ navigation }: any) {
   // Paper Color details helper
   const getPaperColorDetails = useCallback((paper?: string) => {
     switch (paper) {
-      case "GS1":
+      case 'GS1':
         return {
-          badgeBg: "rgba(244, 63, 94, 0.12)",
-          borderColor: "rgba(244, 63, 94, 0.28)",
-          textColor: "#fb7185",
-          dotColor: "#f43f5e",
-          gradient: ["#f43f5e", "#ef4444"],
+          badgeBg: 'rgba(244, 63, 94, 0.12)',
+          borderColor: 'rgba(244, 63, 94, 0.28)',
+          textColor: '#fb7185',
+          dotColor: '#f43f5e',
+          gradient: ['#f43f5e', '#ef4444'],
         };
-      case "GS2":
+      case 'GS2':
         return {
-          badgeBg: "rgba(245, 158, 11, 0.12)",
-          borderColor: "rgba(245, 158, 11, 0.28)",
-          textColor: "#fbbf24",
-          dotColor: "#f59e0b",
-          gradient: ["#f59e0b", "#f97316"],
+          badgeBg: 'rgba(245, 158, 11, 0.12)',
+          borderColor: 'rgba(245, 158, 11, 0.28)',
+          textColor: '#fbbf24',
+          dotColor: '#f59e0b',
+          gradient: ['#f59e0b', '#f97316'],
         };
-      case "GS3":
+      case 'GS3':
         return {
-          badgeBg: "rgba(16, 185, 129, 0.12)",
-          borderColor: "rgba(16, 185, 129, 0.28)",
-          textColor: "#34d399",
-          dotColor: "#10b981",
-          gradient: ["#10b981", "#14b8a6"],
+          badgeBg: 'rgba(16, 185, 129, 0.12)',
+          borderColor: 'rgba(16, 185, 129, 0.28)',
+          textColor: '#34d399',
+          dotColor: '#10b981',
+          gradient: ['#10b981', '#14b8a6'],
         };
-      case "GS4":
+      case 'GS4':
         return {
-          badgeBg: "rgba(168, 85, 247, 0.12)",
-          borderColor: "rgba(168, 85, 247, 0.28)",
-          textColor: "#c084fc",
-          dotColor: "#a855f7",
-          gradient: ["#a855f7", "#6366f1"],
+          badgeBg: 'rgba(168, 85, 247, 0.12)',
+          borderColor: 'rgba(168, 85, 247, 0.28)',
+          textColor: '#c084fc',
+          dotColor: '#a855f7',
+          gradient: ['#a855f7', '#6366f1'],
         };
       default:
         return {
-          badgeBg: "rgba(99, 102, 241, 0.12)",
-          borderColor: "rgba(99, 102, 241, 0.28)",
-          textColor: "#a5b4fc",
-          dotColor: "#6366f1",
-          gradient: ["#6366f1", "#4f46e5"],
+          badgeBg: 'rgba(99, 102, 241, 0.12)',
+          borderColor: 'rgba(99, 102, 241, 0.28)',
+          textColor: '#a5b4fc',
+          dotColor: '#6366f1',
+          gradient: ['#6366f1', '#4f46e5'],
         };
     }
   }, []);
@@ -456,30 +449,30 @@ export default function SyllabusScreen({ navigation }: any) {
     if (pct >= 90) {
       return {
         bg: THEME.emeraldBg,
-        border: "rgba(16, 185, 129, 0.25)",
+        border: 'rgba(16, 185, 129, 0.25)',
         text: THEME.emeraldText,
         dot: THEME.emerald,
       };
     }
     if (solved > 0) {
       return {
-        bg: "rgba(239, 68, 68, 0.08)",
-        border: "rgba(239, 68, 68, 0.25)",
-        text: "#dc2626",
-        dot: "#ef4444",
+        bg: 'rgba(239, 68, 68, 0.08)',
+        border: 'rgba(239, 68, 68, 0.25)',
+        text: '#dc2626',
+        dot: '#ef4444',
       };
     }
     return {
-      bg: "#f1f5f9",
-      border: "#cbd5e1",
-      text: "#64748b",
-      dot: "#94a3b8",
+      bg: '#f1f5f9',
+      border: '#cbd5e1',
+      text: '#64748b',
+      dot: '#94a3b8',
     };
   }, []);
 
   // Modal metrics computation across raw subtopic items
   const modalData = useMemo(() => {
-    if (!selectedKeyword) return null;
+    if (!selectedKeyword) {return null;}
 
     let prelimsBank = 0;
     let aiPrelims = 0;
@@ -553,27 +546,27 @@ export default function SyllabusScreen({ navigation }: any) {
   }, [selectedKeyword, userAttendance, getPaperColorDetails]);
 
   const filteredQuestionsList = useMemo(() => {
-    if (questionFilter === "prelims") {
-      return associatedQuestions.filter((q) => q.source === "prelims_bank");
+    if (questionFilter === 'prelims') {
+      return associatedQuestions.filter((q) => q.source === 'prelims_bank');
     }
-    if (questionFilter === "quiz") {
-      return associatedQuestions.filter((q) => q.source === "quiz_series");
+    if (questionFilter === 'quiz') {
+      return associatedQuestions.filter((q) => q.source === 'quiz_series');
     }
-    if (questionFilter === "mains") {
-      return associatedQuestions.filter((q) => q.source === "mains_bank");
+    if (questionFilter === 'mains') {
+      return associatedQuestions.filter((q) => q.source === 'mains_bank');
     }
     return associatedQuestions;
   }, [associatedQuestions, questionFilter]);
 
   const isFiltered =
-    selectedPaper !== "All" ||
-    selectedCategory !== "All" ||
-    filterCoverage !== "all" ||
+    selectedPaper !== 'All' ||
+    selectedCategory !== 'All' ||
+    filterCoverage !== 'all' ||
     searchQuery.trim().length > 0;
 
   if (isLoading) {
     return (
-      <SafeAreaView style={[styles.root, { justifyContent: "center", alignItems: "center" }]}>
+      <SafeAreaView style={[styles.root, { justifyContent: 'center', alignItems: 'center' }]}>
         <StatusBar barStyle="dark-content" backgroundColor={THEME.bg} />
         <ActivityIndicator size="large" color={THEME.primary} />
         <Text style={styles.loadingText}>Mapping Syllabus Matrix...</Text>
@@ -582,7 +575,7 @@ export default function SyllabusScreen({ navigation }: any) {
   }
 
   return (
-    <SafeAreaView style={styles.root} edges={["top"]}>
+    <SafeAreaView style={styles.root} edges={['top']}>
       <StatusBar barStyle="dark-content" backgroundColor={THEME.bg} />
 
       {/* Header bar */}
@@ -593,7 +586,7 @@ export default function SyllabusScreen({ navigation }: any) {
             if (navigation?.canGoBack && navigation.canGoBack()) {
               navigation.goBack();
             } else {
-              navigation.navigate("Tabs", { screen: "Menu" });
+              navigation.navigate('Tabs', { screen: 'Menu' });
             }
           }}
           style={styles.backBtn}
@@ -632,7 +625,7 @@ export default function SyllabusScreen({ navigation }: any) {
               </View>
 
               {/* Covered */}
-              <View style={[styles.statCard, { backgroundColor: THEME.emeraldBg, borderColor: "rgba(16, 185, 129, 0.25)" }]}>
+              <View style={[styles.statCard, { backgroundColor: THEME.emeraldBg, borderColor: 'rgba(16, 185, 129, 0.25)' }]}>
                 <Text style={[styles.statCardValue, { color: THEME.emeraldText }]}>{metrics.covered}</Text>
                 <View style={styles.statCardLabelRow}>
                   <View style={[styles.statusDot, { backgroundColor: THEME.emerald }]} />
@@ -644,20 +637,20 @@ export default function SyllabusScreen({ navigation }: any) {
             {/* Row 2 */}
             <View style={styles.statRow}>
               {/* Pending */}
-              <View style={[styles.statCard, { backgroundColor: "rgba(239, 68, 68, 0.08)", borderColor: "rgba(239, 68, 68, 0.25)" }]}>
-                <Text style={[styles.statCardValue, { color: "#dc2626" }]}>{metrics.pending}</Text>
+              <View style={[styles.statCard, { backgroundColor: 'rgba(239, 68, 68, 0.08)', borderColor: 'rgba(239, 68, 68, 0.25)' }]}>
+                <Text style={[styles.statCardValue, { color: '#dc2626' }]}>{metrics.pending}</Text>
                 <View style={styles.statCardLabelRow}>
-                  <View style={[styles.statusDot, { backgroundColor: "#ef4444" }]} />
-                  <Text style={[styles.statCardLabel, { color: "#dc2626" }]}>PENDING</Text>
+                  <View style={[styles.statusDot, { backgroundColor: '#ef4444' }]} />
+                  <Text style={[styles.statCardLabel, { color: '#dc2626' }]}>PENDING</Text>
                 </View>
               </View>
 
               {/* Not Attempted */}
-              <View style={[styles.statCard, { backgroundColor: "#f1f5f9", borderColor: "#cbd5e1" }]}>
-                <Text style={[styles.statCardValue, { color: "#64748b" }]}>{metrics.notAttempted}</Text>
+              <View style={[styles.statCard, { backgroundColor: '#f1f5f9', borderColor: '#cbd5e1' }]}>
+                <Text style={[styles.statCardValue, { color: '#64748b' }]}>{metrics.notAttempted}</Text>
                 <View style={styles.statCardLabelRow}>
-                  <View style={[styles.statusDot, { backgroundColor: "#94a3b8" }]} />
-                  <Text style={[styles.statCardLabel, { color: "#64748b" }]}>NOT ATTEMPTED</Text>
+                  <View style={[styles.statusDot, { backgroundColor: '#94a3b8' }]} />
+                  <Text style={[styles.statCardLabel, { color: '#64748b' }]}>NOT ATTEMPTED</Text>
                 </View>
               </View>
             </View>
@@ -690,7 +683,7 @@ export default function SyllabusScreen({ navigation }: any) {
               autoCorrect={false}
             />
             {searchQuery.length > 0 && (
-              <TouchableOpacity onPress={() => setSearchQuery("")} style={styles.searchClearBtn}>
+              <TouchableOpacity onPress={() => setSearchQuery('')} style={styles.searchClearBtn}>
                 <Feather name="x" size={14} color={THEME.textMuted} />
               </TouchableOpacity>
             )}
@@ -698,14 +691,14 @@ export default function SyllabusScreen({ navigation }: any) {
 
           {/* Status Filter Pills */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterPillsRow}>
-            {(["all", "covered", "pending", "unattempted"] as const).map((st) => {
+            {(['all', 'covered', 'pending', 'unattempted'] as const).map((st) => {
               const active = filterCoverage === st;
               const label =
-                st === "all"
+                st === 'all'
                   ? `All (${metrics.total})`
-                  : st === "covered"
+                  : st === 'covered'
                   ? `Covered (${metrics.covered})`
-                  : st === "pending"
+                  : st === 'pending'
                   ? `Pending (${metrics.pending})`
                   : `Not Attempted (${metrics.notAttempted})`;
 
@@ -738,7 +731,7 @@ export default function SyllabusScreen({ navigation }: any) {
                   style={[styles.filterPill, active && styles.filterPillActive]}
                 >
                   <Text style={[styles.filterPillText, active && styles.filterPillTextActive]}>
-                    {paper === "All" ? "All Papers" : paper}
+                    {paper === 'All' ? 'All Papers' : paper}
                   </Text>
                 </TouchableOpacity>
               );
@@ -759,7 +752,7 @@ export default function SyllabusScreen({ navigation }: any) {
                   style={[styles.filterPill, active && styles.filterPillActive]}
                 >
                   <Text style={[styles.filterPillText, active && styles.filterPillTextActive]}>
-                    {cat === "All" ? "All Subjects" : cat}
+                    {cat === 'All' ? 'All Subjects' : cat}
                   </Text>
                 </TouchableOpacity>
               );
@@ -771,10 +764,10 @@ export default function SyllabusScreen({ navigation }: any) {
             <TouchableOpacity
               onPress={() => {
                 Haptics.impactAsync();
-                setSelectedCategory("All");
-                setSelectedPaper("All");
-                setFilterCoverage("all");
-                setSearchQuery("");
+                setSelectedCategory('All');
+                setSelectedPaper('All');
+                setFilterCoverage('all');
+                setSearchQuery('');
               }}
               style={styles.clearFiltersBtn}
             >
@@ -813,7 +806,7 @@ export default function SyllabusScreen({ navigation }: any) {
                   >
                     <View style={styles.groupHeaderLeft}>
                       <Feather
-                        name={isExpanded ? "chevron-up" : "chevron-down"}
+                        name={isExpanded ? 'chevron-up' : 'chevron-down'}
                         size={16}
                         color={THEME.textMuted}
                         style={{ marginRight: 6 }}
@@ -951,28 +944,28 @@ export default function SyllabusScreen({ navigation }: any) {
           <View style={styles.gsPaperList}>
             {[
               {
-                paper: "GS1",
-                title: "History, Art & Geography",
-                colors: ["#f43f5e", "#ef4444"],
-                textColor: "#fb7185",
+                paper: 'GS1',
+                title: 'History, Art & Geography',
+                colors: ['#f43f5e', '#ef4444'],
+                textColor: '#fb7185',
               },
               {
-                paper: "GS2",
-                title: "Polity, Governance & IR",
-                colors: ["#f59e0b", "#f97316"],
-                textColor: "#fbbf24",
+                paper: 'GS2',
+                title: 'Polity, Governance & IR',
+                colors: ['#f59e0b', '#f97316'],
+                textColor: '#fbbf24',
               },
               {
-                paper: "GS3",
-                title: "Economy, Environment & Science",
-                colors: ["#10b981", "#14b8a6"],
-                textColor: "#34d399",
+                paper: 'GS3',
+                title: 'Economy, Environment & Science',
+                colors: ['#10b981', '#14b8a6'],
+                textColor: '#34d399',
               },
               {
-                paper: "GS4",
-                title: "Ethics, Integrity & Aptitude",
-                colors: ["#a855f7", "#6366f1"],
-                textColor: "#c084fc",
+                paper: 'GS4',
+                title: 'Ethics, Integrity & Aptitude',
+                colors: ['#a855f7', '#6366f1'],
+                textColor: '#c084fc',
               },
             ].map((p) => {
               const paperKws = allKeywords.filter((k) => k.paper === p.paper);
@@ -986,7 +979,7 @@ export default function SyllabusScreen({ navigation }: any) {
                     (stats.mainsAttended || 0)
                   : 0;
                 const avail = k.totalOccurrences || 1;
-                if ((solved / avail) * 100 >= 90) paperAttempted++;
+                if ((solved / avail) * 100 >= 90) {paperAttempted++;}
               });
               const paperPct = paperKws.length > 0 ? Math.round((paperAttempted / paperKws.length) * 100) : 0;
 
@@ -1042,7 +1035,7 @@ export default function SyllabusScreen({ navigation }: any) {
                     ]}
                   >
                     <Text style={[styles.modalPaperBadgeText, { color: modalData.colorsScheme.textColor }]}>
-                      {selectedKeyword.paper || "GS"} • {selectedKeyword.category || "UPSC Core"}
+                      {selectedKeyword.paper || 'GS'} • {selectedKeyword.category || 'UPSC Core'}
                     </Text>
                   </View>
 
@@ -1050,10 +1043,10 @@ export default function SyllabusScreen({ navigation }: any) {
                     style={[
                       styles.modalStatusBadge,
                       modalData.isCovered
-                        ? { backgroundColor: THEME.emeraldBg, borderColor: "rgba(16, 185, 129, 0.25)" }
+                        ? { backgroundColor: THEME.emeraldBg, borderColor: 'rgba(16, 185, 129, 0.25)' }
                         : modalData.isPending
-                        ? { backgroundColor: "rgba(239, 68, 68, 0.08)", borderColor: "rgba(239, 68, 68, 0.25)" }
-                        : { backgroundColor: "#f1f5f9", borderColor: "#cbd5e1" },
+                        ? { backgroundColor: 'rgba(239, 68, 68, 0.08)', borderColor: 'rgba(239, 68, 68, 0.25)' }
+                        : { backgroundColor: '#f1f5f9', borderColor: '#cbd5e1' },
                     ]}
                   >
                     <View
@@ -1063,8 +1056,8 @@ export default function SyllabusScreen({ navigation }: any) {
                           backgroundColor: modalData.isCovered
                             ? THEME.emerald
                             : modalData.isPending
-                            ? "#ef4444"
-                            : "#94a3b8",
+                            ? '#ef4444'
+                            : '#94a3b8',
                         },
                       ]}
                     />
@@ -1075,16 +1068,16 @@ export default function SyllabusScreen({ navigation }: any) {
                           color: modalData.isCovered
                             ? THEME.emeraldText
                             : modalData.isPending
-                            ? "#dc2626"
-                            : "#64748b",
+                            ? '#dc2626'
+                            : '#64748b',
                         },
                       ]}
                     >
                       {modalData.isCovered
-                        ? "Topic Covered"
+                        ? 'Topic Covered'
                         : modalData.isPending
-                        ? "Pending Practice"
-                        : "Not Attempted"}
+                        ? 'Pending Practice'
+                        : 'Not Attempted'}
                     </Text>
                   </View>
                 </View>
@@ -1110,8 +1103,8 @@ export default function SyllabusScreen({ navigation }: any) {
                     <Svg width={76} height={76} viewBox="0 0 76 76">
                       <Defs>
                         <SvgGradient id="modalMeterGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                          <Stop offset="0%" stopColor={modalData.isAttempted ? "#10b981" : "#6366f1"} />
-                          <Stop offset="100%" stopColor={modalData.isAttempted ? "#06b6d4" : "#8b5cf6"} />
+                          <Stop offset="0%" stopColor={modalData.isAttempted ? '#10b981' : '#6366f1'} />
+                          <Stop offset="100%" stopColor={modalData.isAttempted ? '#06b6d4' : '#8b5cf6'} />
                         </SvgGradient>
                       </Defs>
                       <Circle cx="38" cy="38" r="31" stroke="#e5e0d8" strokeWidth="6" fill="none" />
@@ -1130,7 +1123,7 @@ export default function SyllabusScreen({ navigation }: any) {
                     </Svg>
                     <View style={styles.modalCircularInner}>
                       <Text style={styles.modalCircularPct}>{modalData.completionPct}%</Text>
-                      <Text style={styles.modalCircularLabel}>{modalData.isAttempted ? "Coverage" : "Ready"}</Text>
+                      <Text style={styles.modalCircularLabel}>{modalData.isAttempted ? 'Coverage' : 'Ready'}</Text>
                     </View>
                   </View>
 
@@ -1157,7 +1150,7 @@ export default function SyllabusScreen({ navigation }: any) {
                         ]}
                       >
                         <Text style={[styles.modalTierBadgeText, { color: modalData.mastery.textColor }]}>
-                          {modalData.isAttempted ? modalData.mastery.tier : "Ready"}
+                          {modalData.isAttempted ? modalData.mastery.tier : 'Ready'}
                         </Text>
                       </View>
                     </View>
@@ -1177,7 +1170,7 @@ export default function SyllabusScreen({ navigation }: any) {
                       <Text style={[styles.pillarVal, { color: THEME.indigoText }]}>{modalData.prelimsBank}</Text>
                       <View style={styles.pillarTrack}>
                         <LinearGradient
-                          colors={["#4f46e5", "#6366f1"]}
+                          colors={['#4f46e5', '#6366f1']}
                           style={[
                             styles.pillarFill,
                             { height: `${Math.max((modalData.prelimsBank / modalData.maxChartValue) * 100, 10)}%` },
@@ -1192,7 +1185,7 @@ export default function SyllabusScreen({ navigation }: any) {
                       <Text style={[styles.pillarVal, { color: THEME.amberText }]}>{modalData.aiPrelims}</Text>
                       <View style={styles.pillarTrack}>
                         <LinearGradient
-                          colors={["#d97706", "#f59e0b"]}
+                          colors={['#d97706', '#f59e0b']}
                           style={[
                             styles.pillarFill,
                             { height: `${Math.max((modalData.aiPrelims / modalData.maxChartValue) * 100, 10)}%` },
@@ -1207,7 +1200,7 @@ export default function SyllabusScreen({ navigation }: any) {
                       <Text style={[styles.pillarVal, { color: THEME.emeraldText }]}>{modalData.quizSeries}</Text>
                       <View style={styles.pillarTrack}>
                         <LinearGradient
-                          colors={["#059669", "#10b981"]}
+                          colors={['#059669', '#10b981']}
                           style={[
                             styles.pillarFill,
                             { height: `${Math.max((modalData.quizSeries / modalData.maxChartValue) * 100, 10)}%` },
@@ -1222,7 +1215,7 @@ export default function SyllabusScreen({ navigation }: any) {
                       <Text style={[styles.pillarVal, { color: THEME.cyanText }]}>{modalData.mains}</Text>
                       <View style={styles.pillarTrack}>
                         <LinearGradient
-                          colors={["#0891b2", "#06b6d4"]}
+                          colors={['#0891b2', '#06b6d4']}
                           style={[
                             styles.pillarFill,
                             { height: `${Math.max((modalData.mains / modalData.maxChartValue) * 100, 10)}%` },
@@ -1257,7 +1250,7 @@ export default function SyllabusScreen({ navigation }: any) {
                     onPress={() => {
                       Haptics.impactAsync();
                       setSelectedKeyword(null);
-                      navigation.navigate("AiPrelims", { topic: selectedKeyword.name });
+                      navigation.navigate('AiPrelims', { topic: selectedKeyword.name });
                     }}
                     style={styles.actionBtnOrange}
                   >
@@ -1270,9 +1263,9 @@ export default function SyllabusScreen({ navigation }: any) {
                     onPress={() => {
                       Haptics.impactAsync();
                       setSelectedKeyword(null);
-                      navigation.navigate("EvaluateMains", {
+                      navigation.navigate('EvaluateMains', {
                         topic: selectedKeyword.name,
-                        prefillPaper: selectedKeyword.paper || "GS-2",
+                        prefillPaper: selectedKeyword.paper || 'GS-2',
                       });
                     }}
                     style={styles.actionBtnCyan}
@@ -1294,7 +1287,7 @@ export default function SyllabusScreen({ navigation }: any) {
                       onPress={() => {
                         Haptics.impactAsync();
                         setSelectedKeyword(null);
-                        navigation.navigate("AiPrelims", { topic: selectedKeyword.name, count: 5 });
+                        navigation.navigate('AiPrelims', { topic: selectedKeyword.name, count: 5 });
                       }}
                       style={styles.sprintTile}
                     >
@@ -1310,7 +1303,7 @@ export default function SyllabusScreen({ navigation }: any) {
                       onPress={() => {
                         Haptics.impactAsync();
                         setSelectedKeyword(null);
-                        navigation.navigate("AiPrelims", { topic: selectedKeyword.name, count: 10 });
+                        navigation.navigate('AiPrelims', { topic: selectedKeyword.name, count: 10 });
                       }}
                       style={styles.sprintTile}
                     >
@@ -1335,23 +1328,23 @@ export default function SyllabusScreen({ navigation }: any) {
 
                   {/* Question Filter Tabs */}
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.qFilterTabsRow}>
-                    {(["all", "prelims", "quiz", "mains"] as const).map((tab) => {
+                    {(['all', 'prelims', 'quiz', 'mains'] as const).map((tab) => {
                       const active = questionFilter === tab;
                       const count =
-                        tab === "all"
+                        tab === 'all'
                           ? associatedQuestions.length
-                          : tab === "prelims"
-                          ? associatedQuestions.filter((q) => q.source === "prelims_bank").length
-                          : tab === "quiz"
-                          ? associatedQuestions.filter((q) => q.source === "quiz_series").length
-                          : associatedQuestions.filter((q) => q.source === "mains_bank").length;
+                          : tab === 'prelims'
+                          ? associatedQuestions.filter((q) => q.source === 'prelims_bank').length
+                          : tab === 'quiz'
+                          ? associatedQuestions.filter((q) => q.source === 'quiz_series').length
+                          : associatedQuestions.filter((q) => q.source === 'mains_bank').length;
 
                       const label =
-                        tab === "all"
+                        tab === 'all'
                           ? `All (${count})`
-                          : tab === "prelims"
+                          : tab === 'prelims'
                           ? `Prelims Bank (${count})`
-                          : tab === "quiz"
+                          : tab === 'quiz'
                           ? `Quiz Series (${count})`
                           : `Mains (${count})`;
 
@@ -1385,9 +1378,9 @@ export default function SyllabusScreen({ navigation }: any) {
                   ) : (
                     <View style={styles.qListWrap}>
                       {filteredQuestionsList.map((q, idx) => {
-                        const isPrelims = q.source === "prelims_bank";
-                        const isQuiz = q.source === "quiz_series";
-                        const isMains = q.source === "mains_bank";
+                        const isPrelims = q.source === 'prelims_bank';
+                        const isQuiz = q.source === 'quiz_series';
+                        const isMains = q.source === 'mains_bank';
 
                         return (
                           <TouchableOpacity
@@ -1397,11 +1390,11 @@ export default function SyllabusScreen({ navigation }: any) {
                               Haptics.impactAsync();
                               setSelectedKeyword(null);
                               if (isPrelims) {
-                                navigation.navigate("QuestionBank", { initialQuestionId: q.id });
+                                navigation.navigate('QuestionBank', { initialQuestionId: q.id });
                               } else if (isQuiz) {
-                                navigation.navigate("QuizSession", { directQuestion: q });
+                                navigation.navigate('QuizSession', { directQuestion: q });
                               } else {
-                                navigation.navigate("EvaluateMains", { prefillQuestion: q.questionText });
+                                navigation.navigate('EvaluateMains', { prefillQuestion: q.questionText });
                               }
                             }}
                             style={styles.qItemCard}
@@ -1411,10 +1404,10 @@ export default function SyllabusScreen({ navigation }: any) {
                                 style={[
                                   styles.qSourceBadge,
                                   isPrelims
-                                    ? { backgroundColor: THEME.indigoBg, borderColor: "rgba(99, 102, 241, 0.2)" }
+                                    ? { backgroundColor: THEME.indigoBg, borderColor: 'rgba(99, 102, 241, 0.2)' }
                                     : isQuiz
-                                    ? { backgroundColor: THEME.emeraldBg, borderColor: "rgba(16, 185, 129, 0.2)" }
-                                    : { backgroundColor: "rgba(6, 182, 212, 0.1)", borderColor: "rgba(6, 182, 212, 0.2)" },
+                                    ? { backgroundColor: THEME.emeraldBg, borderColor: 'rgba(16, 185, 129, 0.2)' }
+                                    : { backgroundColor: 'rgba(6, 182, 212, 0.1)', borderColor: 'rgba(6, 182, 212, 0.2)' },
                                 ]}
                               >
                                 <Text
@@ -1430,7 +1423,7 @@ export default function SyllabusScreen({ navigation }: any) {
                                   {q.sourceLabel}
                                 </Text>
                               </View>
-                              <Text style={styles.qActionLink}>{isMains ? "Write Answer →" : "Solve MCQ →"}</Text>
+                              <Text style={styles.qActionLink}>{isMains ? 'Write Answer →' : 'Solve MCQ →'}</Text>
                             </View>
                             <Text style={styles.qItemText} numberOfLines={2}>
                               {q.questionText}
@@ -1459,15 +1452,15 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 12,
     fontSize: 12,
-    fontWeight: "700",
+    fontWeight: '700',
     letterSpacing: 1,
-    textTransform: "uppercase",
+    textTransform: 'uppercase',
     color: THEME.textMuted,
   },
   header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 10,
     backgroundColor: THEME.bg,
@@ -1481,16 +1474,16 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.card,
     borderWidth: 1,
     borderColor: THEME.border,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerCenter: {
     flex: 1,
-    alignItems: "center",
+    alignItems: 'center',
   },
   headerTitle: {
     fontSize: 17,
-    fontWeight: "800",
+    fontWeight: '800',
     color: THEME.textDark,
   },
   scrollContainer: {
@@ -1509,8 +1502,8 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   heroTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
   },
   heroIconBox: {
@@ -1519,13 +1512,13 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     backgroundColor: THEME.indigoBg,
     borderWidth: 1,
-    borderColor: "rgba(99, 102, 241, 0.2)",
-    alignItems: "center",
-    justifyContent: "center",
+    borderColor: 'rgba(99, 102, 241, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   heroMainTitle: {
     fontSize: 20,
-    fontWeight: "800",
+    fontWeight: '800',
     color: THEME.textDark,
   },
   heroSubText: {
@@ -1537,43 +1530,43 @@ const styles = StyleSheet.create({
   // Stat Grid (2x2 + Full Width Bottom Card)
   statGrid: {
     gap: 8,
-    width: "100%",
+    width: '100%',
   },
   statRow: {
-    flexDirection: "row",
+    flexDirection: 'row',
     gap: 8,
-    width: "100%",
+    width: '100%',
   },
   statCard: {
     flex: 1,
-    backgroundColor: "#fff",
+    backgroundColor: '#fff',
     borderRadius: 14,
     paddingVertical: 12,
     paddingHorizontal: 8,
     borderWidth: 1,
     borderColor: THEME.border,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   statCardFull: {
-    width: "100%",
-    backgroundColor: "#fff",
+    width: '100%',
+    backgroundColor: '#fff',
     borderRadius: 14,
     paddingVertical: 12,
     paddingHorizontal: 12,
     borderWidth: 1,
     borderColor: THEME.border,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   statCardValue: {
     fontSize: 20,
-    fontWeight: "900",
+    fontWeight: '900',
     color: THEME.textDark,
   },
   statCardLabelRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 5,
     marginTop: 2,
   },
@@ -1589,7 +1582,7 @@ const styles = StyleSheet.create({
   },
   statCardLabel: {
     fontSize: 9,
-    fontWeight: "800",
+    fontWeight: '800',
     letterSpacing: 0.8,
     color: THEME.textMuted,
   },
@@ -1603,9 +1596,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   searchWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#fff",
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
     borderWidth: 1,
     borderColor: THEME.border,
     borderRadius: 12,
@@ -1625,7 +1618,7 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   filterPillsRow: {
-    flexDirection: "row",
+    flexDirection: 'row',
     gap: 6,
     paddingVertical: 2,
   },
@@ -1633,7 +1626,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 10,
-    backgroundColor: "#fff",
+    backgroundColor: '#fff',
     borderWidth: 1,
     borderColor: THEME.border,
   },
@@ -1643,34 +1636,34 @@ const styles = StyleSheet.create({
   },
   filterPillText: {
     fontSize: 11,
-    fontWeight: "600",
+    fontWeight: '600',
     color: THEME.textMuted,
   },
   filterPillTextActive: {
-    color: "#fff",
-    fontWeight: "800",
+    color: '#fff',
+    fontWeight: '800',
   },
   clearFiltersBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingVertical: 4,
   },
   clearFiltersText: {
     fontSize: 11,
-    fontWeight: "700",
+    fontWeight: '700',
     color: THEME.amberText,
   },
   // Section Headings
   sectionHeaderRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 4,
   },
   sectionHeading: {
     fontSize: 11,
-    fontWeight: "800",
+    fontWeight: '800',
     letterSpacing: 1,
     color: THEME.textMuted,
   },
@@ -1683,21 +1676,21 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.card,
     borderRadius: 16,
     padding: 32,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 1,
     borderColor: THEME.border,
     gap: 8,
   },
   emptyTitle: {
     fontSize: 15,
-    fontWeight: "800",
+    fontWeight: '800',
     color: THEME.textDark,
   },
   emptySub: {
     fontSize: 12,
     color: THEME.textMuted,
-    textAlign: "center",
+    textAlign: 'center',
     maxWidth: 240,
   },
   // Accordion Groups
@@ -1709,24 +1702,24 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     borderColor: THEME.border,
-    overflow: "hidden",
+    overflow: 'hidden',
   },
   groupHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
   groupHeaderLeft: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     flex: 1,
     marginRight: 8,
   },
   groupName: {
     fontSize: 13,
-    fontWeight: "800",
+    fontWeight: '800',
     color: THEME.textDark,
     flex: 1,
   },
@@ -1738,7 +1731,7 @@ const styles = StyleSheet.create({
   },
   ratioBadgeText: {
     fontSize: 11,
-    fontWeight: "800",
+    fontWeight: '800',
   },
   // Subtopics List
   subtopicsList: {
@@ -1750,10 +1743,10 @@ const styles = StyleSheet.create({
     paddingTop: 8,
   },
   keywordRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: "#fff",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#fff',
     paddingHorizontal: 12,
     paddingVertical: 9,
     borderRadius: 10,
@@ -1761,15 +1754,15 @@ const styles = StyleSheet.create({
     borderColor: THEME.borderLight,
   },
   keywordRowLeft: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     flex: 1,
     gap: 8,
     marginRight: 8,
   },
   keywordName: {
     fontSize: 12,
-    fontWeight: "600",
+    fontWeight: '600',
     color: THEME.textDark,
     flex: 1,
   },
@@ -1781,23 +1774,23 @@ const styles = StyleSheet.create({
   },
   ratioBadgeTextSmall: {
     fontSize: 10,
-    fontWeight: "700",
+    fontWeight: '700',
   },
   loadMoreBtn: {
     backgroundColor: THEME.card,
     borderRadius: 14,
     paddingVertical: 12,
-    alignItems: "center",
+    alignItems: 'center',
     borderWidth: 1,
     borderColor: THEME.border,
     marginTop: 4,
   },
   loadMoreBtnText: {
     fontSize: 11,
-    fontWeight: "800",
+    fontWeight: '800',
     color: THEME.textMuted,
     letterSpacing: 0.8,
-    textTransform: "uppercase",
+    textTransform: 'uppercase',
   },
   // GS Matrix Widget
   gsMatrixCard: {
@@ -1809,17 +1802,17 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   gsMatrixHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   gsMatrixTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   gsMatrixTitle: {
     fontSize: 13,
-    fontWeight: "800",
+    fontWeight: '800',
     color: THEME.textDark,
   },
   gsMatrixSub: {
@@ -1833,18 +1826,18 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: THEME.emeraldBg,
     borderWidth: 1,
-    borderColor: "rgba(16, 185, 129, 0.2)",
+    borderColor: 'rgba(16, 185, 129, 0.2)',
   },
   gsMatrixPctBadgeText: {
     fontSize: 10,
-    fontWeight: "800",
+    fontWeight: '800',
     color: THEME.emeraldText,
   },
   gsPaperList: {
     gap: 8,
   },
   gsPaperItem: {
-    backgroundColor: "#fff",
+    backgroundColor: '#fff',
     borderRadius: 12,
     padding: 10,
     borderWidth: 1,
@@ -1852,19 +1845,19 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   gsPaperItemHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   gsPaperLabelWrap: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 6,
     flex: 1,
   },
   gsPaperCode: {
     fontSize: 11,
-    fontWeight: "900",
+    fontWeight: '900',
   },
   gsPaperDesc: {
     fontSize: 11,
@@ -1873,30 +1866,30 @@ const styles = StyleSheet.create({
   },
   gsPaperCount: {
     fontSize: 10,
-    fontWeight: "700",
+    fontWeight: '700',
     color: THEME.textDark,
   },
   gsProgressBarTrack: {
     height: 5,
     backgroundColor: THEME.borderLight,
     borderRadius: 3,
-    overflow: "hidden",
+    overflow: 'hidden',
   },
   gsProgressBarFill: {
-    height: "100%",
+    height: '100%',
     borderRadius: 3,
   },
   // Modal Styles
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.5)",
-    justifyContent: "flex-end",
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'flex-end',
   },
   modalContent: {
     backgroundColor: THEME.bg,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    maxHeight: "90%",
+    maxHeight: '90%',
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 24,
@@ -1906,18 +1899,18 @@ const styles = StyleSheet.create({
     height: 4,
     backgroundColor: THEME.border,
     borderRadius: 2,
-    alignSelf: "center",
+    alignSelf: 'center',
     marginBottom: 10,
   },
   modalHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 8,
   },
   modalHeaderLeft: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
     flex: 1,
   },
@@ -1929,12 +1922,12 @@ const styles = StyleSheet.create({
   },
   modalPaperBadgeText: {
     fontSize: 9,
-    fontWeight: "800",
-    textTransform: "uppercase",
+    fontWeight: '800',
+    textTransform: 'uppercase',
   },
   modalStatusBadge: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 4,
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -1943,7 +1936,7 @@ const styles = StyleSheet.create({
   },
   modalStatusBadgeText: {
     fontSize: 9,
-    fontWeight: "800",
+    fontWeight: '800',
   },
   modalCloseBtn: {
     width: 32,
@@ -1952,12 +1945,12 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.card,
     borderWidth: 1,
     borderColor: THEME.border,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   modalTitle: {
     fontSize: 18,
-    fontWeight: "800",
+    fontWeight: '800',
     color: THEME.textDark,
     marginBottom: 12,
   },
@@ -1972,32 +1965,32 @@ const styles = StyleSheet.create({
     padding: 14,
     borderWidth: 1,
     borderColor: THEME.border,
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 14,
   },
   modalCircularWrap: {
-    position: "relative",
+    position: 'relative',
     width: 76,
     height: 76,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   modalCircularInner: {
-    position: "absolute",
-    alignItems: "center",
-    justifyContent: "center",
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   modalCircularPct: {
     fontSize: 16,
-    fontWeight: "900",
+    fontWeight: '900',
     color: THEME.textDark,
   },
   modalCircularLabel: {
     fontSize: 8,
-    fontWeight: "800",
+    fontWeight: '800',
     color: THEME.textMuted,
-    textTransform: "uppercase",
+    textTransform: 'uppercase',
   },
   modalMasteryRight: {
     flex: 1,
@@ -2005,18 +1998,18 @@ const styles = StyleSheet.create({
   },
   modalMasteryRatio: {
     fontSize: 22,
-    fontWeight: "900",
+    fontWeight: '900',
   },
   modalMasterySub: {
     fontSize: 9,
-    fontWeight: "700",
+    fontWeight: '700',
     color: THEME.textMuted,
-    textTransform: "uppercase",
+    textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   modalBadgesRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 6,
     marginTop: 4,
   },
@@ -2026,11 +2019,11 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: THEME.amberBg,
     borderWidth: 1,
-    borderColor: "rgba(245, 158, 11, 0.2)",
+    borderColor: 'rgba(245, 158, 11, 0.2)',
   },
   modalPendingBadgeText: {
     fontSize: 9,
-    fontWeight: "800",
+    fontWeight: '800',
     color: THEME.amberText,
   },
   modalTierBadge: {
@@ -2041,7 +2034,7 @@ const styles = StyleSheet.create({
   },
   modalTierBadgeText: {
     fontSize: 9,
-    fontWeight: "800",
+    fontWeight: '800',
   },
   // Modal Chart Card
   modalChartCard: {
@@ -2053,122 +2046,122 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   modalChartHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   modalChartTitle: {
     fontSize: 10,
-    fontWeight: "800",
+    fontWeight: '800',
     letterSpacing: 0.8,
     color: THEME.textMuted,
   },
   modalChartTotal: {
     fontSize: 10,
-    fontWeight: "800",
+    fontWeight: '800',
     color: THEME.emeraldText,
   },
   modalPillarsRow: {
-    flexDirection: "row",
-    justifyContent: "space-around",
+    flexDirection: 'row',
+    justifyContent: 'space-around',
     height: 90,
-    alignItems: "flex-end",
+    alignItems: 'flex-end',
     paddingTop: 6,
     borderBottomWidth: 1,
     borderBottomColor: THEME.borderLight,
     paddingBottom: 6,
   },
   pillarCol: {
-    alignItems: "center",
-    height: "100%",
-    justifyContent: "flex-end",
+    alignItems: 'center',
+    height: '100%',
+    justifyContent: 'flex-end',
     gap: 3,
     flex: 1,
   },
   pillarVal: {
     fontSize: 11,
-    fontWeight: "800",
+    fontWeight: '800',
   },
   pillarTrack: {
     width: 24,
     height: 48,
     backgroundColor: THEME.borderLight,
     borderRadius: 6,
-    overflow: "hidden",
-    justifyContent: "flex-end",
+    overflow: 'hidden',
+    justifyContent: 'flex-end',
   },
   pillarFill: {
-    width: "100%",
+    width: '100%',
     borderRadius: 6,
   },
   pillarLabel: {
     fontSize: 9,
-    fontWeight: "700",
+    fontWeight: '700',
     color: THEME.textMuted,
   },
   modalMultiTrackWrap: {
     gap: 4,
   },
   modalMultiTrackHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   modalMultiTrackLabel: {
     fontSize: 8,
-    fontWeight: "800",
+    fontWeight: '800',
     color: THEME.textMuted,
     letterSpacing: 0.5,
   },
   modalMultiTrackRatios: {
     fontSize: 9,
-    fontWeight: "700",
+    fontWeight: '700',
     color: THEME.textMuted,
   },
   modalMultiTrackBar: {
     height: 6,
-    backgroundColor: "#fff",
+    backgroundColor: '#fff',
     borderRadius: 3,
-    overflow: "hidden",
-    flexDirection: "row",
+    overflow: 'hidden',
+    flexDirection: 'row',
     borderWidth: 1,
     borderColor: THEME.borderLight,
   },
   // Modal Action Buttons
   modalActionsRow: {
-    flexDirection: "row",
+    flexDirection: 'row',
     gap: 8,
   },
   actionBtnOrange: {
     flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: THEME.primary,
     paddingVertical: 12,
     borderRadius: 12,
   },
   actionBtnOrangeText: {
-    color: "#fff",
+    color: '#fff',
     fontSize: 12,
-    fontWeight: "800",
-    textTransform: "uppercase",
+    fontWeight: '800',
+    textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   actionBtnCyan: {
     flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: THEME.cyan,
     paddingVertical: 12,
     borderRadius: 12,
   },
   actionBtnCyanText: {
-    color: "#fff",
+    color: '#fff',
     fontSize: 12,
-    fontWeight: "800",
-    textTransform: "uppercase",
+    fontWeight: '800',
+    textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   // Speed Sprint Card
@@ -2181,28 +2174,28 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   speedSprintHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   speedSprintTitle: {
     fontSize: 10,
-    fontWeight: "800",
+    fontWeight: '800',
     color: THEME.textMuted,
     letterSpacing: 0.8,
   },
   speedSprintBadge: {
     fontSize: 9,
-    fontWeight: "800",
+    fontWeight: '800',
     color: THEME.primary,
   },
   speedSprintRow: {
-    flexDirection: "row",
+    flexDirection: 'row',
     gap: 8,
   },
   sprintTile: {
     flex: 1,
-    backgroundColor: "#fff",
+    backgroundColor: '#fff',
     borderRadius: 10,
     padding: 8,
     borderWidth: 1,
@@ -2210,13 +2203,13 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   sprintTileTop: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 4,
   },
   sprintTileTitle: {
     fontSize: 11,
-    fontWeight: "800",
+    fontWeight: '800',
     color: THEME.textDark,
   },
   sprintTileDesc: {
@@ -2233,22 +2226,22 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   associatedHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   associatedTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   associatedTitle: {
     fontSize: 11,
-    fontWeight: "800",
+    fontWeight: '800',
     color: THEME.textDark,
   },
   associatedCountBadge: {
     fontSize: 9,
-    fontWeight: "800",
+    fontWeight: '800',
     color: THEME.primary,
     paddingHorizontal: 6,
     paddingVertical: 2,
@@ -2256,7 +2249,7 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.primaryLight,
   },
   qFilterTabsRow: {
-    flexDirection: "row",
+    flexDirection: 'row',
     gap: 6,
     paddingVertical: 2,
   },
@@ -2264,7 +2257,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
-    backgroundColor: "#fff",
+    backgroundColor: '#fff',
     borderWidth: 1,
     borderColor: THEME.border,
   },
@@ -2274,16 +2267,16 @@ const styles = StyleSheet.create({
   },
   qFilterTabText: {
     fontSize: 10,
-    fontWeight: "600",
+    fontWeight: '600',
     color: THEME.textMuted,
   },
   qFilterTabTextActive: {
-    color: "#fff",
-    fontWeight: "800",
+    color: '#fff',
+    fontWeight: '800',
   },
   qLoadingWrap: {
     paddingVertical: 16,
-    alignItems: "center",
+    alignItems: 'center',
     gap: 6,
   },
   qLoadingText: {
@@ -2293,18 +2286,18 @@ const styles = StyleSheet.create({
   qEmptyWrap: {
     paddingVertical: 14,
     paddingHorizontal: 8,
-    alignItems: "center",
+    alignItems: 'center',
   },
   qEmptyText: {
     fontSize: 11,
     color: THEME.textMuted,
-    textAlign: "center",
+    textAlign: 'center',
   },
   qListWrap: {
     gap: 6,
   },
   qItemCard: {
-    backgroundColor: "#fff",
+    backgroundColor: '#fff',
     borderRadius: 10,
     padding: 10,
     borderWidth: 1,
@@ -2312,9 +2305,9 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   qItemHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   qSourceBadge: {
     paddingHorizontal: 6,
@@ -2324,12 +2317,12 @@ const styles = StyleSheet.create({
   },
   qSourceBadgeText: {
     fontSize: 8,
-    fontWeight: "800",
-    textTransform: "uppercase",
+    fontWeight: '800',
+    textTransform: 'uppercase',
   },
   qActionLink: {
     fontSize: 10,
-    fontWeight: "800",
+    fontWeight: '800',
     color: THEME.primary,
   },
   qItemText: {

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -7,15 +7,15 @@ import {
   TouchableOpacity,
   TextInput,
   FlatList,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Feather from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
 
-import { useColors } from "@/hooks/useColors";
+import { useColors } from '@/hooks/useColors';
 
-import { useAuth } from "@/contexts/AuthContext";
-import { fetchCreditUsageHistory, CreditUsageRecord } from "@/lib/sync";
+import { useAuth } from '@/contexts/AuthContext';
+import { fetchCreditUsageHistory, CreditUsageRecord } from '@/lib/sync';
 
 export default function CreditLedgerScreen() {
   const navigation = useNavigation<any>();
@@ -23,7 +23,7 @@ export default function CreditLedgerScreen() {
   const { user, profile } = useAuth();
   const [history, setHistory] = useState<CreditUsageRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState('');
 
   useEffect(() => {
     if (user) {
@@ -54,16 +54,16 @@ export default function CreditLedgerScreen() {
     let dateObj = new Date();
     if (item.createdAt) {
       const ca = item.createdAt as any;
-      if (ca.toDate) dateObj = ca.toDate();
-      else if (ca.seconds) dateObj = new Date(ca.seconds * 1000);
-      else dateObj = new Date(ca);
+      if (ca.toDate) {dateObj = ca.toDate();}
+      else if (ca.seconds) {dateObj = new Date(ca.seconds * 1000);}
+      else {dateObj = new Date(ca);}
     }
 
-    const dateStr = dateObj.toLocaleString("en-US", {
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
+    const dateStr = dateObj.toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
     });
 
     return (
@@ -73,14 +73,14 @@ export default function CreditLedgerScreen() {
             style={[
               styles.recordIconBox,
               isDeduction
-                ? { backgroundColor: "rgba(239, 68, 68, 0.1)", borderColor: "rgba(239, 68, 68, 0.2)" }
-                : { backgroundColor: "rgba(16, 185, 129, 0.1)", borderColor: "rgba(16, 185, 129, 0.2)" },
+                ? { backgroundColor: 'rgba(239, 68, 68, 0.1)', borderColor: 'rgba(239, 68, 68, 0.2)' }
+                : { backgroundColor: 'rgba(16, 185, 129, 0.1)', borderColor: 'rgba(16, 185, 129, 0.2)' },
             ]}
           >
             <Feather
-              name={isDeduction ? "arrow-down-right" : "arrow-up-right"}
+              name={isDeduction ? 'arrow-down-right' : 'arrow-up-right'}
               size={18}
-              color={isDeduction ? "#EF4444" : "#10B981"}
+              color={isDeduction ? '#EF4444' : '#10B981'}
             />
           </View>
           <View style={{ flex: 1 }}>
@@ -97,13 +97,13 @@ export default function CreditLedgerScreen() {
           <Text
             style={[
               styles.recordAmount,
-              { color: isDeduction ? "#EF4444" : "#10B981" },
+              { color: isDeduction ? '#EF4444' : '#10B981' },
             ]}
           >
-            {isDeduction ? "-" : "+"}
+            {isDeduction ? '-' : '+'}
             {displayAmount}
           </Text>
-          <Text style={[styles.recordCr, { color: isDeduction ? "#EF4444" : "#10B981" }]}>CR</Text>
+          <Text style={[styles.recordCr, { color: isDeduction ? '#EF4444' : '#10B981' }]}>CR</Text>
         </View>
       </View>
     );
@@ -111,7 +111,7 @@ export default function CreditLedgerScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]} edges={["top", "bottom"]}>
+      <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
         {/* Header */}
         <View style={[styles.header, { borderBottomColor: colors.border, backgroundColor: colors.background }]}>
           <View style={styles.headerLeft}>
@@ -189,86 +189,86 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   safeArea: { flex: 1 },
   header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingVertical: 16,
     borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.05)",
-    backgroundColor: "rgba(255,255,255,0.02)",
+    borderBottomColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: 'rgba(255,255,255,0.02)',
   },
-  headerLeft: { flexDirection: "row", alignItems: "center", gap: 12, flex: 1 },
+  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
   zapIconBox: {
     width: 44,
     height: 44,
     borderRadius: 14,
-    backgroundColor: "rgba(249, 115, 22, 0.1)",
+    backgroundColor: 'rgba(249, 115, 22, 0.1)',
     borderWidth: 1,
-    borderColor: "rgba(249, 115, 22, 0.2)",
-    alignItems: "center",
-    justifyContent: "center",
+    borderColor: 'rgba(249, 115, 22, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerTitle: {
     fontSize: 16,
-    color: "#fff",
+    color: '#fff',
     letterSpacing: -0.3,
   },
   headerSubtitle: {
     fontSize: 9,
-    color: "rgba(165, 180, 252, 0.6)",
-    textTransform: "uppercase",
+    color: 'rgba(165, 180, 252, 0.6)',
+    textTransform: 'uppercase',
     letterSpacing: 1.5,
     marginTop: 2,
   },
-  headerRight: { flexDirection: "row", alignItems: "center", gap: 12 },
-  balanceBox: { alignItems: "flex-end", display: "flex" }, 
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  balanceBox: { alignItems: 'flex-end', display: 'flex' },
   balanceLabel: {
     fontSize: 8,
-    color: "rgba(255,255,255,0.4)",
-    textTransform: "uppercase",
+    color: 'rgba(255,255,255,0.4)',
+    textTransform: 'uppercase',
     letterSpacing: 1,
   },
   balanceValue: {
     fontSize: 14,
-    color: "#FB923C",
+    color: '#FB923C',
     marginTop: 1,
   },
   closeBtn: {
     width: 36,
     height: 36,
     borderRadius: 12,
-    backgroundColor: "rgba(255,255,255,0.05)",
+    backgroundColor: 'rgba(255,255,255,0.05)',
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.05)",
-    alignItems: "center",
-    justifyContent: "center",
+    borderColor: 'rgba(255,255,255,0.05)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   searchContainer: {
     padding: 16,
     borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.05)",
-    backgroundColor: "rgba(0,0,0,0.2)",
+    borderBottomColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: 'rgba(0,0,0,0.2)',
   },
-  searchIcon: { position: "absolute", left: 32, top: 29, zIndex: 1 },
+  searchIcon: { position: 'absolute', left: 32, top: 29, zIndex: 1 },
   searchInput: {
-    backgroundColor: "rgba(255,255,255,0.05)",
+    backgroundColor: 'rgba(255,255,255,0.05)',
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
+    borderColor: 'rgba(255,255,255,0.1)',
     borderRadius: 12,
     paddingVertical: 12,
     paddingLeft: 42,
     paddingRight: 16,
-    color: "#fff",
+    color: '#fff',
     fontSize: 14,
     },
   listContainer: { flex: 1 },
   listContent: { padding: 16, gap: 12 },
-  centerWrap: { flex: 1, alignItems: "center", justifyContent: "center", padding: 40 },
+  centerWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40 },
   loadingText: {
     fontSize: 10,
-    color: "rgba(255,255,255,0.4)",
-    textTransform: "uppercase",
+    color: 'rgba(255,255,255,0.4)',
+    textTransform: 'uppercase',
     letterSpacing: 1.5,
     marginTop: 16,
   },
@@ -276,56 +276,56 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: "rgba(255,255,255,0.05)",
+    backgroundColor: 'rgba(255,255,255,0.05)',
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.05)",
-    alignItems: "center",
-    justifyContent: "center",
+    borderColor: 'rgba(255,255,255,0.05)',
+    alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: 16,
   },
   emptyTitle: {
     fontSize: 14,
-    color: "rgba(255,255,255,0.6)",
+    color: 'rgba(255,255,255,0.6)',
   },
   emptySubtitle: {
     fontSize: 12,
     marginTop: 4,
   },
   recordCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     padding: 16,
     borderRadius: 16,
     borderWidth: 1,
   },
-  recordLeft: { flexDirection: "row", alignItems: "center", gap: 12, flex: 1 },
+  recordLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
   recordIconBox: {
     width: 40,
     height: 40,
     borderRadius: 12,
     borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   recordTitle: {
     fontSize: 14,
-    color: "rgba(255,255,255,0.9)",
+    color: 'rgba(255,255,255,0.9)',
   },
-  recordTimeWrap: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
+  recordTimeWrap: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
   recordTime: {
     fontSize: 9,
-    color: "rgba(255,255,255,0.4)",
-    textTransform: "uppercase",
+    color: 'rgba(255,255,255,0.4)',
+    textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  recordRight: { alignItems: "flex-end" },
+  recordRight: { alignItems: 'flex-end' },
   recordAmount: {
     fontSize: 18,
     },
   recordCr: {
     fontSize: 8,
-    textTransform: "uppercase",
+    textTransform: 'uppercase',
     letterSpacing: 1.5,
     opacity: 0.7,
   },

@@ -1,7 +1,7 @@
 import Feather from 'react-native-vector-icons/Feather';
 import { LinearGradient } from 'react-native-linear-gradient';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
-import React, { useMemo } from "react";
+import React, { useMemo } from 'react';
 import {
   Platform,
   Pressable,
@@ -12,99 +12,101 @@ import {
   View,
   BackHandler,
   TouchableOpacity,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import FlashcardCarousel from "@/components/FlashcardCarousel";
-import ReelsCarousel from "@/components/ReelsCarousel";
-import { Card, Pill, ProgressBar, SectionHeader } from "@/components/ui";
-import { useApp } from "@/contexts/AppContext";
-import { useAuth } from "@/contexts/AuthContext";
-import { useColors } from "@/hooks/useColors";
-import { formatBytes } from "@/lib/cloud_notes";
+import FlashcardCarousel from '@/components/FlashcardCarousel';
+import ReelsCarousel from '@/components/ReelsCarousel';
+import { Card, Pill, ProgressBar, SectionHeader } from '@/components/ui';
+import { useApp } from '@/contexts/AppContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { useColors } from '@/hooks/useColors';
+import { formatBytes } from '@/lib/cloud_notes';
+import { calculateStorageLimit } from '@/lib/credits';
+
 
 
 const QUICK_ACTIONS = [
   {
-    id: "current-affairs",
-    title: "Current Affairs",
-    subtitle: "AI mapped daily news",
-    icon: "globe" as const,
-    color: "#4F39F6",
-    route: "CurrentAffairs" as const,
+    id: 'current-affairs',
+    title: 'Current Affairs',
+    subtitle: 'AI mapped daily news',
+    icon: 'globe' as const,
+    color: '#4F39F6',
+    route: 'CurrentAffairs' as const,
   },
   {
-    id: "courses",
-    title: "Courses & Lectures",
-    subtitle: "GS syllabus & video learning program",
-    icon: "book" as const,
-    color: "#F59E0B",
-    route: "Courses" as const,
+    id: 'courses',
+    title: 'Courses & Lectures',
+    subtitle: 'GS syllabus & video learning program',
+    icon: 'book' as const,
+    color: '#F59E0B',
+    route: 'Courses' as const,
   },
 
   {
-    id: "evaluate",
-    title: "AI Mains Evaluation",
-    subtitle: "Capture handwritten essays & get graded",
-    icon: "edit-3" as const,
-    color: "#D946EF",
-    route: "EvaluateMains" as const,
+    id: 'evaluate',
+    title: 'AI Mains Evaluation',
+    subtitle: 'Capture handwritten essays & get graded',
+    icon: 'edit-3' as const,
+    color: '#D946EF',
+    route: 'EvaluateMains' as const,
   },
   {
-    id: "mains-bank",
-    title: "Mains Answer Bank",
-    subtitle: "Study historically accurate descriptive model answers",
-    icon: "book-open" as const,
-    color: "#06B6D4",
-    route: "MainsBank" as const,
+    id: 'mains-bank',
+    title: 'Mains Answer Bank',
+    subtitle: 'Study historically accurate descriptive model answers',
+    icon: 'book-open' as const,
+    color: '#06B6D4',
+    route: 'MainsBank' as const,
   },
   {
-    id: "quiz",
-    title: "AI Prelims Engine",
-    subtitle: "Generate dynamic MCQs",
-    icon: "zap" as const,
-    color: "#F59E0B",
-    route: "AiPrelims" as const,
+    id: 'quiz',
+    title: 'AI Prelims Engine',
+    subtitle: 'Generate dynamic MCQs',
+    icon: 'zap' as const,
+    color: '#F59E0B',
+    route: 'AiPrelims' as const,
   },
   {
-    id: "pdf-quiz",
-    title: "Test Series to quiz",
-    subtitle: "Extract MCQs directly from test series PDFs",
-    icon: "upload-cloud" as const,
-    color: "#4F39F6",
-    route: "PdfQuiz" as const,
+    id: 'pdf-quiz',
+    title: 'Test Series to quiz',
+    subtitle: 'Extract MCQs directly from test series PDFs',
+    icon: 'upload-cloud' as const,
+    color: '#4F39F6',
+    route: 'PdfQuiz' as const,
   },
   {
-    id: "xray",
-    title: "X-Ray Reader",
-    subtitle: "Scan & analyze textbook pages",
-    icon: "aperture" as const,
-    color: "#EC4899",
-    route: "Xray" as const,
+    id: 'xray',
+    title: 'X-Ray Reader',
+    subtitle: 'Scan & analyze textbook pages',
+    icon: 'aperture' as const,
+    color: '#EC4899',
+    route: 'Xray' as const,
   },
   {
-    id: "mentor",
-    title: "AI Mentor",
-    subtitle: "Real-time UPSC Strategy & Doubt Clearing",
-    icon: "cpu" as const,
-    color: "#8B5CF6",
-    route: "AiMentor" as const,
+    id: 'mentor',
+    title: 'AI Mentor',
+    subtitle: 'Real-time UPSC Strategy & Doubt Clearing',
+    icon: 'cpu' as const,
+    color: '#8B5CF6',
+    route: 'AiMentor' as const,
   },
   {
-    id: "calendar",
-    title: "Study Calendar",
-    subtitle: "Map objectives & plan missions",
-    icon: "calendar" as const,
-    color: "#3B82F6",
-    route: "Calendar" as const,
+    id: 'calendar',
+    title: 'Study Calendar',
+    subtitle: 'Map objectives & plan missions',
+    icon: 'calendar' as const,
+    color: '#3B82F6',
+    route: 'Calendar' as const,
   },
   {
-    id: "mindmaps",
-    title: "Mindmap Engine",
-    subtitle: "Cognitive Topography",
-    icon: "share-2" as const,
-    color: "#F59E0B",
-    route: "Mindmaps" as const,
+    id: 'mindmaps',
+    title: 'Mindmap Engine',
+    subtitle: 'Cognitive Topography',
+    icon: 'share-2' as const,
+    color: '#F59E0B',
+    route: 'Mindmaps' as const,
   },
 ];
 
@@ -112,24 +114,16 @@ export default function HomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
-  const isWeb = Platform.OS === "web";
-  const { user, profile } = useAuth();
-  const { userName, setUserName, targetExam, streakDays, documents, evaluations, quizzes, weeklyStudyData, trackerNotes } =
+  const isWeb = Platform.OS === 'web';
+  const { profile } = useAuth();
+  const { userName, setUserName, targetExam, streakDays, evaluations, quizzes, weeklyStudyData, dataVolumeBytes } =
     useApp();
 
   const credits = profile?.credits ?? 0;
-  const userTier = (profile?.tier || "free").toLowerCase();
-  const hasCloudNotes = !!profile?.hasCloudNotes || userTier === "ultimate" || userTier === "unlimited" || userTier === "pro";
-  const baseLimit = userTier === "ultimate" || userTier === "unlimited" ? 2147483648 : (userTier === "pro" ? 1073741824 : 0);
-  const extraStorage = profile?.storageLimitBytes || (hasCloudNotes ? 1073741824 : 0);
-  const userStorageLimit = baseLimit + extraStorage;
+  const userTier = (profile?.tier || 'free').toLowerCase();
+  const userStorageLimit = calculateStorageLimit(profile);
+  const hasCloudNotes = userStorageLimit > 0 || !!profile?.hasCloudNotes || userTier === 'ultimate' || userTier === 'pro';
 
-  const dataVolumeBytes = React.useMemo(() => {
-    return (trackerNotes || []).reduce((acc, note: any) => {
-      const bytes = note.fileSizeBytes || note.size || (note.content ? note.content.length : 0) || 102400;
-      return acc + bytes;
-    }, 0);
-  }, [trackerNotes]);
 
   React.useEffect(() => {
     if (profile?.fullName && profile.fullName !== userName) {
@@ -139,7 +133,7 @@ export default function HomeScreen() {
 
   useFocusEffect(
     React.useCallback(() => {
-      if (Platform.OS !== "android") return;
+      if (Platform.OS !== 'android') {return;}
 
       const onBackPress = () => {
         if (navigation.isFocused() && !navigation.canGoBack()) {
@@ -150,7 +144,7 @@ export default function HomeScreen() {
       };
 
       const subscription = BackHandler.addEventListener(
-        "hardwareBackPress",
+        'hardwareBackPress',
         onBackPress
       );
 
@@ -183,8 +177,8 @@ export default function HomeScreen() {
     const dynamicSync = Math.min(100, Math.round(baseSync + ((Number(accuracy) || 0) * 0.3) + ((Number(avgEval) || 0) * 0.3) + (Number(streakDays) || 0)));
 
     // Extract focus year or objective
-    const yearMatch = (targetExam || "").match(/\d{4}/);
-    const focusArea = yearMatch ? yearMatch[0] : "Prelims";
+    const yearMatch = (targetExam || '').match(/\d{4}/);
+    const focusArea = yearMatch ? yearMatch[0] : 'Prelims';
 
     // Total AI missions completed
     const totalMissions = (evaluations || []).length + completedQuizzes.length;
@@ -203,29 +197,29 @@ export default function HomeScreen() {
       id: string;
       title: string;
       subtitle: string;
-      icon: React.ComponentProps<typeof Feather>["name"];
+      icon: React.ComponentProps<typeof Feather>['name'];
       color: string;
       time: number;
     };
     const items: Item[] = [];
     (evaluations || []).slice(0, 5).forEach((e) => {
       items.push({
-        id: "eval-" + e.id,
+        id: 'eval-' + e.id,
         title: `${e.paper} · ${e.totalScore}/${e.maxScore}`,
-        subtitle: (e.question || "").slice(0, 70),
-        icon: "edit-3",
-        color: "#06B6D4",
+        subtitle: (e.question || '').slice(0, 70),
+        icon: 'edit-3',
+        color: '#06B6D4',
         time: e.createdAt,
       });
     });
     (quizzes || []).slice(0, 5).forEach((q) => {
-      if (!q.completed) return;
+      if (!q.completed) {return;}
       items.push({
-        id: "quiz-" + q.id,
+        id: 'quiz-' + q.id,
         title: `${q.topic} · ${q.score}/${(q.questions || []).length}`,
         subtitle: `Prelims drill · ${Math.round(q.durationSec || 0)}s`,
-        icon: "zap",
-        color: "#F59E0B",
+        icon: 'zap',
+        color: '#F59E0B',
         time: q.createdAt,
       });
     });
@@ -233,20 +227,20 @@ export default function HomeScreen() {
   }, [evaluations, quizzes]);
 
   const weeklyData = useMemo(() => {
-    const days = ["S", "M", "T", "W", "T", "F", "S"];
+    const days = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
     const result = [];
     const today = new Date();
 
     for (let i = 6; i >= 0; i--) {
       const d = new Date(today);
       d.setDate(d.getDate() - i);
-      const dateStr = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, '0') + "-" + String(d.getDate()).padStart(2, '0');
+      const dateStr = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 
       const found = (weeklyStudyData || []).find(w => w.dateStr === dateStr);
       result.push({
         label: days[d.getDay()],
         value: found ? found.studyMinutes : 0,
-        isToday: i === 0
+        isToday: i === 0,
       });
     }
     return result;
@@ -274,7 +268,7 @@ export default function HomeScreen() {
               ellipsizeMode="tail"
               style={{
                 color: colors.mutedForeground,
-                fontFamily: "Inter_500Medium",
+                fontFamily: 'Inter_500Medium',
                 fontSize: 12,
                 letterSpacing: 0.2,
               }}
@@ -288,7 +282,7 @@ export default function HomeScreen() {
               ellipsizeMode="tail"
               style={{
                 color: colors.foreground,
-                fontFamily: "Inter_800ExtraBold",
+                fontFamily: 'Inter_800ExtraBold',
                 fontSize: 22,
                 letterSpacing: -0.5,
                 marginTop: 2,
@@ -299,8 +293,8 @@ export default function HomeScreen() {
           </View>
           <View
             style={{
-              flexDirection: "row",
-              alignItems: "center",
+              flexDirection: 'row',
+              alignItems: 'center',
               gap: 8,
             }}
           >
@@ -308,20 +302,20 @@ export default function HomeScreen() {
               const limitBytes = userStorageLimit;
               const usageRatio = limitBytes > 0 ? (dataVolumeBytes / limitBytes) : 0;
 
-              let themeColor = { bg: "#10B98110", border: "#10B98130", iconText: "#10B981", text: "#047857" }; // Green
+              let themeColor = { bg: '#10B98110', border: '#10B98130', iconText: '#10B981', text: '#047857' }; // Green
               if (usageRatio >= 1.0) {
-                themeColor = { bg: "#EF444410", border: "#EF444430", iconText: "#EF4444", text: "#B91C1C" }; // Red
+                themeColor = { bg: '#EF444410', border: '#EF444430', iconText: '#EF4444', text: '#B91C1C' }; // Red
               } else if (usageRatio >= 0.75) {
-                themeColor = { bg: "#F59E0B10", border: "#F59E0B30", iconText: "#F59E0B", text: "#B45309" }; // Yellow/Orange
+                themeColor = { bg: '#F59E0B10', border: '#F59E0B30', iconText: '#F59E0B', text: '#B45309' }; // Yellow/Orange
               }
 
               return (
                 <Pressable
-                  onPress={() => navigation.navigate("CloudVault" as any)}
+                  onPress={() => navigation.navigate('CloudVault' as any)}
                   style={({ pressed }) => [
                     {
-                      flexDirection: "row",
-                      alignItems: "center",
+                      flexDirection: 'row',
+                      alignItems: 'center',
                       backgroundColor: themeColor.bg,
                       paddingHorizontal: 8,
                       paddingVertical: 4,
@@ -337,7 +331,7 @@ export default function HomeScreen() {
                   <Text
                     style={{
                       color: themeColor.text,
-                      fontFamily: "Inter_700Bold",
+                      fontFamily: 'Inter_700Bold',
                       fontSize: 11,
                     }}
                   >
@@ -348,10 +342,10 @@ export default function HomeScreen() {
             })()}
 
             <Pressable
-              onPress={() => navigation.navigate("CreditLedger" as any)}
+              onPress={() => navigation.navigate('CreditLedger' as any)}
               style={{
-                flexDirection: "row",
-                alignItems: "center",
+                flexDirection: 'row',
+                alignItems: 'center',
                 gap: 6,
                 backgroundColor: colors.secondary,
                 paddingHorizontal: 12,
@@ -363,7 +357,7 @@ export default function HomeScreen() {
               <Text
                 style={{
                   color: colors.foreground,
-                  fontFamily: "Inter_700Bold",
+                  fontFamily: 'Inter_700Bold',
                   fontSize: 13,
                 }}
               >
@@ -371,16 +365,16 @@ export default function HomeScreen() {
               </Text>
             </Pressable>
 
-            <Pressable onPress={() => navigation.navigate("Profile")}>
+            <Pressable onPress={() => navigation.navigate('Profile')}>
               <View style={{
                 width: 36,
                 height: 36,
                 borderRadius: 18,
                 backgroundColor: colors.primary,
-                alignItems: "center",
-                justifyContent: "center"
+                alignItems: 'center',
+                justifyContent: 'center',
               }}>
-                <Text style={{ color: "#fff", fontFamily: "Inter_700Bold", fontSize: 16 }}>
+                <Text style={{ color: '#fff', fontFamily: 'Inter_700Bold', fontSize: 16 }}>
                   {userName.charAt(0).toUpperCase()}
                 </Text>
               </View>
@@ -452,7 +446,7 @@ export default function HomeScreen() {
                 <View
                   style={[
                     styles.actionIcon,
-                    { backgroundColor: a.color + "1A" },
+                    { backgroundColor: a.color + '1A' },
                   ]}
                 >
                   <Feather name={a.icon} size={20} color={a.color} />
@@ -461,7 +455,7 @@ export default function HomeScreen() {
                   <Text
                     style={{
                       color: colors.foreground,
-                      fontFamily: "Inter_700Bold",
+                      fontFamily: 'Inter_700Bold',
                       fontSize: 15,
                       letterSpacing: -0.2,
                     }}
@@ -471,7 +465,7 @@ export default function HomeScreen() {
                   <Text
                     style={{
                       color: colors.mutedForeground,
-                      fontFamily: "Inter_400Regular",
+                      fontFamily: 'Inter_400Regular',
                       fontSize: 13,
                       marginTop: 2,
                     }}
@@ -498,10 +492,10 @@ export default function HomeScreen() {
                 <Text
                   style={{
                     color: colors.mutedForeground,
-                    fontFamily: "Inter_500Medium",
+                    fontFamily: 'Inter_500Medium',
                     fontSize: 12,
                     letterSpacing: 0.4,
-                    textTransform: "uppercase",
+                    textTransform: 'uppercase',
                   }}
                 >
                   Study Time
@@ -509,7 +503,7 @@ export default function HomeScreen() {
                 <Text
                   style={{
                     color: colors.foreground,
-                    fontFamily: "Inter_800ExtraBold",
+                    fontFamily: 'Inter_800ExtraBold',
                     fontSize: 30,
                     letterSpacing: -0.8,
                     marginTop: 2,
@@ -521,16 +515,16 @@ export default function HomeScreen() {
                     const mins = totalMins % 60;
                     return (
                       <>
-                        {hrs > 0 ? `${hrs}h ` : ""}
+                        {hrs > 0 ? `${hrs}h ` : ''}
                         {mins}
                         <Text
                           style={{
                             color: colors.mutedForeground,
-                            fontFamily: "Inter_500Medium",
+                            fontFamily: 'Inter_500Medium',
                             fontSize: 14,
                           }}
                         >
-                          {hrs > 0 ? "m" : " min"}
+                          {hrs > 0 ? 'm' : ' min'}
                         </Text>
                       </>
                     );
@@ -549,7 +543,7 @@ export default function HomeScreen() {
                     <View
                       style={{
                         height: h,
-                        width: "70%",
+                        width: '70%',
                         borderRadius: 8,
                         backgroundColor: isToday
                           ? colors.primary
@@ -562,8 +556,8 @@ export default function HomeScreen() {
                           ? colors.primary
                           : colors.mutedForeground,
                         fontFamily: isToday
-                          ? "Inter_700Bold"
-                          : "Inter_500Medium",
+                          ? 'Inter_700Bold'
+                          : 'Inter_500Medium',
                         fontSize: 11,
                         marginTop: 8,
                       }}
@@ -582,9 +576,9 @@ export default function HomeScreen() {
           <SectionHeader
             title="Syllabus coverage"
             action="View Matrix"
-            onActionPress={() => navigation.navigate("Syllabus")}
+            onActionPress={() => navigation.navigate('Syllabus')}
           />
-          <TouchableOpacity activeOpacity={0.8} onPress={() => navigation.navigate("Syllabus")}>
+          <TouchableOpacity activeOpacity={0.8} onPress={() => navigation.navigate('Syllabus')}>
             <Card>
               <SyllabusRow label="Polity" value={72} color="#4F39F6" />
               <SyllabusRow label="History" value={58} color="#06B6D4" />
@@ -607,7 +601,7 @@ export default function HomeScreen() {
             <Card>
               <View
                 style={{
-                  alignItems: "center",
+                  alignItems: 'center',
                   paddingVertical: 24,
                   gap: 8,
                 }}
@@ -620,9 +614,9 @@ export default function HomeScreen() {
                 <Text
                   style={{
                     color: colors.mutedForeground,
-                    fontFamily: "Inter_500Medium",
+                    fontFamily: 'Inter_500Medium',
                     fontSize: 13,
-                    textAlign: "center",
+                    textAlign: 'center',
                   }}
                 >
                   Your evaluations and quiz attempts will appear here.
@@ -633,11 +627,11 @@ export default function HomeScreen() {
             <View style={{ gap: 8 }}>
               {recentActivity.map((a) => (
                 <Card key={a.id}>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                     <View
                       style={[
                         styles.actionIcon,
-                        { backgroundColor: a.color + "1A", width: 38, height: 38 },
+                        { backgroundColor: a.color + '1A', width: 38, height: 38 },
                       ]}
                     >
                       <Feather name={a.icon} size={16} color={a.color} />
@@ -646,7 +640,7 @@ export default function HomeScreen() {
                       <Text
                         style={{
                           color: colors.foreground,
-                          fontFamily: "Inter_700Bold",
+                          fontFamily: 'Inter_700Bold',
                           fontSize: 14,
                         }}
                       >
@@ -655,7 +649,7 @@ export default function HomeScreen() {
                       <Text
                         style={{
                           color: colors.mutedForeground,
-                          fontFamily: "Inter_400Regular",
+                          fontFamily: 'Inter_400Regular',
                           fontSize: 12,
                           marginTop: 1,
                         }}
@@ -667,7 +661,7 @@ export default function HomeScreen() {
                     <Text
                       style={{
                         color: colors.mutedForeground,
-                        fontFamily: "Inter_500Medium",
+                        fontFamily: 'Inter_500Medium',
                         fontSize: 11,
                       }}
                     >
@@ -709,15 +703,15 @@ function SyllabusRow({
     <View style={{ marginBottom: isLast ? 0 : 14 }}>
       <View
         style={{
-          flexDirection: "row",
-          justifyContent: "space-between",
+          flexDirection: 'row',
+          justifyContent: 'space-between',
           marginBottom: 6,
         }}
       >
         <Text
           style={{
             color: colors.foreground,
-            fontFamily: "Inter_600SemiBold",
+            fontFamily: 'Inter_600SemiBold',
             fontSize: 13,
           }}
         >
@@ -726,7 +720,7 @@ function SyllabusRow({
         <Text
           style={{
             color: colors.mutedForeground,
-            fontFamily: "Inter_600SemiBold",
+            fontFamily: 'Inter_600SemiBold',
             fontSize: 12,
           }}
         >
@@ -740,26 +734,26 @@ function SyllabusRow({
 
 function greeting() {
   const h = new Date().getHours();
-  if (h < 12) return "Good morning";
-  if (h < 17) return "Good afternoon";
-  return "Good evening";
+  if (h < 12) {return 'Good morning';}
+  if (h < 17) {return 'Good afternoon';}
+  return 'Good evening';
 }
 
 function timeAgo(ts: number) {
   const diff = Date.now() - ts;
   const m = Math.floor(diff / 60000);
-  if (m < 1) return "now";
-  if (m < 60) return `${m}m`;
+  if (m < 1) {return 'now';}
+  if (m < 60) {return `${m}m`;}
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h`;
+  if (h < 24) {return `${h}h`;}
   const d = Math.floor(h / 24);
   return `${d}d`;
 }
 
 const styles = StyleSheet.create({
   header: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: 20,
     paddingTop: 8,
     paddingBottom: 16,
@@ -771,50 +765,50 @@ const styles = StyleSheet.create({
     gap: 18,
   },
   heroTitle: {
-    color: "#fff",
-    fontFamily: "Inter_800ExtraBold",
+    color: '#fff',
+    fontFamily: 'Inter_800ExtraBold',
     fontSize: 22,
     letterSpacing: -0.5,
     marginTop: 12,
     lineHeight: 28,
   },
   heroSubtitle: {
-    color: "rgba(255,255,255,0.85)",
-    fontFamily: "Inter_400Regular",
+    color: 'rgba(255,255,255,0.85)',
+    fontFamily: 'Inter_400Regular',
     fontSize: 13,
     marginTop: 6,
     lineHeight: 19,
   },
   heroStats: {
-    flexDirection: "row",
-    backgroundColor: "rgba(255,255,255,0.12)",
+    flexDirection: 'row',
+    backgroundColor: 'rgba(255,255,255,0.12)',
     borderRadius: 16,
     padding: 14,
-    alignItems: "center",
+    alignItems: 'center',
   },
   heroDivider: {
     width: 1,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    alignSelf: "stretch",
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    alignSelf: 'stretch',
     marginHorizontal: 6,
   },
   heroStatValue: {
-    color: "#fff",
-    fontFamily: "Inter_800ExtraBold",
+    color: '#fff',
+    fontFamily: 'Inter_800ExtraBold',
     fontSize: 20,
     letterSpacing: -0.3,
   },
   heroStatLabel: {
-    color: "rgba(255,255,255,0.75)",
-    fontFamily: "Inter_500Medium",
+    color: 'rgba(255,255,255,0.75)',
+    fontFamily: 'Inter_500Medium',
     fontSize: 11,
     letterSpacing: 0.2,
-    textTransform: "uppercase",
+    textTransform: 'uppercase',
     marginTop: 2,
   },
   actionRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 14,
     padding: 14,
     borderRadius: 18,
@@ -824,25 +818,25 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   chartHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
     marginBottom: 18,
   },
   chart: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
     height: 120,
   },
   chartBarCol: {
     flex: 1,
-    alignItems: "center",
-    justifyContent: "flex-end",
-    height: "100%",
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    height: '100%',
   },
 });

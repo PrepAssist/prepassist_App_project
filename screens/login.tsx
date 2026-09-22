@@ -1,9 +1,9 @@
 import Feather from 'react-native-vector-icons/Feather';
-import ReactNativeHapticFeedback from "react-native-haptic-feedback";
-const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") };
+import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
+const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger('impactLight'), notificationAsync: () => ReactNativeHapticFeedback.trigger('notificationSuccess'), selectionAsync: () => ReactNativeHapticFeedback.trigger('selection') };
 import { LinearGradient } from 'react-native-linear-gradient';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import React, { useState, useEffect } from "react";
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -16,126 +16,127 @@ import {
   useColorScheme,
   View,
   StatusBar,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Alert } from "react-native";
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Alert } from 'react-native';
 
-import { useAuth } from "@/contexts/AuthContext";
-import { useColors } from "@/hooks/useColors";
-import { auth } from "@/lib/firebase";
+import { useAuth } from '@/contexts/AuthContext';
+import { useColors } from '@/hooks/useColors';
+import { auth } from '@/lib/firebase';
+import AsyncStorage from '@/lib/safeStorage';
 
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 import { appleAuth, AppleButton } from '@invertase/react-native-apple-authentication';
 
-if (Platform.OS !== "web") {
+if (Platform.OS !== 'web') {
   GoogleSignin.configure({
-    webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || "848376794933-kufnkpjn5orb5p3sinl4l1s8snflkr0v.apps.googleusercontent.com",
-    iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || "848376794933-mi9qaheeafnn35c1rcb8dbl91fatcha1.apps.googleusercontent.com",
+    webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '848376794933-kufnkpjn5orb5p3sinl4l1s8snflkr0v.apps.googleusercontent.com',
+    iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || '848376794933-mi9qaheeafnn35c1rcb8dbl91fatcha1.apps.googleusercontent.com',
   });
 }
 
 export interface UserFriendlyError {
   title: string;
   message: string;
-  action?: "forgot" | "retry" | "email";
+  action?: 'forgot' | 'retry' | 'email';
 }
 
 function toUserFriendlyError(raw: string): UserFriendlyError {
   const lower = raw.toLowerCase();
 
   if (
-    lower.includes("missing id_token") ||
-    lower.includes("sign_in_error") ||
-    lower.includes("developer_error") ||
-    lower.includes("code: 10") ||
-    lower.includes("missing token")
+    lower.includes('missing id_token') ||
+    lower.includes('sign_in_error') ||
+    lower.includes('developer_error') ||
+    lower.includes('code: 10') ||
+    lower.includes('missing token')
   ) {
     return {
-      title: "Google Sign-In Unavailable",
+      title: 'Google Sign-In Unavailable',
       message: "We couldn't connect with your Google Account right now. Please log in using your email and password below.",
-      action: "email",
+      action: 'email',
     };
   }
 
-  if (lower.includes("network") || lower.includes("connection") || lower.includes("offline")) {
+  if (lower.includes('network') || lower.includes('connection') || lower.includes('offline')) {
     return {
-      title: "Connection Problem",
-      message: "Unable to reach PrepAssist. Please check your internet connection and try again.",
-      action: "retry",
+      title: 'Connection Problem',
+      message: 'Unable to reach PrepAssist. Please check your internet connection and try again.',
+      action: 'retry',
     };
   }
 
-  if (lower.includes("play services")) {
+  if (lower.includes('play services')) {
     return {
-      title: "Google Play Services Required",
-      message: "Please update Google Play Services on your device to continue with Google Sign-In.",
+      title: 'Google Play Services Required',
+      message: 'Please update Google Play Services on your device to continue with Google Sign-In.',
     };
   }
 
   if (
-    lower.includes("wrong-password") ||
-    lower.includes("invalid-credential") ||
-    lower.includes("incorrect email or password") ||
-    lower.includes("incorrect password") ||
-    lower.includes("user-not-found")
+    lower.includes('wrong-password') ||
+    lower.includes('invalid-credential') ||
+    lower.includes('incorrect email or password') ||
+    lower.includes('incorrect password') ||
+    lower.includes('user-not-found')
   ) {
     return {
-      title: "Incorrect Credentials",
+      title: 'Incorrect Credentials',
       message: "The email or password you entered didn't match our records. Please verify your details or reset your password.",
-      action: "forgot",
+      action: 'forgot',
     };
   }
 
-  if (lower.includes("already in use") || lower.includes("already-in-use") || lower.includes("already registered")) {
+  if (lower.includes('already in use') || lower.includes('already-in-use') || lower.includes('already registered')) {
     return {
-      title: "Account Already Exists",
-      message: "An account is already registered with this email address. Please switch to Sign In.",
+      title: 'Account Already Exists',
+      message: 'An account is already registered with this email address. Please switch to Sign In.',
     };
   }
 
-  if (lower.includes("too-many-requests") || lower.includes("too many")) {
+  if (lower.includes('too-many-requests') || lower.includes('too many')) {
     return {
-      title: "Too Many Attempts",
+      title: 'Too Many Attempts',
       message: "For your account's protection, access is temporarily locked. Please wait a few moments before trying again.",
     };
   }
 
-  if (lower.includes("apple sign-in is only supported") || lower.includes("apple sign-in requires")) {
+  if (lower.includes('apple sign-in is only supported') || lower.includes('apple sign-in requires')) {
     return {
-      title: "Apple Sign-In Notice",
-      message: "Apple Sign-In is only available on physical iOS devices.",
+      title: 'Apple Sign-In Notice',
+      message: 'Apple Sign-In is only available on physical iOS devices.',
     };
   }
 
-  if (lower.includes("not configured")) {
+  if (lower.includes('not configured')) {
     return {
-      title: "Sign-In Method Unavailable",
-      message: "This sign-in option is currently unavailable. Please sign in with your email and password.",
+      title: 'Sign-In Method Unavailable',
+      message: 'This sign-in option is currently unavailable. Please sign in with your email and password.',
     };
   }
 
-  if (lower.includes("valid email") || lower.includes("badly formatted")) {
+  if (lower.includes('valid email') || lower.includes('badly formatted')) {
     return {
-      title: "Invalid Email Address",
-      message: "Please enter a valid email address (e.g. name@example.com).",
+      title: 'Invalid Email Address',
+      message: 'Please enter a valid email address (e.g. name@example.com).',
     };
   }
 
-  if (lower.includes("password") && (lower.includes("character") || lower.includes("uppercase") || lower.includes("match"))) {
+  if (lower.includes('password') && (lower.includes('character') || lower.includes('uppercase') || lower.includes('match'))) {
     return {
-      title: "Password Requirements",
+      title: 'Password Requirements',
       message: raw,
     };
   }
 
   const cleanMsg = raw
-    .replace(/^Code:\s*[^|]+\|\s*Msg:\s*/i, "")
-    .replace(/Firebase:\s*Error\s*\(.*?\)\.?/i, "")
-    .replace(/auth\/[a-z-]+/i, "")
+    .replace(/^Code:\s*[^|]+\|\s*Msg:\s*/i, '')
+    .replace(/Firebase:\s*Error\s*\(.*?\)\.?/i, '')
+    .replace(/auth\/[a-z-]+/i, '')
     .trim();
 
   return {
-    title: "Sign In Assistance",
+    title: 'Sign In Assistance',
     message: cleanMsg.length > 5 ? cleanMsg : "We couldn't sign you in. Please check your credentials or try again.",
   };
 }
@@ -143,19 +144,31 @@ function toUserFriendlyError(raw: string): UserFriendlyError {
 export default function LoginScreen() {
   const colors = useColors();
   const systemScheme = useColorScheme();
-  const { signIn, signUp, signInWithGoogleIdToken, signInWithApple, resetPassword } = useAuth();
+  const { user, loading: authLoading, signIn, signUp, signInWithGoogleIdToken, signInWithApple, resetPassword } = useAuth();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const hasPendingShare = !!route?.params?.pendingShare;
 
-  const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  React.useEffect(() => {
+    const activeUser = user || auth.currentUser;
+    if (activeUser && !authLoading) {
+      AsyncStorage.setItem('hasCompletedOnboarding', 'true').catch(() => {});
+      if (!activeUser.emailVerified && activeUser.providerData.some((p: any) => p.providerId === 'password')) {
+        navigation.replace('VerifyEmail');
+      } else {
+        navigation.replace('Tabs' as any);
+      }
+    }
+  }, [user, authLoading, navigation]);
+
+  const [mode, setMode] = useState<'signin' | 'signup' | 'forgot'>('signin');
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorState, setErrorState] = useState<UserFriendlyError | null>(null);
@@ -165,11 +178,11 @@ export default function LoginScreen() {
       setErrorState(null);
       return;
     }
-    if (typeof err === "object") {
+    if (typeof err === 'object') {
       setErrorState(err);
       return;
     }
-    if (typeof err === "string") {
+    if (typeof err === 'string') {
       if (!err.trim()) {
         setErrorState(null);
         return;
@@ -184,15 +197,15 @@ export default function LoginScreen() {
   const handleGoogleSignIn = async () => {
     if (!GoogleSignin) {
       setError({
-        title: "Google Sign-In Unavailable",
-        message: "Google Sign-In is not supported on this device. Please sign in with your email and password.",
-        action: "email",
+        title: 'Google Sign-In Unavailable',
+        message: 'Google Sign-In is not supported on this device. Please sign in with your email and password.',
+        action: 'email',
       });
       return;
     }
     try {
       setLoading(true);
-      setError("");
+      setError('');
       await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
       const userInfo: any = await GoogleSignin.signIn();
       let idToken = userInfo?.data?.idToken || userInfo?.idToken;
@@ -203,7 +216,7 @@ export default function LoginScreen() {
           const tokens = await GoogleSignin.getTokens();
           idToken = tokens?.idToken;
         } catch (tokenErr) {
-          console.warn("Could not retrieve tokens from GoogleSignin.getTokens:", tokenErr);
+          console.warn('Could not retrieve tokens from GoogleSignin.getTokens:', tokenErr);
         }
       }
 
@@ -212,13 +225,13 @@ export default function LoginScreen() {
         if (err) {
           setError(err);
         } else {
-          navigation.replace("Tabs" as any);
+          navigation.replace('Tabs' as any);
         }
       } else {
         setError({
-          title: "Google Sign-In Issue",
+          title: 'Google Sign-In Issue',
           message: "We couldn't connect with your Google Account right now. Please try again or log in with your email and password below.",
-          action: "email",
+          action: 'email',
         });
       }
     } catch (error: any) {
@@ -227,17 +240,17 @@ export default function LoginScreen() {
         error?.code === '12501' ||
         error?.code === statusCodes.IN_PROGRESS
       ) {
-        console.log("Google Sign-In cancelled by user or in progress");
+        console.log('Google Sign-In cancelled by user or in progress');
       } else if (error?.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
         setError({
-          title: "Google Play Services Required",
-          message: "Please ensure Google Play Services is up-to-date on your device to sign in with Google.",
+          title: 'Google Play Services Required',
+          message: 'Please ensure Google Play Services is up-to-date on your device to sign in with Google.',
         });
       } else {
         setError({
-          title: "Google Sign-In Issue",
-          message: "Unable to complete Google Sign-In at this moment. Please try again or use your email and password below.",
-          action: "email",
+          title: 'Google Sign-In Issue',
+          message: 'Unable to complete Google Sign-In at this moment. Please try again or use your email and password below.',
+          action: 'email',
         });
       }
     } finally {
@@ -248,10 +261,10 @@ export default function LoginScreen() {
   const handleAppleSignIn = async () => {
     try {
       setLoading(true);
-      setError("");
+      setError('');
 
-      if (Platform.OS !== "ios" || !appleAuth.isSupported) {
-        setError({ title: "Apple Sign-In Notice", message: "Apple Sign-In is only available on Apple iOS devices.", action: "email" });
+      if (Platform.OS !== 'ios' || !appleAuth.isSupported) {
+        setError({ title: 'Apple Sign-In Notice', message: 'Apple Sign-In is only available on Apple iOS devices.', action: 'email' });
         return;
       }
 
@@ -268,30 +281,30 @@ export default function LoginScreen() {
         const { identityToken, nonce, fullName } = appleAuthRequestResponse;
 
         if (!identityToken) {
-          throw new Error("Apple Sign-In error: No identity token returned from Apple.");
+          throw new Error('Apple Sign-In error: No identity token returned from Apple.');
         }
 
-        let fullNameStr: string | undefined = undefined;
+        let fullNameStr: string | undefined;
         if (fullName?.givenName || fullName?.familyName) {
-          fullNameStr = `${fullName.givenName || ""} ${fullName.familyName || ""}`.trim();
+          fullNameStr = `${fullName.givenName || ''} ${fullName.familyName || ''}`.trim();
         }
 
-        const err = await signInWithApple(identityToken, nonce || "", fullNameStr);
+        const err = await signInWithApple(identityToken, nonce || '', fullNameStr);
         if (err) {
           setError(err);
         } else {
-          navigation.replace("Tabs" as any);
+          navigation.replace('Tabs' as any);
         }
       } else {
-        setError({ title: "Apple Sign-In Failed", message: "We were unable to verify your Apple credentials. Please try again.", action: "retry" });
+        setError({ title: 'Apple Sign-In Failed', message: 'We were unable to verify your Apple credentials. Please try again.', action: 'retry' });
       }
     } catch (error: any) {
       if (error?.code === appleAuth.Error.CANCELED) {
-        console.log("User canceled Apple Sign-In");
+        console.log('User canceled Apple Sign-In');
       } else if (error?.code === 1000 || error?.message?.includes('1000')) {
-        setError({ title: "Device Requirement", message: "Apple Sign-In requires a physical iPhone device.", action: "email" });
+        setError({ title: 'Device Requirement', message: 'Apple Sign-In requires a physical iPhone device.', action: 'email' });
       } else {
-        setError({ title: "Apple Sign-In Issue", message: "Unable to complete Apple Sign-In at this time. Please try again or use your email.", action: "email" });
+        setError({ title: 'Apple Sign-In Issue', message: 'Unable to complete Apple Sign-In at this time. Please try again or use your email.', action: 'email' });
       }
     } finally {
       setLoading(false);
@@ -299,78 +312,78 @@ export default function LoginScreen() {
   };
 
   async function handleSubmit() {
-    setError("");
+    setError('');
     const emailStr = email.trim();
     const passStr = password.trim();
 
-    if (!emailStr || (mode !== "forgot" && !passStr)) {
-      setError(mode === "forgot" ? "Please enter your email." : "Please enter your email and password.");
-      return;
-    }
-    
-    // Basic email format validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(emailStr)) {
-      setError("Please enter a valid email address.");
+    if (!emailStr || (mode !== 'forgot' && !passStr)) {
+      setError(mode === 'forgot' ? 'Please enter your email.' : 'Please enter your email and password.');
       return;
     }
 
-    if (mode !== "forgot") {
+    // Basic email format validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(emailStr)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+
+    if (mode !== 'forgot') {
       if (passStr.length < 8) {
-        setError("Password must be at least 8 characters long.");
+        setError('Password must be at least 8 characters long.');
         return;
       }
-      
-      if (mode === "signup") {
+
+      if (mode === 'signup') {
         const hasUpperCase = /[A-Z]/.test(passStr);
         const hasLowerCase = /[a-z]/.test(passStr);
         const hasNumbers = /\d/.test(passStr);
         const hasSpecialChar = /[!@#$%^&*(),.?":{}|<>]/.test(passStr);
-        
+
         if (!hasUpperCase || !hasLowerCase || !hasNumbers || !hasSpecialChar) {
-          setError("Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character.");
+          setError('Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character.');
           return;
         }
       }
     }
 
-    if (mode === "signup") {
+    if (mode === 'signup') {
       const nameStr = name.trim();
       if (!nameStr || nameStr.length < 2) {
-        setError("Please enter your full name (at least 2 characters).");
+        setError('Please enter your full name (at least 2 characters).');
         return;
       }
-      const phoneClean = phone.trim().replace(/\D/g, "");
+      const phoneClean = phone.trim().replace(/\D/g, '');
       if (phoneClean.length !== 10) {
-        setError("Please enter a valid 10-digit phone number.");
+        setError('Please enter a valid 10-digit phone number.');
         return;
       }
       if (passStr !== confirmPassword.trim()) {
-        setError("Passwords do not match.");
+        setError('Passwords do not match.');
         return;
       }
     }
     setLoading(true);
     Haptics.impactAsync();
 
-    if (mode === "forgot") {
+    if (mode === 'forgot') {
       const err = await resetPassword(email.trim());
       if (err) {
         setError(err);
       } else {
-        Alert.alert("Check your email", "A password reset link has been sent to your email address.");
-        setMode("signin");
+        Alert.alert('Check your email', 'A password reset link has been sent to your email address.');
+        setMode('signin');
       }
-    } else if (mode === "signin") {
+    } else if (mode === 'signin') {
       const err = await signIn(email.trim(), password);
       if (err) {
         setError(err);
       } else {
         const currentUser = auth.currentUser;
         if (currentUser && !currentUser.emailVerified && currentUser.providerData.some(p => p.providerId === 'password')) {
-           navigation.replace("VerifyEmail");
+           navigation.replace('VerifyEmail');
         } else {
-           navigation.replace("Tabs" as any);
+           navigation.replace('Tabs' as any);
         }
       }
     } else {
@@ -387,19 +400,19 @@ export default function LoginScreen() {
   if (signedUpOk) {
     return (
       <View style={[s.root, { backgroundColor: colors.background }]}>
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: 32, paddingTop: Math.max(insets.top, 32), backgroundColor: colors.background }}>
-          <View style={[s.successIcon, { backgroundColor: "#10B981" + "12", marginBottom: 32, width: 120, height: 120, borderRadius: 60 }]}>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32, paddingTop: Math.max(insets.top, 32), backgroundColor: colors.background }}>
+          <View style={[s.successIcon, { backgroundColor: '#10B981' + '12', marginBottom: 32, width: 120, height: 120, borderRadius: 60 }]}>
             <Feather name="check" size={56} color="#10B981" />
           </View>
-          <Text style={[s.successTitle, { color: colors.foreground, fontSize: 28, marginBottom: 16, textAlign: "center" }]}>
+          <Text style={[s.successTitle, { color: colors.foreground, fontSize: 28, marginBottom: 16, textAlign: 'center' }]}>
             Account Created
           </Text>
           <Text style={[s.successSub, { color: colors.mutedForeground, fontSize: 16, marginBottom: 40, lineHeight: 26, paddingHorizontal: 16 }]}>
             We've sent a confirmation link to your email. Please verify your address to continue.
           </Text>
           <TouchableOpacity
-            style={[s.btn, { backgroundColor: colors.primary, width: "100%", height: 60, borderRadius: 16 }]}
-            onPress={() => { setSignedUpOk(false); setMode("signin"); }}
+            style={[s.btn, { backgroundColor: colors.primary, width: '100%', height: 60, borderRadius: 16 }]}
+            onPress={() => { setSignedUpOk(false); setMode('signin'); }}
           >
             <Text style={[s.btnText, { fontSize: 17 }]}>Sign In to Continue</Text>
           </TouchableOpacity>
@@ -412,16 +425,16 @@ export default function LoginScreen() {
     <View style={[s.root, { backgroundColor: colors.background }]}>
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
       {/* Hero */}
-      <View style={{ width: "100%", paddingTop: Math.max(insets.top, 20) + 32, paddingBottom: 72, alignItems: "center", paddingHorizontal: 28 }}>
+      <View style={{ width: '100%', paddingTop: Math.max(insets.top, 20) + 32, paddingBottom: 72, alignItems: 'center', paddingHorizontal: 28 }}>
         <LinearGradient
-          colors={["#4F39F6", "#5B8DEF", "#06B6D4"]}
+          colors={['#4F39F6', '#5B8DEF', '#06B6D4']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={StyleSheet.absoluteFillObject}
         />
         <Image
-          source={require("@/assets/images/brand-logo-new.png")}
-          style={{ width: 48, height: 48, resizeMode: "contain", marginBottom: 8 }}
+          source={require('@/assets/images/brand-logo-new.png')}
+          style={{ width: 48, height: 48, resizeMode: 'contain', marginBottom: 8 }}
         />
         <Text style={s.brand}>PrepAssist</Text>
         <Text style={s.heroSub}>UPSC Preparation Platform</Text>
@@ -436,16 +449,16 @@ export default function LoginScreen() {
           style={{ backgroundColor: colors.card }}
         >
           {/* Mode toggle */}
-          {mode !== "forgot" && (
+          {mode !== 'forgot' && (
             <View style={[s.modeRow, { backgroundColor: colors.muted }]}>
-              {(["signin", "signup"] as const).map((m) => (
+              {(['signin', 'signup'] as const).map((m) => (
                 <TouchableOpacity
                   key={m}
                   style={[
                     s.modeBtn,
                     m === mode && { backgroundColor: colors.background },
                   ]}
-                  onPress={() => { setMode(m); setError(""); }}
+                  onPress={() => { setMode(m); setError(''); }}
                 >
                   <Text
                     style={[
@@ -453,7 +466,7 @@ export default function LoginScreen() {
                       { color: m === mode ? colors.foreground : colors.mutedForeground },
                     ]}
                   >
-                    {m === "signin" ? "Sign In" : "Create Account"}
+                    {m === 'signin' ? 'Sign In' : 'Create Account'}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -462,36 +475,36 @@ export default function LoginScreen() {
 
           {hasPendingShare && (
             <View style={{
-              flexDirection: "row",
-              alignItems: "center",
+              flexDirection: 'row',
+              alignItems: 'center',
               gap: 8,
-              backgroundColor: "rgba(234, 88, 12, 0.1)",
-              borderColor: "rgba(234, 88, 12, 0.25)",
+              backgroundColor: 'rgba(234, 88, 12, 0.1)',
+              borderColor: 'rgba(234, 88, 12, 0.25)',
               borderWidth: 1,
               borderRadius: 12,
               padding: 10,
               marginBottom: 16,
             }}>
               <Feather name="share-2" size={16} color="#EA580C" />
-              <Text style={{ flex: 1, fontSize: 12, color: colors.foreground, fontFamily: "Outfit-Medium" }}>
+              <Text style={{ flex: 1, fontSize: 12, color: colors.foreground, fontFamily: 'Outfit-Medium' }}>
                 Shared item received. Sign in to choose where to upload and analyze it.
               </Text>
             </View>
           )}
 
           <Text style={[s.title, { color: colors.foreground }]}>
-            {mode === "signin" ? "Welcome back" : mode === "signup" ? "Join PrepAssist" : "Reset Password"}
+            {mode === 'signin' ? 'Welcome back' : mode === 'signup' ? 'Join PrepAssist' : 'Reset Password'}
           </Text>
           <Text style={[s.sub, { color: colors.mutedForeground }]}>
-            {mode === "signin"
-              ? "Your notes sync across all your devices."
-              : mode === "signup"
-              ? "Create an account to sync notes on web & app."
-              : "Enter your email to receive a reset link."}
+            {mode === 'signin'
+              ? 'Your notes sync across all your devices.'
+              : mode === 'signup'
+              ? 'Create an account to sync notes on web & app.'
+              : 'Enter your email to receive a reset link.'}
           </Text>
 
           {/* Signup Details */}
-          {mode === "signup" && (
+          {mode === 'signup' && (
             <>
               <View style={[s.inputWrap, { borderColor: colors.border, backgroundColor: colors.background }]}>
                 <Feather name="user" size={16} color={colors.mutedForeground} style={s.inputIcon} />
@@ -511,7 +524,7 @@ export default function LoginScreen() {
                   placeholder="Phone number"
                   placeholderTextColor={colors.mutedForeground}
                   value={phone}
-                  onChangeText={(val) => setPhone(val.replace(/\D/g, ""))}
+                  onChangeText={(val) => setPhone(val.replace(/\D/g, ''))}
                   keyboardType="number-pad"
                   maxLength={10}
                 />
@@ -535,7 +548,7 @@ export default function LoginScreen() {
           </View>
 
           {/* Password */}
-          {mode !== "forgot" && (
+          {mode !== 'forgot' && (
             <View style={[s.inputWrap, { borderColor: colors.border, backgroundColor: colors.background }]}>
               <Feather name="lock" size={16} color={colors.mutedForeground} style={s.inputIcon} />
               <TextInput
@@ -545,28 +558,28 @@ export default function LoginScreen() {
                 value={password}
                 onChangeText={setPassword}
                 secureTextEntry={!showPassword}
-                autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
               />
               <TouchableOpacity onPress={() => setShowPassword((v) => !v)} style={s.eyeBtn}>
-                <Feather name={showPassword ? "eye-off" : "eye"} size={16} color={colors.mutedForeground} />
+                <Feather name={showPassword ? 'eye-off' : 'eye'} size={16} color={colors.mutedForeground} />
               </TouchableOpacity>
             </View>
           )}
 
-          {mode === "signin" && (
-            <TouchableOpacity onPress={() => { setMode("forgot"); setError(""); }} style={{ alignSelf: "flex-end", marginTop: 4 }}>
-              <Text style={{ color: colors.primary, fontSize: 13, }}>Forgot Password?</Text>
+          {mode === 'signin' && (
+            <TouchableOpacity onPress={() => { setMode('forgot'); setError(''); }} style={{ alignSelf: 'flex-end', marginTop: 4 }}>
+              <Text style={{ color: colors.primary, fontSize: 13 }}>Forgot Password?</Text>
             </TouchableOpacity>
           )}
 
-          {mode === "forgot" && (
-            <TouchableOpacity onPress={() => { setMode("signin"); setError(""); }} style={{ alignSelf: "flex-end", marginTop: 4 }}>
-              <Text style={{ color: colors.mutedForeground, fontSize: 13, }}>Back to Sign In</Text>
+          {mode === 'forgot' && (
+            <TouchableOpacity onPress={() => { setMode('signin'); setError(''); }} style={{ alignSelf: 'flex-end', marginTop: 4 }}>
+              <Text style={{ color: colors.mutedForeground, fontSize: 13 }}>Back to Sign In</Text>
             </TouchableOpacity>
           )}
 
           {/* Confirm Password */}
-          {mode === "signup" && (
+          {mode === 'signup' && (
             <View style={[s.inputWrap, { borderColor: colors.border, backgroundColor: colors.background }]}>
               <Feather name="lock" size={16} color={colors.mutedForeground} style={s.inputIcon} />
               <TextInput
@@ -579,7 +592,7 @@ export default function LoginScreen() {
                 autoComplete="new-password"
               />
               <TouchableOpacity onPress={() => setShowConfirmPassword((v) => !v)} style={s.eyeBtn}>
-                <Feather name={showConfirmPassword ? "eye-off" : "eye"} size={16} color={colors.mutedForeground} />
+                <Feather name={showConfirmPassword ? 'eye-off' : 'eye'} size={16} color={colors.mutedForeground} />
               </TouchableOpacity>
             </View>
           )}
@@ -604,12 +617,12 @@ export default function LoginScreen() {
                 </TouchableOpacity>
               </View>
 
-              {errorState.action === "forgot" && (
+              {errorState.action === 'forgot' && (
                 <TouchableOpacity
                   style={s.userErrorActionBtn}
                   onPress={() => {
                     setErrorState(null);
-                    setMode("forgot");
+                    setMode('forgot');
                   }}
                 >
                   <Text style={s.userErrorActionText}>Reset your password →</Text>
@@ -628,7 +641,7 @@ export default function LoginScreen() {
               <ActivityIndicator color="#fff" size="small" />
             ) : (
               <Text style={s.btnText}>
-                {mode === "signin" ? "Sign In" : mode === "signup" ? "Create Account" : "Reset Password"}
+                {mode === 'signin' ? 'Sign In' : mode === 'signup' ? 'Create Account' : 'Reset Password'}
               </Text>
             )}
           </TouchableOpacity>
@@ -653,12 +666,12 @@ export default function LoginScreen() {
           </TouchableOpacity>
 
           {/* Apple Sign In */}
-          {Platform.OS === "ios" && appleAuth.isSupported && AppleButton && (
+          {Platform.OS === 'ios' && appleAuth.isSupported && AppleButton && (
             <AppleButton
               buttonStyle={systemScheme === 'dark' ? AppleButton.Style.WHITE : AppleButton.Style.BLACK}
               buttonType={AppleButton.Type.CONTINUE}
               style={{
-                width: "100%",
+                width: '100%',
                 height: 52,
                 borderRadius: 16,
                 marginTop: 12,
@@ -680,20 +693,20 @@ export default function LoginScreen() {
 const s = StyleSheet.create({
   root: { flex: 1 },
   hero: {
-    width: "100%",
+    width: '100%',
     paddingHorizontal: 28,
-    alignItems: "center",
+    alignItems: 'center',
   },
   brand: {
     fontSize: 32,
-    fontWeight: "800",
-    color: "#fff",
+    fontWeight: '800',
+    color: '#fff',
     letterSpacing: -0.5,
   },
   heroSub: {
     fontSize: 13,
-    fontWeight: "500",
-    color: "rgba(255,255,255,0.75)",
+    fontWeight: '500',
+    color: 'rgba(255,255,255,0.75)',
     marginTop: 4,
   },
   card: {
@@ -704,7 +717,7 @@ const s = StyleSheet.create({
     overflow: 'hidden',
   },
   modeRow: {
-    flexDirection: "row",
+    flexDirection: 'row',
     borderRadius: 12,
     padding: 4,
     gap: 4,
@@ -713,14 +726,14 @@ const s = StyleSheet.create({
     flex: 1,
     paddingVertical: 9,
     borderRadius: 9,
-    alignItems: "center",
+    alignItems: 'center',
   },
-  modeBtnText: { fontSize: 13, },
+  modeBtnText: { fontSize: 13 },
   title: { fontSize: 22, marginTop: 4 },
   sub: { fontSize: 13, lineHeight: 19, marginBottom: 4 },
   inputWrap: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 14,
@@ -730,90 +743,90 @@ const s = StyleSheet.create({
   input: { flex: 1, fontSize: 15 },
   eyeBtn: { padding: 4 },
   errorBox: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
     borderRadius: 10,
     padding: 10,
   },
-  errorText: { fontSize: 13, color: "#DC2626", flex: 1 },
+  errorText: { fontSize: 13, color: '#DC2626', flex: 1 },
   userErrorCard: {
-    backgroundColor: "#FEF2F2",
+    backgroundColor: '#FEF2F2',
     borderWidth: 1,
-    borderColor: "#FECACA",
+    borderColor: '#FECACA',
     borderRadius: 12,
     padding: 12,
     marginVertical: 4,
   },
   userErrorTop: {
-    flexDirection: "row",
-    alignItems: "flex-start",
+    flexDirection: 'row',
+    alignItems: 'flex-start',
     gap: 10,
   },
   userErrorIconCircle: {
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: "#FEE2E2",
-    alignItems: "center",
-    justifyContent: "center",
+    backgroundColor: '#FEE2E2',
+    alignItems: 'center',
+    justifyContent: 'center',
     marginTop: 1,
   },
   userErrorTitle: {
     fontSize: 13,
-    fontWeight: "700",
-    color: "#991B1B",
+    fontWeight: '700',
+    color: '#991B1B',
     marginBottom: 2,
   },
   userErrorMessage: {
     fontSize: 12,
-    color: "#B91C1C",
+    color: '#B91C1C',
     lineHeight: 18,
   },
   userErrorCloseBtn: {
     padding: 4,
     borderRadius: 6,
-    backgroundColor: "#FEE2E2",
-    alignItems: "center",
-    justifyContent: "center",
+    backgroundColor: '#FEE2E2',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   userErrorActionBtn: {
     marginTop: 8,
     paddingTop: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "#FECACA",
-    alignSelf: "flex-start",
+    borderTopColor: '#FECACA',
+    alignSelf: 'flex-start',
   },
   userErrorActionText: {
     fontSize: 12,
-    fontWeight: "700",
-    color: "#DC2626",
+    fontWeight: '700',
+    color: '#DC2626',
   },
   btn: {
     height: 56,
     borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
     marginTop: 4,
   },
-  btnText: { color: "#fff", fontSize: 16, },
-  dividerWrap: { flexDirection: "row", alignItems: "center", marginVertical: 8 },
+  btnText: { color: '#fff', fontSize: 16 },
+  dividerWrap: { flexDirection: 'row', alignItems: 'center', marginVertical: 8 },
   dividerLine: { flex: 1, height: StyleSheet.hairlineWidth },
   dividerText: { marginHorizontal: 12, fontSize: 12, paddingHorizontal: 4 },
   googleBtn: {
     height: 56,
     borderRadius: 14,
     borderWidth: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   googleIcon: { marginRight: 8 },
-  googleBtnText: { fontSize: 16, },
-  skipBtn: { alignItems: "center", paddingVertical: 10 },
-  skipText: { fontSize: 13, },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 32, gap: 12 },
-  successIcon: { width: 88, height: 88, borderRadius: 44, alignItems: "center", justifyContent: "center", marginBottom: 8 },
-  successTitle: { fontSize: 22, },
-  successSub: { fontSize: 14, textAlign: "center", lineHeight: 22 },
+  googleBtnText: { fontSize: 16 },
+  skipBtn: { alignItems: 'center', paddingVertical: 10 },
+  skipText: { fontSize: 13 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 12 },
+  successIcon: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+  successTitle: { fontSize: 22 },
+  successSub: { fontSize: 14, textAlign: 'center', lineHeight: 22 },
 });

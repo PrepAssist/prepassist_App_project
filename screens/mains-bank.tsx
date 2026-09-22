@@ -1,30 +1,29 @@
 import Feather from 'react-native-vector-icons/Feather';
-import ReactNativeHapticFeedback from "react-native-haptic-feedback";
-const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") };
+import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
+const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger('impactLight'), notificationAsync: () => ReactNativeHapticFeedback.trigger('notificationSuccess'), selectionAsync: () => ReactNativeHapticFeedback.trigger('selection') };
 import { useNavigation } from '@react-navigation/native';
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { collection, query, where, getDocs, Timestamp } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { collection, query, where, getDocs } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
-import { useColors } from "@/hooks/useColors";
-import { Pill } from "@/components/ui";
+import { useColors } from '@/hooks/useColors';
+import { Pill } from '@/components/ui';
 
 export interface MainsQuestion {
   id: string;
   topic: string;
   questionText: string;
   modelAnswer: string;
-  language: "English" | "Hindi";
+  language: 'English' | 'Hindi';
   createdAt: any;
 }
 
@@ -35,26 +34,26 @@ export default function MainsBankScreen() {
 
   const [questions, setQuestions] = useState<MainsQuestion[]>([]);
   const [loading, setLoading] = useState(true);
-  const [language, setLanguage] = useState<"English" | "Hindi">("English");
+  const [language, setLanguage] = useState<'English' | 'Hindi'>('English');
   const [openAnswerId, setOpenAnswerId] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
     setLoading(true);
     setOpenAnswerId(null);
-    
+
     (async () => {
       try {
         const q = query(
-          collection(db, "mains_questions"),
-          where("language", "==", language)
+          collection(db, 'mains_questions'),
+          where('language', '==', language)
         );
         const snap = await getDocs(q);
         const data = snap.docs.map((doc) => ({
           id: doc.id,
           ...doc.data(),
         })) as MainsQuestion[];
-        
+
         // Sort natively by timestamp descending
         data.sort((a, b) => {
           const tA = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
@@ -66,9 +65,9 @@ export default function MainsBankScreen() {
           setQuestions(data);
         }
       } catch (err) {
-        console.error("Failed to fetch mains questions:", err);
+        console.error('Failed to fetch mains questions:', err);
       } finally {
-        if (mounted) setLoading(false);
+        if (mounted) {setLoading(false);}
       }
     })();
 
@@ -84,7 +83,7 @@ export default function MainsBankScreen() {
 
   const handleEvaluate = (questionText: string) => {
     Haptics.impactAsync();
-    navigation.navigate("EvaluateMains", { prefillQuestion: questionText });
+    navigation.navigate('EvaluateMains', { prefillQuestion: questionText });
   };
 
   const renderCard = ({ item }: { item: MainsQuestion }) => {
@@ -111,7 +110,7 @@ export default function MainsBankScreen() {
             label={item.topic}
             icon="target"
             color={colors.accent}
-            background={colors.accent + "15"}
+            background={colors.accent + '15'}
           />
         </View>
 
@@ -130,10 +129,10 @@ export default function MainsBankScreen() {
               styles.actionBtn,
               {
                 backgroundColor: isOpen
-                  ? colors.primary + "15"
+                  ? colors.primary + '15'
                   : colors.background,
                 borderColor: isOpen
-                  ? colors.primary + "30"
+                  ? colors.primary + '30'
                   : colors.border,
               },
             ]}
@@ -145,10 +144,10 @@ export default function MainsBankScreen() {
                 { color: isOpen ? colors.primary : colors.mutedForeground },
               ]}
             >
-              {isOpen ? "Hide Model Framework" : "Reveal Model Answer"}
+              {isOpen ? 'Hide Model Framework' : 'Reveal Model Answer'}
             </Text>
             <Feather
-              name={isOpen ? "chevron-up" : "chevron-down"}
+              name={isOpen ? 'chevron-up' : 'chevron-down'}
               size={16}
               color={isOpen ? colors.primary : colors.mutedForeground}
             />
@@ -178,8 +177,8 @@ export default function MainsBankScreen() {
             style={[
               styles.answerBox,
               {
-                backgroundColor: colors.primary + "10",
-                borderTopColor: colors.primary + "20",
+                backgroundColor: colors.primary + '10',
+                borderTopColor: colors.primary + '20',
               },
             ]}
           >
@@ -190,8 +189,8 @@ export default function MainsBankScreen() {
               style={[
                 styles.warningBar,
                 {
-                  backgroundColor: colors.primary + "20",
-                  borderTopColor: colors.primary + "30",
+                  backgroundColor: colors.primary + '20',
+                  borderTopColor: colors.primary + '30',
                 },
               ]}
             >
@@ -214,7 +213,6 @@ export default function MainsBankScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
       <View style={styles.backHeader}>
-        {Platform.OS !== 'ios' && (
         <TouchableOpacity
           onPress={() => {
             if (navigation?.canGoBack && navigation.canGoBack()) {
@@ -227,7 +225,6 @@ export default function MainsBankScreen() {
         >
           <Feather name="arrow-left" size={20} color={colors.foreground} />
         </TouchableOpacity>
-        )}
       </View>
       <FlatList
         data={questions}
@@ -236,7 +233,7 @@ export default function MainsBankScreen() {
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={
           <View style={styles.header}>
-            <View style={[styles.heroPill, { backgroundColor: colors.accent + "15", borderColor: colors.accent + "30" }]}>
+            <View style={[styles.heroPill, { backgroundColor: colors.accent + '15', borderColor: colors.accent + '30' }]}>
               <Feather name="book-open" size={12} color={colors.accent} />
               <Text style={[styles.heroPillText, { color: colors.accent }]}>Global Execution Arrays</Text>
             </View>
@@ -246,7 +243,7 @@ export default function MainsBankScreen() {
             </Text>
 
             <View style={[styles.langToggle, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              {(["English", "Hindi"] as const).map((lang) => (
+              {(['English', 'Hindi'] as const).map((lang) => (
                 <TouchableOpacity
                   key={lang}
                   onPress={() => setLanguage(lang)}
@@ -314,7 +311,7 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 32,
     borderBottomWidth: 1,
-    borderBottomColor: "transparent",
+    borderBottomColor: 'transparent',
   },
   backButtonContainer: {
     marginBottom: 24,
@@ -323,14 +320,14 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(0,0,0,0.03)",
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.03)',
   },
   heroPill: {
-    alignSelf: "flex-start",
-    flexDirection: "row",
-    alignItems: "center",
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -340,7 +337,7 @@ const styles = StyleSheet.create({
   },
   heroPillText: {
     fontSize: 10,
-    textTransform: "uppercase",
+    textTransform: 'uppercase',
     letterSpacing: 1.5,
   },
   heroTitle: {
@@ -354,34 +351,34 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   langToggle: {
-    flexDirection: "row",
+    flexDirection: 'row',
     padding: 6,
     borderRadius: 16,
     borderWidth: 1,
   },
   langBtn: {
     flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
     paddingVertical: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "transparent",
+    borderColor: 'transparent',
   },
   langBtnText: {
     fontSize: 13,
   },
   centerBox: {
     padding: 40,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
     marginTop: 20,
   },
   loadingText: {
     fontSize: 11,
-    textTransform: "uppercase",
+    textTransform: 'uppercase',
     letterSpacing: 1,
     marginTop: 16,
   },
@@ -397,7 +394,7 @@ const styles = StyleSheet.create({
   },
   emptySubtitle: {
     fontSize: 13,
-    textAlign: "center",
+    textAlign: 'center',
     lineHeight: 20,
   },
   card: {
@@ -405,14 +402,14 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     borderRadius: 24,
     borderWidth: 1,
-    overflow: "hidden",
+    overflow: 'hidden',
   },
   cardHeader: {
-    flexDirection: "row",
+    flexDirection: 'row',
     gap: 8,
     padding: 20,
     paddingBottom: 12,
-    flexWrap: "wrap",
+    flexWrap: 'wrap',
   },
   questionText: {
     fontSize: 18,
@@ -421,15 +418,15 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   actionRow: {
-    flexDirection: "column",
+    flexDirection: 'column',
     gap: 12,
     paddingHorizontal: 20,
     paddingBottom: 24,
   },
   actionBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
     paddingVertical: 14,
     borderRadius: 16,
@@ -437,20 +434,20 @@ const styles = StyleSheet.create({
   },
   actionBtnText: {
     fontSize: 12,
-    textTransform: "uppercase",
+    textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   actionBtnPrimary: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
     paddingVertical: 16,
     borderRadius: 16,
   },
   actionBtnPrimaryText: {
     fontSize: 12,
-    textTransform: "uppercase",
+    textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   answerBox: {
@@ -462,15 +459,15 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   warningBar: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
     padding: 16,
     borderTopWidth: 1,
   },
   warningText: {
     fontSize: 9,
-    textTransform: "uppercase",
+    textTransform: 'uppercase',
     letterSpacing: 0.5,
     flexShrink: 1,
   },

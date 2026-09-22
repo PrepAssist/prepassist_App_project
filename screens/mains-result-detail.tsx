@@ -1,19 +1,19 @@
 import Feather from 'react-native-vector-icons/Feather';
 
 import { useRoute, useNavigation } from '@react-navigation/native';
-import React, { useMemo } from "react";
-import { Platform, ScrollView, StyleSheet, Text, View, Image, TouchableOpacity } from "react-native";
+import React, { useMemo } from 'react';
+import { Platform, ScrollView, StyleSheet, Text, View, Image, TouchableOpacity } from 'react-native';
 
-import { Card, Pill, ProgressBar } from "@/components/ui";
-import { useApp } from "@/contexts/AppContext";
-import { useColors } from "@/hooks/useColors";
+import { Card, Pill, ProgressBar } from '@/components/ui';
+import { useApp } from '@/contexts/AppContext';
+import { useColors } from '@/hooks/useColors';
 
 const RUBRIC_LABELS: Record<string, string> = {
-  structure: "Structure & Flow",
-  content: "Content Depth",
-  relevance: "Relevance",
-  presentation: "Presentation",
-  valueAddition: "Value Addition",
+  structure: 'Structure & Flow',
+  content: 'Content Depth',
+  relevance: 'Relevance',
+  presentation: 'Presentation',
+  valueAddition: 'Value Addition',
 };
 
 export default function MainsResultScreen() {
@@ -41,7 +41,7 @@ export default function MainsResultScreen() {
           <Feather name="arrow-left" size={20} color={colors.foreground} />
         </TouchableOpacity>
         )}
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", marginTop: -60 }}>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', marginTop: -60 }}>
           <Text style={{ color: colors.mutedForeground }}>Evaluation not found.</Text>
         </View>
       </View>
@@ -58,7 +58,7 @@ export default function MainsResultScreen() {
 
   const pct = displayScore;
   const grade =
-    pct >= 75 ? "A" : pct >= 65 ? "B+" : pct >= 55 ? "B" : pct >= 45 ? "C" : "D";
+    pct >= 75 ? 'A' : pct >= 65 ? 'B+' : pct >= 55 ? 'B' : pct >= 45 ? 'C' : 'D';
   const gradeColor =
     pct >= 65 ? colors.success : pct >= 50 ? colors.warning : colors.destructive;
 
@@ -87,13 +87,13 @@ export default function MainsResultScreen() {
       >
         {/* Score hero */}
       <Card>
-        <View style={{ alignItems: "center", paddingVertical: 12 }}>
+        <View style={{ alignItems: 'center', paddingVertical: 12 }}>
           <Pill
             label={e.paper}
             color={colors.primary}
-            background={colors.primary + "12"}
+            background={colors.primary + '12'}
           />
-          <View style={{ flexDirection: "row", alignItems: "flex-end", marginTop: 16, gap: 4 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 16, gap: 4 }}>
             <Text
               style={{
                 color: colors.foreground,
@@ -116,8 +116,8 @@ export default function MainsResultScreen() {
           </View>
           <View
             style={{
-              flexDirection: "row",
-              alignItems: "center",
+              flexDirection: 'row',
+              alignItems: 'center',
               gap: 8,
               marginTop: 6,
             }}
@@ -127,7 +127,7 @@ export default function MainsResultScreen() {
                 paddingHorizontal: 12,
                 paddingVertical: 4,
                 borderRadius: 999,
-                backgroundColor: gradeColor + "18",
+                backgroundColor: gradeColor + '18',
               }}
             >
               <Text
@@ -179,7 +179,7 @@ export default function MainsResultScreen() {
         <Card padded={false}>
           <Image
             source={{ uri: e.imageUri }}
-            style={{ width: "100%", height: 240, borderRadius: 20 }}
+            style={{ width: '100%', height: 240, borderRadius: 20 }}
             resizeMode="cover"
           />
         </Card>
@@ -204,8 +204,8 @@ export default function MainsResultScreen() {
           >
             <View
               style={{
-                flexDirection: "row",
-                justifyContent: "space-between",
+                flexDirection: 'row',
+                justifyContent: 'space-between',
                 marginBottom: 6,
               }}
             >
@@ -266,7 +266,7 @@ export default function MainsResultScreen() {
               <View
                 style={[
                   styles.bullet,
-                  { backgroundColor: colors.primary + "18" },
+                  { backgroundColor: colors.primary + '18' },
                 ]}
               >
                 <Feather name="check" size={12} color={colors.primary} />
@@ -287,11 +287,11 @@ export default function MainsResultScreen() {
       </Card>
 
       {/* Model answer hint */}
-      <Card style={{ backgroundColor: colors.primary + "08", borderColor: colors.primary + "30" }}>
+      <Card style={{ backgroundColor: colors.primary + '08', borderColor: colors.primary + '30' }}>
         <View
           style={{
-            flexDirection: "row",
-            alignItems: "center",
+            flexDirection: 'row',
+            alignItems: 'center',
             gap: 8,
             marginBottom: 8,
           }}
@@ -302,7 +302,7 @@ export default function MainsResultScreen() {
               color: colors.primary,
               fontSize: 13,
               letterSpacing: 0.2,
-              textTransform: "uppercase",
+              textTransform: 'uppercase',
             }}
           >
             Ranker insight
@@ -325,16 +325,16 @@ export default function MainsResultScreen() {
 
 const styles = StyleSheet.create({
   feedbackRow: {
-    flexDirection: "row",
+    flexDirection: 'row',
     gap: 10,
-    alignItems: "flex-start",
+    alignItems: 'flex-start',
   },
   bullet: {
     width: 22,
     height: 22,
     borderRadius: 999,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
     marginTop: 1,
   },
 });

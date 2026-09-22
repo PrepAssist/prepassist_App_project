@@ -1,6 +1,5 @@
 import React from 'react';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider } from './contexts/AppContext';
 import { AuthProvider } from './contexts/AuthContext';
@@ -8,13 +7,13 @@ import { LogBox } from 'react-native';
 
 LogBox.ignoreLogs([
   "WebChannelConnection RPC 'Listen' stream",
-  "@firebase/firestore",
-  "Cannot connect to Metro",
-  "This method is deprecated",
-  "React Native Firebase namespaced API",
-  "FCM setBackgroundMessageHandler",
-  "databaseURL",
-  "FirebaseOptions",
+  '@firebase/firestore',
+  'Cannot connect to Metro',
+  'This method is deprecated',
+  'React Native Firebase namespaced API',
+  'FCM setBackgroundMessageHandler',
+  'databaseURL',
+  'FirebaseOptions',
 ]);
 
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -27,8 +26,15 @@ const linking = {
   prefixes: [
     'com.googleusercontent.apps.848376794933-mi9qaheeafnn35c1rcb8dbl91fatcha1://',
     'prepassist://',
-    'https://prepassist.in'
+    'https://prepassist.in',
   ],
+  filter: (url: string) => {
+    // Ignore internal app-group share activation links so React Navigation doesn't reset to Index
+    if (url.includes('prepassist://share') || url.includes('//share')) {
+      return false;
+    }
+    return true;
+  },
   config: {
     screens: {
       RawNotes: 'raw-notes',

@@ -2,6 +2,7 @@
  * @format
  */
 
+/* global globalThis */
 // Silence RNFBMessaging v22+ modular deprecation warnings
 globalThis.RNFB_SILENCE_MODULAR_DEPRECATION_WARNINGS = true;
 

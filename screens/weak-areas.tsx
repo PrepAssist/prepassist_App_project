@@ -1,8 +1,8 @@
 import Feather from 'react-native-vector-icons/Feather';
-import ReactNativeHapticFeedback from "react-native-haptic-feedback";
-const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") };
+import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
+const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger('impactLight'), notificationAsync: () => ReactNativeHapticFeedback.trigger('notificationSuccess'), selectionAsync: () => ReactNativeHapticFeedback.trigger('selection') };
 import { useNavigation } from '@react-navigation/native';
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState } from 'react';
 import {
   Alert,
   Platform,
@@ -12,13 +12,13 @@ import {
   Text,
   View,
   TouchableOpacity,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Card, GradientButton, SectionHeader } from "@/components/ui";
-import { useApp, type QuizAttempt } from "@/contexts/AppContext";
-import { useColors } from "@/hooks/useColors";
-import { generateQuiz } from "@/lib/ai";
+import { Card, GradientButton, SectionHeader } from '@/components/ui';
+import { useApp, type QuizAttempt } from '@/contexts/AppContext';
+import { useColors } from '@/hooks/useColors';
+import { generateQuiz } from '@/lib/ai';
 
 type SubtopicStat = {
   label: string;
@@ -56,7 +56,7 @@ function computeStats(quizzes: QuizAttempt[]): SubtopicStat[] {
     for (let i = 0; i < quiz.questions.length; i++) {
       const q = quiz.questions[i]!;
       const sub = q.subtopic?.trim();
-      if (!sub) continue;
+      if (!sub) {continue;}
       const key = sub;
       const entry = bySubtopic.get(key) ?? {
         correct: 0,
@@ -108,15 +108,15 @@ function AccBar({
       style={{
         height: 6,
         borderRadius: 999,
-        backgroundColor: color + "22",
-        overflow: "hidden",
+        backgroundColor: color + '22',
+        overflow: 'hidden',
         marginTop: 8,
       }}
     >
       <View
         style={{
           width: `${accuracy}%`,
-          height: "100%",
+          height: '100%',
           borderRadius: 999,
           backgroundColor: color,
         }}
@@ -133,20 +133,20 @@ function StatRow({ stat, onDrill }: { stat: SubtopicStat; onDrill: () => void })
       : stat.accuracy < 65
         ? colors.warning
         : stat.accuracy < 80
-          ? "#F59E0B"
+          ? '#F59E0B'
           : colors.success;
 
   return (
     <Card style={{ marginBottom: 10 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View
           style={{
             width: 48,
             height: 48,
             borderRadius: 14,
-            backgroundColor: color + "18",
-            alignItems: "center",
-            justifyContent: "center",
+            backgroundColor: color + '18',
+            alignItems: 'center',
+            justifyContent: 'center',
           }}
         >
           <Text
@@ -177,8 +177,8 @@ function StatRow({ stat, onDrill }: { stat: SubtopicStat; onDrill: () => void })
               marginTop: 2,
             }}
           >
-            {stat.correct}/{stat.total} correct · {stat.attempts}{" "}
-            {stat.attempts === 1 ? "attempt" : "attempts"}
+            {stat.correct}/{stat.total} correct · {stat.attempts}{' '}
+            {stat.attempts === 1 ? 'attempt' : 'attempts'}
           </Text>
           <AccBar accuracy={stat.accuracy} color={color} />
         </View>
@@ -189,9 +189,9 @@ function StatRow({ stat, onDrill }: { stat: SubtopicStat; onDrill: () => void })
             width: 34,
             height: 34,
             borderRadius: 10,
-            backgroundColor: colors.primary + "12",
-            alignItems: "center",
-            justifyContent: "center",
+            backgroundColor: colors.primary + '12',
+            alignItems: 'center',
+            justifyContent: 'center',
             opacity: pressed ? 0.7 : 1,
           })}
         >
@@ -226,25 +226,25 @@ export default function WeakAreasScreen() {
       const questions = await generateQuiz({ topic: label, count: 10 });
       if (!questions.length) {
         Alert.alert(
-          "No questions",
+          'No questions',
           "Couldn't generate a drill for this topic. Try again.",
         );
         return;
       }
       const quiz = addQuiz({
         topic: label,
-        source: "topic",
+        source: 'topic',
         questions,
         answers: questions.map(() => null),
         score: 0,
         durationSec: 0,
         completed: false,
       });
-      if (Platform.OS !== "web")
-        Haptics.impactAsync();
-      navigation.navigate("QuizSession", { id: quiz.id } as never);
+      if (Platform.OS !== 'web')
+        {Haptics.impactAsync();}
+      navigation.navigate('QuizSession', { id: quiz.id } as never);
     } catch {
-      Alert.alert("Failed", "Quiz generation failed. Please try again.");
+      Alert.alert('Failed', 'Quiz generation failed. Please try again.');
     } finally {
       setDrilling(null);
     }
@@ -253,8 +253,7 @@ export default function WeakAreasScreen() {
   if (!completed.length) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}>
-        <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 20, paddingVertical: 12 }}>
-          {Platform.OS !== 'ios' && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 12 }}>
           <TouchableOpacity
             onPress={() => {
               if (navigation?.canGoBack && navigation.canGoBack()) {
@@ -267,14 +266,13 @@ export default function WeakAreasScreen() {
           >
             <Feather name="arrow-left" size={20} color={colors.foreground} />
           </TouchableOpacity>
-          )}
           <Text style={{ fontSize: 24, fontWeight: '800', color: colors.foreground }}>Weak Areas</Text>
         </View>
         <View
           style={{
             flex: 1,
-            alignItems: "center",
-            justifyContent: "center",
+            alignItems: 'center',
+            justifyContent: 'center',
             paddingHorizontal: 32,
             marginTop: -60,
           }}
@@ -284,9 +282,9 @@ export default function WeakAreasScreen() {
             width: 72,
             height: 72,
             borderRadius: 999,
-            backgroundColor: colors.primary + "12",
-            alignItems: "center",
-            justifyContent: "center",
+            backgroundColor: colors.primary + '12',
+            alignItems: 'center',
+            justifyContent: 'center',
             marginBottom: 16,
           }}
         >
@@ -297,7 +295,7 @@ export default function WeakAreasScreen() {
             color: colors.foreground,
             fontSize: 20,
             letterSpacing: -0.4,
-            textAlign: "center",
+            textAlign: 'center',
             marginBottom: 8,
           }}
         >
@@ -307,7 +305,7 @@ export default function WeakAreasScreen() {
           style={{
             color: colors.mutedForeground,
             fontSize: 14,
-            textAlign: "center",
+            textAlign: 'center',
             lineHeight: 21,
           }}
         >
@@ -322,8 +320,7 @@ export default function WeakAreasScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}>
       {/* Header */}
-      <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 20, paddingVertical: 12 }}>
-        {Platform.OS !== 'ios' && (
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 12 }}>
         <TouchableOpacity
           onPress={() => {
             if (navigation?.canGoBack && navigation.canGoBack()) {
@@ -336,7 +333,6 @@ export default function WeakAreasScreen() {
         >
           <Feather name="arrow-left" size={20} color={colors.foreground} />
         </TouchableOpacity>
-        )}
         <Text style={{ fontSize: 24, fontWeight: '800', color: colors.foreground }}>Weak Areas</Text>
       </View>
       <ScrollView
@@ -372,16 +368,16 @@ export default function WeakAreasScreen() {
             {
               backgroundColor:
                 overallAcc >= 70
-                  ? colors.success + "14"
+                  ? colors.success + '14'
                   : overallAcc >= 50
-                    ? colors.warning + "14"
-                    : colors.destructive + "14",
+                    ? colors.warning + '14'
+                    : colors.destructive + '14',
               borderColor:
                 overallAcc >= 70
-                  ? colors.success + "30"
+                  ? colors.success + '30'
                   : overallAcc >= 50
-                    ? colors.warning + "30"
-                    : colors.destructive + "30",
+                    ? colors.warning + '30'
+                    : colors.destructive + '30',
             },
           ]}
         >
@@ -411,19 +407,19 @@ export default function WeakAreasScreen() {
         <View style={{ marginTop: 24 }}>
           <SectionHeader
             title="Needs work"
-            subtitle={`${weak.length} ${weak.length === 1 ? "topic" : "topics"} below 60%`}
+            subtitle={`${weak.length} ${weak.length === 1 ? 'topic' : 'topics'} below 60%`}
           />
           <View
             style={{
-              backgroundColor: colors.destructive + "0A",
+              backgroundColor: colors.destructive + '0A',
               borderRadius: 16,
               borderWidth: 1,
-              borderColor: colors.destructive + "20",
+              borderColor: colors.destructive + '20',
               padding: 12,
               marginBottom: 4,
             }}
           >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 }}>
               <Feather name="alert-circle" size={13} color={colors.destructive} />
               <Text style={{ color: colors.destructive, fontSize: 12 }}>
                 Prioritise these in your next revision session
@@ -445,7 +441,7 @@ export default function WeakAreasScreen() {
         <View style={{ marginTop: 24 }}>
           <SectionHeader
             title="Developing"
-            subtitle={`${developing.length} ${developing.length === 1 ? "topic" : "topics"} at 60–79%`}
+            subtitle={`${developing.length} ${developing.length === 1 ? 'topic' : 'topics'} at 60–79%`}
           />
           {developing.map((s) => (
             <StatRow
@@ -462,7 +458,7 @@ export default function WeakAreasScreen() {
         <View style={{ marginTop: 24 }}>
           <SectionHeader
             title="Strong areas"
-            subtitle={`${strong.length} ${strong.length === 1 ? "topic" : "topics"} at 80%+`}
+            subtitle={`${strong.length} ${strong.length === 1 ? 'topic' : 'topics'} at 80%+`}
           />
           {strong.map((s) => (
             <StatRow
@@ -478,20 +474,20 @@ export default function WeakAreasScreen() {
       {!!drilling && (
         <View
           style={{
-            position: "absolute",
+            position: 'absolute',
             bottom: insets.bottom + 24,
             left: 20,
             right: 20,
             backgroundColor: colors.primary,
             borderRadius: 16,
             padding: 16,
-            flexDirection: "row",
-            alignItems: "center",
+            flexDirection: 'row',
+            alignItems: 'center',
             gap: 10,
           }}
         >
           <Feather name="zap" size={16} color="#fff" />
-          <Text style={{ color: "#fff", fontSize: 14, flex: 1 }}>
+          <Text style={{ color: '#fff', fontSize: 14, flex: 1 }}>
             Generating drill for "{drilling}"…
           </Text>
         </View>
@@ -501,7 +497,7 @@ export default function WeakAreasScreen() {
       {weak.length > 0 && !drilling && (
         <View style={{ marginTop: 28 }}>
           <GradientButton
-            label={`Drill weakest topic`}
+            label={'Drill weakest topic'}
             icon="zap"
             onPress={() => weak[0] && drillTopic(weak[0].label)}
           />
@@ -514,7 +510,7 @@ export default function WeakAreasScreen() {
 
 const styles = StyleSheet.create({
   summaryRow: {
-    flexDirection: "row",
+    flexDirection: 'row',
     gap: 10,
   },
   summaryCell: {

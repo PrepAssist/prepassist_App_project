@@ -1,5 +1,5 @@
-import { db } from "./firebase";
-import { collection, addDoc, getDocs, deleteDoc, doc, query, where, orderBy, serverTimestamp } from "firebase/firestore";
+import { db } from './firebase';
+import { collection, addDoc, getDocs, deleteDoc, doc, query, serverTimestamp } from 'firebase/firestore';
 
 export interface RAGHistoryEntry {
    id?: string;
@@ -18,34 +18,34 @@ export interface RAGKnowledgeEntry {
 }
 
 export const saveRagHistory = async (userId: string, queryText: string, answer: string): Promise<string> => {
-   if (!userId) throw new Error("Authentication Required.");
-   
+   if (!userId) {throw new Error('Authentication Required.');}
+
    try {
-      const docRef = await addDoc(collection(db, "users", userId, "rag_notes"), {
+      const docRef = await addDoc(collection(db, 'users', userId, 'rag_notes'), {
          userId,
          query: queryText,
          answer,
-         createdAt: serverTimestamp()
+         createdAt: serverTimestamp(),
       });
       return docRef.id;
    } catch (error) {
-      console.error("[RAG History] Failed saving:", error);
+      console.error('[RAG History] Failed saving:', error);
       throw error;
    }
 };
 
 export const fetchRagHistory = async (userId: string): Promise<RAGHistoryEntry[]> => {
-   if (!userId) return [];
-   
+   if (!userId) {return [];}
+
    try {
       const q = query(
-         collection(db, "users", userId, "rag_notes")
+         collection(db, 'users', userId, 'rag_notes')
       );
-      
+
       const snapshot = await getDocs(q);
-      const items = snapshot.docs.map(doc => ({
-         id: doc.id,
-         ...doc.data()
+      const items = snapshot.docs.map(d => ({
+         id: d.id,
+         ...d.data(),
       })) as RAGHistoryEntry[];
 
       return items.sort((a, b) => {
@@ -54,37 +54,37 @@ export const fetchRagHistory = async (userId: string): Promise<RAGHistoryEntry[]
          return timeB - timeA;
       });
    } catch (error) {
-      console.error("[RAG History] Failed fetching:", error);
+      console.error('[RAG History] Failed fetching:', error);
       return [];
    }
 };
 
-export const saveCustomKnowledge = async (userId: string, text: string, sourceName: string = "Custom Context"): Promise<string> => {
-   if (!userId) throw new Error("Authentication Required.");
+export const saveCustomKnowledge = async (userId: string, text: string, sourceName: string = 'Custom Context'): Promise<string> => {
+   if (!userId) {throw new Error('Authentication Required.');}
    try {
-      const docRef = await addDoc(collection(db, "users", userId, "rag_knowledge"), {
+      const docRef = await addDoc(collection(db, 'users', userId, 'rag_knowledge'), {
          userId,
          text,
          sourceName,
-         createdAt: serverTimestamp()
+         createdAt: serverTimestamp(),
       });
       return docRef.id;
    } catch (error) {
-      console.error("[RAG Knowledge] Failed saving:", error);
+      console.error('[RAG Knowledge] Failed saving:', error);
       throw error;
    }
 };
 
 export const fetchCustomKnowledge = async (userId: string): Promise<RAGKnowledgeEntry[]> => {
-   if (!userId) return [];
+   if (!userId) {return [];}
    try {
       const q = query(
-         collection(db, "users", userId, "rag_knowledge")
+         collection(db, 'users', userId, 'rag_knowledge')
       );
       const snapshot = await getDocs(q);
-      const items = snapshot.docs.map(doc => ({
-         id: doc.id,
-         ...doc.data()
+      const items = snapshot.docs.map(d => ({
+         id: d.id,
+         ...d.data(),
       })) as RAGKnowledgeEntry[];
 
       return items.sort((a, b) => {
@@ -93,16 +93,16 @@ export const fetchCustomKnowledge = async (userId: string): Promise<RAGKnowledge
          return timeB - timeA;
       });
    } catch (error) {
-      console.error("[RAG Knowledge] Failed fetching:", error);
+      console.error('[RAG Knowledge] Failed fetching:', error);
       return [];
    }
 };
 
 export const deleteCustomKnowledge = async (userId: string, docId: string): Promise<void> => {
-   if (!userId || !docId) return;
+   if (!userId || !docId) {return;}
    try {
-      await deleteDoc(doc(db, "users", userId, "rag_knowledge", docId));
+      await deleteDoc(doc(db, 'users', userId, 'rag_knowledge', docId));
    } catch (error) {
-      console.error("[RAG Knowledge] Failed deleting:", error);
+      console.error('[RAG Knowledge] Failed deleting:', error);
    }
 };

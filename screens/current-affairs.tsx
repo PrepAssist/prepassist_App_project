@@ -1,10 +1,9 @@
 import Feather from 'react-native-vector-icons/Feather';
-import ReactNativeHapticFeedback from "react-native-haptic-feedback";
-const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") };
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
+const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger('impactLight'), notificationAsync: () => ReactNativeHapticFeedback.trigger('notificationSuccess'), selectionAsync: () => ReactNativeHapticFeedback.trigger('selection') };
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Modal,
   ScrollView,
@@ -12,11 +11,10 @@ import {
   Text,
   TouchableOpacity,
   View,
-  Platform,
-} from "react-native";
-import Markdown from "react-native-markdown-display";
-import { getMarkdownContent } from "@/lib/normalize-content";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+} from 'react-native';
+import Markdown from 'react-native-markdown-display';
+import { getMarkdownContent } from '@/lib/normalize-content';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // Removed @react-native-community/datetimepicker to avoid native linking issues
 
@@ -40,17 +38,17 @@ function CustomDatePickerModal({
   const [viewYear, setViewYear] = React.useState(today.getFullYear());
   const [viewMonth, setViewMonth] = React.useState(today.getMonth());
 
-  const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
   const daysInMonth = (y: number, m: number) => new Date(y, m + 1, 0).getDate();
   const firstDay = (y: number, m: number) => new Date(y, m, 1).getDay();
 
   const cells: (number | null)[] = [];
   const blanks = firstDay(viewYear, viewMonth);
-  for (let i = 0; i < blanks; i++) cells.push(null);
-  for (let d = 1; d <= daysInMonth(viewYear, viewMonth); d++) cells.push(d);
+  for (let i = 0; i < blanks; i++) {cells.push(null);}
+  for (let d = 1; d <= daysInMonth(viewYear, viewMonth); d++) {cells.push(d);}
 
-  const pad = (n: number) => String(n).padStart(2, "0");
+  const pad = (n: number) => String(n).padStart(2, '0');
   const isSelected = (d: number) =>
     selectedDate === `${viewYear}-${pad(viewMonth + 1)}-${pad(d)}`;
   const isToday = (d: number) =>
@@ -59,12 +57,12 @@ function CustomDatePickerModal({
 
   const prevMonth = () => {
     if (viewMonth === 0) { setViewMonth(11); setViewYear(y => y - 1); }
-    else setViewMonth(m => m - 1);
+    else {setViewMonth(m => m - 1);}
   };
   const nextMonth = () => {
-    if (new Date(viewYear, viewMonth + 1, 1) > today) return;
+    if (new Date(viewYear, viewMonth + 1, 1) > today) {return;}
     if (viewMonth === 11) { setViewMonth(0); setViewYear(y => y + 1); }
-    else setViewMonth(m => m + 1);
+    else {setViewMonth(m => m + 1);}
   };
 
   return (
@@ -72,11 +70,11 @@ function CustomDatePickerModal({
       <TouchableOpacity
         activeOpacity={1}
         onPress={onClose}
-        style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "flex-end" }}
+        style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' }}
       >
         <TouchableOpacity activeOpacity={1} style={{ backgroundColor: colors.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingBottom: 40 }}>
           {/* Header */}
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 16, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: colors.border }}>
             <TouchableOpacity onPress={() => { onClear(); onClose(); }}>
               <Text style={{ fontSize: 15, color: colors.primary }}>View Recent</Text>
             </TouchableOpacity>
@@ -86,7 +84,7 @@ function CustomDatePickerModal({
             </TouchableOpacity>
           </View>
           {/* Month nav */}
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 24, paddingVertical: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 24, paddingVertical: 12 }}>
             <TouchableOpacity onPress={prevMonth}>
               <Text style={{ fontSize: 22, color: colors.primary, paddingHorizontal: 8 }}>‹</Text>
             </TouchableOpacity>
@@ -98,17 +96,17 @@ function CustomDatePickerModal({
             </TouchableOpacity>
           </View>
           {/* Day headers */}
-          <View style={{ flexDirection: "row", paddingHorizontal: 12 }}>
-            {["Su","Mo","Tu","We","Th","Fr","Sa"].map(d => (
-              <View key={d} style={{ flex: 1, alignItems: "center", paddingVertical: 4 }}>
+          <View style={{ flexDirection: 'row', paddingHorizontal: 12 }}>
+            {['Su','Mo','Tu','We','Th','Fr','Sa'].map(d => (
+              <View key={d} style={{ flex: 1, alignItems: 'center', paddingVertical: 4 }}>
                 <Text style={{ fontSize: 11, color: colors.mutedForeground }}>{d}</Text>
               </View>
             ))}
           </View>
           {/* Calendar grid */}
-          <View style={{ flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 12, paddingBottom: 8 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 12, paddingBottom: 8 }}>
             {cells.map((day, i) => (
-              <View key={i} style={{ width: "14.28%", alignItems: "center", paddingVertical: 4 }}>
+              <View key={i} style={{ width: '14.28%', alignItems: 'center', paddingVertical: 4 }}>
                 {day ? (
                   <TouchableOpacity
                     onPress={() => {
@@ -117,13 +115,13 @@ function CustomDatePickerModal({
                       }
                     }}
                     style={[
-                      { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
-                      isSelected(day) ? { backgroundColor: colors.primary } : isToday(day) ? { backgroundColor: colors.primary + "22" } : {},
+                      { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+                      isSelected(day) ? { backgroundColor: colors.primary } : isToday(day) ? { backgroundColor: colors.primary + '22' } : {},
                     ]}
                   >
                     <Text style={{
                       fontSize: 14,
-                      color: isSelected(day) ? "#fff" : isFuture(day) ? colors.border : colors.foreground,
+                      color: isSelected(day) ? '#fff' : isFuture(day) ? colors.border : colors.foreground,
                     }}>{day}</Text>
                   </TouchableOpacity>
                 ) : <View style={{ width: 36, height: 36 }} />}
@@ -136,11 +134,10 @@ function CustomDatePickerModal({
   );
 }
 
-import { collection, query, where, orderBy, limit, getDocs } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { collection, query, where, orderBy, limit, getDocs } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
-import { CORE_SUBJECTS, useApp } from "@/contexts/AppContext";
-import { useColors } from "@/hooks/useColors";
+import { useColors } from '@/hooks/useColors';
 
 interface CurrentAffair {
   id: string;
@@ -153,10 +150,10 @@ interface CurrentAffair {
 }
 
 const SOURCES = [
-  { key: "All", label: "All Sources", color: "#0F172B", bg: "#F1F5F9" },
-  { key: "The Hindu", label: "The Hindu", color: "#DC2626", bg: "#FEF2F2" },
-  { key: "Times of India", label: "Times of India", color: "#2563EB", bg: "#EFF6FF" },
-  { key: "PIB Release", label: "PIB", color: "#7C3AED", bg: "#F5F3FF" },
+  { key: 'All', label: 'All Sources', color: '#0F172B', bg: '#F1F5F9' },
+  { key: 'The Hindu', label: 'The Hindu', color: '#DC2626', bg: '#FEF2F2' },
+  { key: 'Times of India', label: 'Times of India', color: '#2563EB', bg: '#EFF6FF' },
+  { key: 'PIB Release', label: 'PIB', color: '#7C3AED', bg: '#F5F3FF' },
 ] as const;
 
 function sourceFor(key: string) {
@@ -164,24 +161,24 @@ function sourceFor(key: string) {
     SOURCES.find((s) => s.key === key) ?? {
       key,
       label: key,
-      color: "#4F39F6",
-      bg: "#EEF2FF",
+      color: '#4F39F6',
+      bg: '#EEF2FF',
     }
   );
 }
 
 function isoToday(): string {
-  return new Date().toISOString().split("T")[0]!;
+  return new Date().toISOString().split('T')[0]!;
 }
 
 // No longer need buildDateStrip
 
 function formatLongDate(iso: string) {
-  const d = new Date(iso + "T00:00:00");
-  return d.toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
+  const d = new Date(iso + 'T00:00:00');
+  return d.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
   });
 }
 
@@ -196,7 +193,7 @@ function ArticleModal({
   onClose: () => void;
 }) {
   const colors = useColors();
-  if (!article) return null;
+  if (!article) {return null;}
   const src = sourceFor(article.source);
 
   const mdStyles = buildMdStyles(colors.foreground, colors.mutedForeground, colors.primary, colors.card, colors.border);
@@ -208,7 +205,7 @@ function ArticleModal({
       presentationStyle="pageSheet"
       onRequestClose={onClose}
     >
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={["top", "bottom"]}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top', 'bottom']}>
         {/* Modal header */}
         <View style={[ms.header, { borderBottomColor: colors.border }]}>
           <TouchableOpacity style={ms.closeBtn} onPress={onClose}>
@@ -225,11 +222,11 @@ function ArticleModal({
         >
           {/* Date */}
           <Text style={[ms.dateText, { color: colors.mutedForeground }]}>
-            {new Date(article.publish_date + "T00:00:00").toLocaleDateString("en-IN", {
-              weekday: "long",
-              day: "numeric",
-              month: "long",
-              year: "numeric",
+            {new Date(article.publish_date + 'T00:00:00').toLocaleDateString('en-IN', {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'long',
+              year: 'numeric',
             })}
           </Text>
 
@@ -240,7 +237,7 @@ function ArticleModal({
           {article.tags?.length > 0 && (
             <View style={ms.tagRow}>
               {article.tags.map((t, i) => (
-                <View key={i} style={[ms.tag, { backgroundColor: colors.primary + "12" }]}>
+                <View key={i} style={[ms.tag, { backgroundColor: colors.primary + '12' }]}>
                   <Text style={[ms.tagText, { color: colors.primary }]}>#{t}</Text>
                 </View>
               ))}
@@ -295,7 +292,7 @@ function ArticleCard({
         {article.tags?.length > 0 && (
           <View style={s.tagRow}>
             {article.tags.slice(0, 3).map((t, i) => (
-              <View key={i} style={[s.tag, { backgroundColor: colors.primary + "12" }]}>
+              <View key={i} style={[s.tag, { backgroundColor: colors.primary + '12' }]}>
                 <Text style={[s.tagText, { color: colors.primary }]}>#{t}</Text>
               </View>
             ))}
@@ -304,7 +301,7 @@ function ArticleCard({
 
         {/* Preview snippet */}
         <Text style={[s.preview, { color: colors.mutedForeground }]} numberOfLines={2}>
-          {article.content.replace(/#{1,6}\s|[*_~`>]/g, "")}
+          {article.content.replace(/#{1,6}\s|[*_~`>]/g, '')}
         </Text>
 
         {/* Read more hint */}
@@ -324,10 +321,6 @@ export default function CurrentAffairsScreen() {
 
   const [selectedDate, setSelectedDate] = useState<string | null>(isoToday());
   const [showDatePicker, setShowDatePicker] = useState(false);
-
-  // Use stable references for DatePicker to prevent native Android resets on re-render
-  const pickerDate = useMemo(() => new Date((selectedDate || isoToday()) + "T12:00:00"), [showDatePicker, selectedDate]);
-  const pickerMaxDate = useMemo(() => new Date(), [showDatePicker]);
 
   const [articles, setArticles] = useState<CurrentAffair[]>([]);
   const [loading, setLoading] = useState(false);
@@ -353,15 +346,15 @@ export default function CurrentAffairsScreen() {
       if (!date) {
         // Fetch recent
         const q = query(
-          collection(db, "current_affairs"),
-          orderBy("createdAt", "desc"),
+          collection(db, 'current_affairs'),
+          orderBy('createdAt', 'desc'),
           limit(100)
         );
         snap = await getDocs(q);
       } else {
         const q = query(
-          collection(db, "current_affairs"),
-          where("publishDate", "==", date),
+          collection(db, 'current_affairs'),
+          where('publishDate', '==', date),
           limit(100)
         );
         snap = await getDocs(q);
@@ -371,8 +364,8 @@ export default function CurrentAffairsScreen() {
            const [y, m, d] = date.split('-');
            const fallbackDate = `${d}/${m}/${y}`;
            const qFallback = query(
-              collection(db, "current_affairs"),
-              where("publishDate", "==", fallbackDate),
+              collection(db, 'current_affairs'),
+              where('publishDate', '==', fallbackDate),
               limit(100)
            );
            snap = await getDocs(qFallback);
@@ -384,20 +377,20 @@ export default function CurrentAffairsScreen() {
         const data = docSnap.data();
         docs.push({
           id: docSnap.id,
-          title: data.title || "",
-          source: data.source || "Unknown",
-          content: data.content || "",
+          title: data.title || '',
+          source: data.source || 'Unknown',
+          content: data.content || '',
           tags: data.tags || [],
-          publish_date: data.publishDate || (date ? date : new Date().toISOString().split("T")[0]),
+          publish_date: data.publishDate || (date ? date : new Date().toISOString().split('T')[0]),
           created_at: data.createdAt?.toDate?.()?.toISOString() || new Date().toISOString(),
         });
       });
       // Sort in memory to avoid needing a Firestore composite index
       docs.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-      
+
       setArticles(docs);
     } catch (e) {
-      console.error("Firebase fetch error:", e);
+      console.error('Firebase fetch error:', e);
       setError(true);
     } finally {
       setLoading(false);
@@ -410,7 +403,7 @@ export default function CurrentAffairsScreen() {
 
   // Articles filtered by the active source toggle
   const filtered = useMemo(
-    () => activeSource === "All" ? articles : articles.filter((a) => a.source === activeSource),
+    () => activeSource === 'All' ? articles : articles.filter((a) => a.source === activeSource),
     [articles, activeSource],
   );
 
@@ -431,7 +424,7 @@ export default function CurrentAffairsScreen() {
 
   return (
     <View style={[s.root, { backgroundColor: colors.background, paddingTop: insets.top }]}>
-      
+
       {/* Header */}
       <View style={s.header}>
         <View>
@@ -443,7 +436,7 @@ export default function CurrentAffairsScreen() {
         >
           <Feather name="calendar" size={14} color={colors.foreground} />
           <Text style={[s.dateBtnText, { color: colors.foreground }]}>
-            {selectedDate ? formatLongDate(selectedDate) : "Recent Updates"}
+            {selectedDate ? formatLongDate(selectedDate) : 'Recent Updates'}
           </Text>
         </TouchableOpacity>
       </View>
@@ -485,7 +478,7 @@ export default function CurrentAffairsScreen() {
               <Text
                 style={[
                   s.toggleLabel,
-                  { color: active ? "#fff" : colors.mutedForeground },
+                  { color: active ? '#fff' : colors.mutedForeground },
                 ]}
                 numberOfLines={1}
               >
@@ -496,14 +489,14 @@ export default function CurrentAffairsScreen() {
                   style={[
                     s.toggleCount,
                     {
-                      backgroundColor: active ? "rgba(255,255,255,0.25)" : colors.primary + "18",
+                      backgroundColor: active ? 'rgba(255,255,255,0.25)' : colors.primary + '18',
                     },
                   ]}
                 >
                   <Text
                     style={[
                       s.toggleCountText,
-                      { color: active ? "#fff" : colors.primary },
+                      { color: active ? '#fff' : colors.primary },
                     ]}
                   >
                     {count}
@@ -544,7 +537,7 @@ export default function CurrentAffairsScreen() {
           <View
             style={[
               s.emptyIcon,
-              { backgroundColor: sourceFor(activeSource).color + "15" },
+              { backgroundColor: sourceFor(activeSource).color + '15' },
             ]}
           >
             <Feather name="file-text" size={32} color={sourceFor(activeSource).color} />
@@ -554,8 +547,8 @@ export default function CurrentAffairsScreen() {
           </Text>
           <Text style={[s.stateText, { color: colors.mutedForeground }]}>
             {articles.length > 0
-              ? `Try switching to another source above.`
-              : `No articles published for this date yet.`}
+              ? 'Try switching to another source above.'
+              : 'No articles published for this date yet.'}
           </Text>
         </View>
       ) : (
@@ -619,14 +612,14 @@ function buildMdStyles(
       color: fg,
     },
     em: {
-      fontStyle: "italic",
+      fontStyle: 'italic',
       color: muted,
     },
     bullet_list: { marginBottom: 8 },
     ordered_list: { marginBottom: 8 },
     list_item: {
       marginBottom: 4,
-      flexDirection: "row",
+      flexDirection: 'row',
     },
     bullet_list_icon: {
       color: primary,
@@ -641,7 +634,7 @@ function buildMdStyles(
       marginTop: 2,
     },
     blockquote: {
-      backgroundColor: primary + "10",
+      backgroundColor: primary + '10',
       borderLeftColor: primary,
       borderLeftWidth: 4,
       paddingLeft: 14,
@@ -677,8 +670,8 @@ function buildMdStyles(
 // ─── Article modal styles ──────────────────────────────────────────────────────
 const ms = StyleSheet.create({
   header: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
@@ -688,33 +681,33 @@ const ms = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   sourcePill: {
     flex: 1,
     borderRadius: 20,
     paddingHorizontal: 12,
     paddingVertical: 5,
-    alignItems: "center",
+    alignItems: 'center',
   },
-  sourceLabel: { fontSize: 12, },
+  sourceLabel: { fontSize: 12 },
   saveBtn: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 5,
     borderWidth: 1,
     borderRadius: 20,
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
-  saveBtnText: { fontSize: 12, },
+  saveBtnText: { fontSize: 12 },
   body: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 60 },
   dateText: { fontSize: 12, marginBottom: 8 },
   title: { fontSize: 20, lineHeight: 28, marginBottom: 12 },
-  tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 12 },
+  tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 },
   tag: { borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4 },
-  tagText: { fontSize: 11, },
+  tagText: { fontSize: 11 },
   divider: { height: 1, marginBottom: 16 },
 });
 
@@ -723,18 +716,18 @@ const s = StyleSheet.create({
   root: { flex: 1 },
 
   header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingTop: 8,
     paddingBottom: 10,
   },
-  headerTitle: { fontSize: 24, },
+  headerTitle: { fontSize: 24 },
   headerSub: { fontSize: 12, marginTop: 2 },
   dateBtn: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -745,7 +738,7 @@ const s = StyleSheet.create({
     fontSize: 13,
     },
   countBadge: { borderRadius: 20, paddingHorizontal: 12, paddingVertical: 5 },
-  countText: { fontSize: 12, },
+  countText: { fontSize: 12 },
 
   toggleRow: {
     paddingBottom: 12,
@@ -753,12 +746,12 @@ const s = StyleSheet.create({
   toggleRowContent: {
     paddingHorizontal: 16,
     gap: 8,
-    alignItems: "center",
+    alignItems: 'center',
   },
   toggleBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 6,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -767,27 +760,27 @@ const s = StyleSheet.create({
   },
   toggleLabel: {
     fontSize: 12,
-    textAlign: "center",
+    textAlign: 'center',
   },
   toggleCount: {
     borderRadius: 10,
     paddingHorizontal: 6,
     paddingVertical: 2,
   },
-  toggleCountText: { fontSize: 10, },
+  toggleCountText: { fontSize: 10 },
 
   strip: { maxHeight: 90 },
   stripContent: { paddingHorizontal: 14, paddingVertical: 10, gap: 8 },
   dateCell: {
-    alignItems: "center",
+    alignItems: 'center',
     paddingHorizontal: 10,
     paddingVertical: 8,
     minWidth: 52,
     gap: 1,
   },
-  weekday: { fontSize: 10, textTransform: "uppercase" },
+  weekday: { fontSize: 10, textTransform: 'uppercase' },
   day: { fontSize: 20, lineHeight: 26 },
-  month: { fontSize: 10, },
+  month: { fontSize: 10 },
   dot: { width: 5, height: 5, borderRadius: 3, marginTop: 2 },
 
   listContent: { padding: 14, paddingBottom: 110, gap: 12 },
@@ -795,40 +788,40 @@ const s = StyleSheet.create({
   card: {
     borderRadius: 16,
     borderWidth: 1,
-    flexDirection: "row",
-    overflow: "hidden",
+    flexDirection: 'row',
+    overflow: 'hidden',
   },
   accentBar: { width: 4 },
   cardInner: { flex: 1, padding: 14, gap: 8 },
-  cardTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sourcePill: { borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4 },
-  sourceText: { fontSize: 11, },
+  sourceText: { fontSize: 11 },
   saveBtn: { padding: 6, borderRadius: 20, borderWidth: 1 },
   cardTitle: { fontSize: 15, lineHeight: 22 },
-  tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 5 },
+  tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
   tag: { borderRadius: 20, paddingHorizontal: 8, paddingVertical: 3 },
-  tagText: { fontSize: 11, },
+  tagText: { fontSize: 11 },
   preview: { fontSize: 13, lineHeight: 20 },
-  readMore: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
-  readMoreText: { fontSize: 12, },
+  readMore: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+  readMoreText: { fontSize: 12 },
 
   center: {
     flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
     padding: 32,
     gap: 12,
   },
-  stateText: { fontSize: 14, textAlign: "center", lineHeight: 21 },
-  emptyIcon: { width: 68, height: 68, borderRadius: 34, alignItems: "center", justifyContent: "center", marginBottom: 4 },
-  emptyTitle: { fontSize: 17, },
+  stateText: { fontSize: 14, textAlign: 'center', lineHeight: 21 },
+  emptyIcon: { width: 68, height: 68, borderRadius: 34, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  emptyTitle: { fontSize: 17 },
   retryBtn: { borderRadius: 12, paddingHorizontal: 24, paddingVertical: 10 },
-  retryText: { color: "#fff", fontSize: 14 },
+  retryText: { color: '#fff', fontSize: 14 },
 
   overlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0,0,0,0.45)",
-    justifyContent: "flex-end",
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'flex-end',
   },
   sheet: {
     borderTopLeftRadius: 24,
@@ -836,21 +829,21 @@ const s = StyleSheet.create({
     padding: 20,
     paddingBottom: 40,
   },
-  handle: { width: 36, height: 4, borderRadius: 2, alignSelf: "center", marginBottom: 16 },
+  handle: { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 16 },
   sheetTitle: { fontSize: 17, marginBottom: 4 },
   sheetSub: { fontSize: 13, lineHeight: 19, marginBottom: 16 },
   sheetLabel: {
     fontSize: 11,
-    textTransform: "uppercase",
+    textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 10,
   },
   subjectRow: { gap: 8, paddingVertical: 2 },
   subjectPill: { borderRadius: 20, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 7 },
-  subjectPillText: { fontSize: 13, },
-  sheetBtns: { flexDirection: "row", gap: 10 },
-  cancelBtn: { flex: 1, borderWidth: 1, borderRadius: 12, paddingVertical: 13, alignItems: "center" },
-  cancelText: { fontSize: 15, },
-  confirmBtn: { flex: 2, borderRadius: 12, paddingVertical: 13, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
-  confirmText: { fontSize: 15, color: "#fff" },
+  subjectPillText: { fontSize: 13 },
+  sheetBtns: { flexDirection: 'row', gap: 10 },
+  cancelBtn: { flex: 1, borderWidth: 1, borderRadius: 12, paddingVertical: 13, alignItems: 'center' },
+  cancelText: { fontSize: 15 },
+  confirmBtn: { flex: 2, borderRadius: 12, paddingVertical: 13, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  confirmText: { fontSize: 15, color: '#fff' },
 });

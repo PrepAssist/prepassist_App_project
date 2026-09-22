@@ -1,8 +1,8 @@
 import Feather from 'react-native-vector-icons/Feather';
-import ReactNativeHapticFeedback from "react-native-haptic-feedback";
-const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") };
+import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
+const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger('impactLight'), notificationAsync: () => ReactNativeHapticFeedback.trigger('notificationSuccess'), selectionAsync: () => ReactNativeHapticFeedback.trigger('selection') };
 import { useRoute, useNavigation } from '@react-navigation/native';
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Platform,
@@ -11,21 +11,21 @@ import {
   StyleSheet,
   Text,
   View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Markdown from "react-native-markdown-display";
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Markdown from 'react-native-markdown-display';
 
-import { Button, GradientButton, ProgressBar } from "@/components/ui";
-import { useApp } from "@/contexts/AppContext";
-import { useColors } from "@/hooks/useColors";
-import { useAuth } from "@/contexts/AuthContext";
-import { extractUPSCKeywords, recordUserKeywordAttendance } from "@/lib/keywords";
-import safeStorage from "@/lib/safeStorage";
+import { Button, GradientButton, ProgressBar } from '@/components/ui';
+import { useApp } from '@/contexts/AppContext';
+import { useColors } from '@/hooks/useColors';
+import { useAuth } from '@/contexts/AuthContext';
+import { extractUPSCKeywords, recordUserKeywordAttendance } from '@/lib/keywords';
+import safeStorage from '@/lib/safeStorage';
 
 export function stripQuestionPrefix(text: string): string {
-  if (!text) return "";
+  if (!text) {return '';}
   return text
-    .replace(/^(?:Question\s*(?:#|\d+|no\.?)*[:.\s-]*|Q\.?\s*\d+[:.\s-]*|\d+[:.)-]\s*)+/i, "")
+    .replace(/^(?:Question\s*(?:#|\d+|no\.?)*[:.\s-]*|Q\.?\s*\d+[:.\s-]*|\d+[:.)-]\s*)+/i, '')
     .trim();
 }
 
@@ -41,39 +41,39 @@ export default function QuizSessionScreen() {
   const { quizzes, updateQuiz } = useApp();
 
   const directQuiz = useMemo(() => {
-    if (!directQuestion) return null;
+    if (!directQuestion) {return null;}
     const opts: string[] = (directQuestion.options && directQuestion.options.length > 0)
       ? directQuestion.options
       : [
-          directQuestion.optionA || "Option A",
-          directQuestion.optionB || "Option B",
-          directQuestion.optionC || "Option C",
-          directQuestion.optionD || "Option D",
+          directQuestion.optionA || 'Option A',
+          directQuestion.optionB || 'Option B',
+          directQuestion.optionC || 'Option C',
+          directQuestion.optionD || 'Option D',
         ];
     let correctIdx = directQuestion.correctIndex ?? 0;
-    if (typeof directQuestion.correctAnswer === "string") {
+    if (typeof directQuestion.correctAnswer === 'string') {
       const c = directQuestion.correctAnswer.trim().toUpperCase();
-      if (c === "B") correctIdx = 1;
-      else if (c === "C") correctIdx = 2;
-      else if (c === "D") correctIdx = 3;
-      else correctIdx = 0;
+      if (c === 'B') {correctIdx = 1;}
+      else if (c === 'C') {correctIdx = 2;}
+      else if (c === 'D') {correctIdx = 3;}
+      else {correctIdx = 0;}
     }
     return {
-      id: directQuestion.id || "direct-mcq",
-      topic: directQuestion.topic || "Syllabus Quiz Drill",
-      source: "topic" as const,
-      subject: "UPSC Syllabus Drill",
+      id: directQuestion.id || 'direct-mcq',
+      topic: directQuestion.topic || 'Syllabus Quiz Drill',
+      source: 'topic' as const,
+      subject: 'UPSC Syllabus Drill',
       completed: false,
       score: 0,
       durationSec: 0,
       createdAt: Date.now(),
       questions: [
         {
-          id: directQuestion.id || "q1",
-          prompt: stripQuestionPrefix(directQuestion.questionText || directQuestion.question || ""),
+          id: directQuestion.id || 'q1',
+          prompt: stripQuestionPrefix(directQuestion.questionText || directQuestion.question || ''),
           options: opts,
           correctIndex: correctIdx,
-          explanation: directQuestion.explanation || "Detailed UPSC explanation.",
+          explanation: directQuestion.explanation || 'Detailed UPSC explanation.',
           subtopic: directQuestion.topic,
         },
       ],
@@ -84,12 +84,12 @@ export default function QuizSessionScreen() {
   const quiz = useMemo(() => {
     if (resumedSession) {
       return {
-        id: resumedSession.id || "resumed-quiz",
-        topic: resumedSession.topic || "Resumed Quiz",
-        source: (resumedSession.source || "pdf") as "topic" | "pdf",
+        id: resumedSession.id || 'resumed-quiz',
+        topic: resumedSession.topic || 'Resumed Quiz',
+        source: (resumedSession.source || 'pdf') as 'topic' | 'pdf',
         questions: (resumedSession.questions || []).map((q: any) => ({
           ...q,
-          prompt: stripQuestionPrefix(q.prompt || q.questionText || "")
+          prompt: stripQuestionPrefix(q.prompt || q.questionText || ''),
         })),
         answers: resumedSession.answers || [],
         score: resumedSession.score || 0,
@@ -117,7 +117,7 @@ export default function QuizSessionScreen() {
   }, [quiz, answers.length]);
 
   const promptMdStyles = useMemo(() => ({
-    body: { color: colors.foreground, fontSize: 18, lineHeight: 28, fontFamily: "Inter_600SemiBold" },
+    body: { color: colors.foreground, fontSize: 18, lineHeight: 28, fontFamily: 'Inter_600SemiBold' },
     paragraph: { marginTop: 0, marginBottom: 8 },
     strong: { fontWeight: '700' as const, color: colors.foreground },
     em: { fontStyle: 'italic' as const },
@@ -127,7 +127,7 @@ export default function QuizSessionScreen() {
   }), [colors]);
 
   const explanationMdStyles = useMemo(() => ({
-    body: { color: colors.foreground, fontSize: 14, lineHeight: 22, fontFamily: "Inter_400Regular" },
+    body: { color: colors.foreground, fontSize: 14, lineHeight: 22, fontFamily: 'Inter_400Regular' },
     paragraph: { marginTop: 0, marginBottom: 8 },
     strong: { fontWeight: '700' as const, color: colors.primary },
     em: { fontStyle: 'italic' as const },
@@ -140,17 +140,17 @@ export default function QuizSessionScreen() {
   }), [colors]);
 
   const reviewMdStyles = useMemo(() => ({
-    body: { color: colors.foreground, fontSize: 14, lineHeight: 21, fontFamily: "Inter_500Medium" },
+    body: { color: colors.foreground, fontSize: 14, lineHeight: 21, fontFamily: 'Inter_500Medium' },
     paragraph: { marginTop: 0, marginBottom: 4 },
     strong: { fontWeight: '700' as const, color: colors.foreground },
     em: { fontStyle: 'italic' as const },
   }), [colors]);
 
   const saveActiveSession = async (nextAnswers: (number | null)[], nextIndex: number) => {
-    if (!quiz || quiz.source !== "pdf") return;
+    if (!quiz || quiz.source !== 'pdf') {return;}
     try {
       await safeStorage.setItem(
-        "prepAssistActiveQuiz",
+        'prepAssistActiveQuiz',
         JSON.stringify({
           id: quiz.id,
           topic: quiz.topic,
@@ -158,11 +158,11 @@ export default function QuizSessionScreen() {
           questions: quiz.questions,
           answers: nextAnswers,
           currentIndex: nextIndex,
-          timestamp: Date.now()
+          timestamp: Date.now(),
         })
       );
     } catch (e) {
-      console.warn("saveActiveSession error:", e);
+      console.warn('saveActiveSession error:', e);
     }
   };
 
@@ -172,8 +172,8 @@ export default function QuizSessionScreen() {
         style={{
           flex: 1,
           backgroundColor: colors.background,
-          alignItems: "center",
-          justifyContent: "center",
+          alignItems: 'center',
+          justifyContent: 'center',
         }}
       >
         <Text style={{ color: colors.mutedForeground }}>Quiz not found.</Text>
@@ -185,21 +185,21 @@ export default function QuizSessionScreen() {
   const current = quiz.questions[index]!;
 
   const handleSelect = (i: number) => {
-    if (revealed) return;
+    if (revealed) {return;}
     setSelected(i);
-    if (Platform.OS !== "web")
-      Haptics.selectionAsync();
+    if (Platform.OS !== 'web')
+      {Haptics.selectionAsync();}
   };
 
   const reveal = () => {
-    if (selected === null) return;
+    if (selected === null) {return;}
     const next = [...answers];
     next[index] = selected;
     setAnswers(next);
     setRevealed(true);
     saveActiveSession(next, index);
 
-    if (Platform.OS !== "web") {
+    if (Platform.OS !== 'web') {
       Haptics.notificationAsync();
     }
 
@@ -208,13 +208,13 @@ export default function QuizSessionScreen() {
       const kws = current.subtopic
         ? [current.subtopic]
         : extractUPSCKeywords(
-            current.prompt || "",
-            (current.options || []).join(" "),
-            current.explanation || ""
+            current.prompt || '',
+            (current.options || []).join(' '),
+            current.explanation || ''
           );
       if (kws.length > 0) {
-        recordUserKeywordAttendance(user.uid, kws, "quiz_series").catch((err) =>
-          console.error("Error recording keyword attendance in QuizSession:", err)
+        recordUserKeywordAttendance(user.uid, kws, 'quiz_series').catch((err) =>
+          console.error('Error recording keyword attendance in QuizSession:', err)
         );
       }
     }
@@ -228,16 +228,16 @@ export default function QuizSessionScreen() {
         0,
       );
       const dur = (Date.now() - startedAtRef.current) / 1000;
-      if (!directQuiz && updateQuiz) updateQuiz(quiz.id, {
+      if (!directQuiz && updateQuiz) {updateQuiz(quiz.id, {
         answers,
         score,
         durationSec: dur,
         completed: true,
-      });
+      });}
       setFinished(true);
-      safeStorage.removeItem("prepAssistActiveQuiz").catch(() => {});
-      if (Platform.OS !== "web")
-        Haptics.notificationAsync();
+      safeStorage.removeItem('prepAssistActiveQuiz').catch(() => {});
+      if (Platform.OS !== 'web')
+        {Haptics.notificationAsync();}
       return;
     }
     const nextIdx = index + 1;
@@ -250,33 +250,33 @@ export default function QuizSessionScreen() {
   const exit = () => {
     if (!finished && answers.some((a) => a !== null)) {
       Alert.alert(
-        "Exit Quiz?",
-        "Do you want to save your progress and resume later?",
+        'Exit Quiz?',
+        'Do you want to save your progress and resume later?',
         [
           {
-            text: "Save & Exit",
+            text: 'Save & Exit',
             onPress: async () => {
               await saveActiveSession(answers, index);
               if (navigation?.canGoBack && navigation.canGoBack()) {
                 navigation.goBack();
               } else {
-                navigation.navigate("Tabs");
+                navigation.navigate('Tabs');
               }
-            }
+            },
           },
           {
-            text: "Discard & Exit",
-            style: "destructive",
+            text: 'Discard & Exit',
+            style: 'destructive',
             onPress: async () => {
-              await safeStorage.removeItem("prepAssistActiveQuiz");
+              await safeStorage.removeItem('prepAssistActiveQuiz');
               if (navigation?.canGoBack && navigation.canGoBack()) {
                 navigation.goBack();
               } else {
-                navigation.navigate("Tabs");
+                navigation.navigate('Tabs');
               }
-            }
+            },
           },
-          { text: "Cancel", style: "cancel" }
+          { text: 'Cancel', style: 'cancel' },
         ]
       );
       return;
@@ -285,7 +285,7 @@ export default function QuizSessionScreen() {
     if (navigation?.canGoBack && navigation.canGoBack()) {
       navigation.goBack();
     } else {
-      navigation.navigate("Tabs");
+      navigation.navigate('Tabs');
     }
   };
 
@@ -306,7 +306,7 @@ export default function QuizSessionScreen() {
           paddingTop: insets.top + 12,
         }}
       >
-        <View style={[styles.topBar, { justifyContent: "flex-end" }]}>
+        <View style={[styles.topBar, { justifyContent: 'flex-end' }]}>
           <Pressable
             onPress={exit}
             hitSlop={10}
@@ -319,20 +319,20 @@ export default function QuizSessionScreen() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingHorizontal: 20 }}
         >
-          <View style={{ alignItems: "center", paddingBottom: 24 }}>
+          <View style={{ alignItems: 'center', paddingBottom: 24 }}>
             <View
               style={{
                 width: 96,
                 height: 96,
                 borderRadius: 999,
-                backgroundColor: accColor + "18",
-                alignItems: "center",
-                justifyContent: "center",
+                backgroundColor: accColor + '18',
+                alignItems: 'center',
+                justifyContent: 'center',
                 marginBottom: 16,
               }}
             >
               <Feather
-                name={acc >= 70 ? "award" : acc >= 50 ? "check" : "alert-circle"}
+                name={acc >= 70 ? 'award' : acc >= 50 ? 'check' : 'alert-circle'}
                 size={40}
                 color={accColor}
               />
@@ -340,7 +340,7 @@ export default function QuizSessionScreen() {
             <Text
               style={{
                 color: colors.foreground,
-                fontFamily: "Inter_800ExtraBold",
+                fontFamily: 'Inter_800ExtraBold',
                 fontSize: 28,
                 letterSpacing: -0.8,
               }}
@@ -350,7 +350,7 @@ export default function QuizSessionScreen() {
             <Text
               style={{
                 color: accColor,
-                fontFamily: "Inter_600SemiBold",
+                fontFamily: 'Inter_600SemiBold',
                 fontSize: 16,
                 marginTop: 4,
               }}
@@ -371,7 +371,7 @@ export default function QuizSessionScreen() {
           <Text
             style={{
               color: colors.foreground,
-              fontFamily: "Inter_700Bold",
+              fontFamily: 'Inter_700Bold',
               fontSize: 18,
               marginBottom: 12,
               letterSpacing: -0.3,
@@ -396,8 +396,8 @@ export default function QuizSessionScreen() {
                 >
                   <View
                     style={{
-                      flexDirection: "row",
-                      alignItems: "center",
+                      flexDirection: 'row',
+                      alignItems: 'center',
                       gap: 8,
                       marginBottom: 8,
                     }}
@@ -408,13 +408,13 @@ export default function QuizSessionScreen() {
                         height: 22,
                         borderRadius: 999,
                         backgroundColor:
-                          (correct ? colors.success : colors.destructive) + "18",
-                        alignItems: "center",
-                        justifyContent: "center",
+                          (correct ? colors.success : colors.destructive) + '18',
+                        alignItems: 'center',
+                        justifyContent: 'center',
                       }}
                     >
                       <Feather
-                        name={correct ? "check" : "x"}
+                        name={correct ? 'check' : 'x'}
                         size={12}
                         color={correct ? colors.success : colors.destructive}
                       />
@@ -422,7 +422,7 @@ export default function QuizSessionScreen() {
                     <Text
                       style={{
                         color: colors.mutedForeground,
-                        fontFamily: "Inter_700Bold",
+                        fontFamily: 'Inter_700Bold',
                         fontSize: 12,
                       }}
                     >
@@ -435,7 +435,7 @@ export default function QuizSessionScreen() {
                   <Text
                     style={{
                       color: colors.success,
-                      fontFamily: "Inter_600SemiBold",
+                      fontFamily: 'Inter_600SemiBold',
                       fontSize: 13,
                       marginTop: 6,
                     }}
@@ -475,9 +475,9 @@ export default function QuizSessionScreen() {
           <Text
             style={{
               color: colors.mutedForeground,
-              fontFamily: "Inter_600SemiBold",
+              fontFamily: 'Inter_600SemiBold',
               fontSize: 12,
-              textAlign: "center",
+              textAlign: 'center',
             }}
           >
             {index + 1} of {total}
@@ -501,14 +501,14 @@ export default function QuizSessionScreen() {
           <Text
             style={{
               color: colors.primary,
-              fontFamily: "Inter_700Bold",
+              fontFamily: 'Inter_700Bold',
               fontSize: 12,
               letterSpacing: 0.6,
-              textTransform: "uppercase",
+              textTransform: 'uppercase',
               marginBottom: 8,
             }}
           >
-            Question {index + 1} {current.subtopic ? `· ${current.subtopic}` : ""}
+            Question {index + 1} {current.subtopic ? `· ${current.subtopic}` : ''}
           </Text>
           <Markdown style={promptMdStyles}>
             {stripQuestionPrefix(current.prompt)}
@@ -529,11 +529,11 @@ export default function QuizSessionScreen() {
                   ? colors.primary
                   : colors.border;
             const bg = showCorrect
-              ? colors.success + "12"
+              ? colors.success + '12'
               : showWrong
-                ? colors.destructive + "12"
+                ? colors.destructive + '12'
                 : isSelected
-                  ? colors.primary + "10"
+                  ? colors.primary + '10'
                   : colors.card;
             return (
               <Pressable
@@ -560,7 +560,7 @@ export default function QuizSessionScreen() {
                           : showWrong
                             ? colors.destructive
                             : colors.primary
-                        : "transparent",
+                        : 'transparent',
                     },
                   ]}
                 >
@@ -574,14 +574,14 @@ export default function QuizSessionScreen() {
                         width: 8,
                         height: 8,
                         borderRadius: 999,
-                        backgroundColor: "#fff",
+                        backgroundColor: '#fff',
                       }}
                     />
                   ) : (
                     <Text
                       style={{
                         color: colors.mutedForeground,
-                        fontFamily: "Inter_600SemiBold",
+                        fontFamily: 'Inter_600SemiBold',
                         fontSize: 11,
                       }}
                     >
@@ -593,7 +593,7 @@ export default function QuizSessionScreen() {
                   style={{
                     flex: 1,
                     color: colors.foreground,
-                    fontFamily: isSelected ? "Inter_600SemiBold" : "Inter_500Medium",
+                    fontFamily: isSelected ? 'Inter_600SemiBold' : 'Inter_500Medium',
                     fontSize: 15,
                     lineHeight: 22,
                   }}
@@ -607,10 +607,10 @@ export default function QuizSessionScreen() {
 
         {revealed && (() => {
           const isAnswerCorrect = selected === current.correctIndex;
-          const bg = isAnswerCorrect ? colors.success + "10" : colors.destructive + "10";
-          const border = isAnswerCorrect ? colors.success + "30" : colors.destructive + "30";
+          const bg = isAnswerCorrect ? colors.success + '10' : colors.destructive + '10';
+          const border = isAnswerCorrect ? colors.success + '30' : colors.destructive + '30';
           const color = isAnswerCorrect ? colors.success : colors.destructive;
-          
+
           return (
           <View
             style={{
@@ -624,32 +624,32 @@ export default function QuizSessionScreen() {
           >
             <View
               style={{
-                flexDirection: "row",
-                alignItems: "center",
+                flexDirection: 'row',
+                alignItems: 'center',
                 gap: 8,
                 marginBottom: 12,
               }}
             >
-              <Feather name={isAnswerCorrect ? "check-circle" : "x-circle"} size={16} color={color} />
+              <Feather name={isAnswerCorrect ? 'check-circle' : 'x-circle'} size={16} color={color} />
               <Text
                 style={{
                   color: color,
-                  fontFamily: "Inter_700Bold",
+                  fontFamily: 'Inter_700Bold',
                   fontSize: 14,
                   letterSpacing: 0.4,
-                  textTransform: "uppercase",
+                  textTransform: 'uppercase',
                 }}
               >
-                {isAnswerCorrect ? "Correct!" : "Incorrect"}
+                {isAnswerCorrect ? 'Correct!' : 'Incorrect'}
               </Text>
             </View>
 
             {!isAnswerCorrect && (
-              <View style={{ marginBottom: 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.destructive + "20" }}>
-                <Text style={{ fontSize: 13, color: colors.destructive, fontFamily: "Inter_600SemiBold", marginBottom: 4 }}>
+              <View style={{ marginBottom: 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.destructive + '20' }}>
+                <Text style={{ fontSize: 13, color: colors.destructive, fontFamily: 'Inter_600SemiBold', marginBottom: 4 }}>
                   The correct answer is:
                 </Text>
-                <Text style={{ fontSize: 14, color: colors.foreground, fontFamily: "Inter_500Medium" }}>
+                <Text style={{ fontSize: 14, color: colors.foreground, fontFamily: 'Inter_500Medium' }}>
                   {String.fromCharCode(65 + current.correctIndex)}. {current.options[current.correctIndex]}
                 </Text>
               </View>
@@ -658,10 +658,10 @@ export default function QuizSessionScreen() {
             <Text
               style={{
                 color: colors.primary,
-                fontFamily: "Inter_700Bold",
+                fontFamily: 'Inter_700Bold',
                 fontSize: 12,
                 letterSpacing: 0.5,
-                textTransform: "uppercase",
+                textTransform: 'uppercase',
                 marginBottom: 6,
               }}
             >
@@ -684,7 +684,7 @@ export default function QuizSessionScreen() {
       >
         {revealed ? (
           <GradientButton
-            label={index + 1 >= total ? "See results" : "Next question"}
+            label={index + 1 >= total ? 'See results' : 'Next question'}
             icon="arrow-right"
             onPress={goNext}
           />
@@ -702,8 +702,8 @@ export default function QuizSessionScreen() {
 
 const styles = StyleSheet.create({
   topBar: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: 20,
     gap: 12,
   },
@@ -711,12 +711,12 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 999,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   option: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
     padding: 16,
     borderRadius: 16,
@@ -727,7 +727,7 @@ const styles = StyleSheet.create({
     height: 28,
     borderRadius: 999,
     borderWidth: 1.5,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

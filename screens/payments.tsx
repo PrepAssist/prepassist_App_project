@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from "react";
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity, RefreshControl } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useColors } from "@/hooks/useColors";
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity, RefreshControl } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useColors } from '@/hooks/useColors';
 import Feather from 'react-native-vector-icons/Feather';
-import { auth, db } from "@/lib/firebase";
-import { collection, query, where, getDocs } from "firebase/firestore";
+import { auth, db } from '@/lib/firebase';
+import { collection, query, where, getDocs } from 'firebase/firestore';
 import { useNavigation } from '@react-navigation/native';
 
 export default function PaymentsScreen() {
@@ -19,9 +19,9 @@ export default function PaymentsScreen() {
     if (user) {
       try {
         const incoming: any[] = [];
-        
+
         // 1. Fetch Mobile App native transactions
-        const mobileQ = query(collection(db, "payments"), where("userId", "==", user.uid));
+        const mobileQ = query(collection(db, 'payments'), where('userId', '==', user.uid));
         const mobilePromise = getDocs(mobileQ).then(snap => {
            snap.forEach(doc => {
               const data = doc.data();
@@ -29,13 +29,13 @@ export default function PaymentsScreen() {
                  id: doc.id,
                  ...data,
                  // Ensure Date object exists for local sorting
-                 _normalizedDate: data.date?.toDate ? data.date.toDate() : new Date(data.date || 0)
+                 _normalizedDate: data.date?.toDate ? data.date.toDate() : new Date(data.date || 0),
               });
            });
         });
 
         // 2. Fetch Web App transactions
-        const webQ = query(collection(db, "users", user.uid, "transactions"));
+        const webQ = query(collection(db, 'users', user.uid, 'transactions'));
         const webPromise = getDocs(webQ).then(snap => {
            snap.forEach(doc => {
               const data = doc.data();
@@ -45,19 +45,19 @@ export default function PaymentsScreen() {
                  credits: data.amount || 0, // Maps Web App 'amount' to Mobile 'credits' UI logic
                  planName: data.planName || 'Unknown',
                  status: data.status === 'Success' ? 'SUCCESS' : (data.status || 'PENDING'),
-                 _normalizedDate: data.createdAt?.toDate ? data.createdAt.toDate() : new Date(data.createdAt || 0)
+                 _normalizedDate: data.createdAt?.toDate ? data.createdAt.toDate() : new Date(data.createdAt || 0),
               });
            });
         });
 
         await Promise.all([mobilePromise, webPromise]);
-        
+
         // Sort locally by date descending
         incoming.sort((a, b) => b._normalizedDate.getTime() - a._normalizedDate.getTime());
-        
+
         setPayments(incoming);
       } catch (e) {
-        console.error("Ledger fetch failed", e);
+        console.error('Ledger fetch failed', e);
       }
     }
     setLoading(false);
@@ -74,11 +74,11 @@ export default function PaymentsScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={["top"]}>
+    <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={styles.header}>
         <View style={{ flex: 1 }} />
         <Text style={[styles.title, { color: colors.foreground }]}>Payments Made</Text>
-        <View style={{ flex: 1, alignItems: "flex-end" }}>
+        <View style={{ flex: 1, alignItems: 'flex-end' }}>
           <TouchableOpacity
             onPress={() => {
               if (navigation?.canGoBack && navigation.canGoBack()) {
@@ -93,8 +93,8 @@ export default function PaymentsScreen() {
           </TouchableOpacity>
         </View>
       </View>
-      
-      <ScrollView 
+
+      <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
       >
@@ -105,7 +105,7 @@ export default function PaymentsScreen() {
         </View>
 
         <View style={[styles.listHeader, { backgroundColor: colors.card, borderColor: colors.border }]}>
-           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
              <Feather name="credit-card" size={18} color="#6366F1" />
              <Text style={[styles.listHeaderTitle, { color: colors.foreground }]}>Absolute Transaction History</Text>
            </View>
@@ -113,7 +113,7 @@ export default function PaymentsScreen() {
              <Text style={[styles.countText, { color: colors.foreground }]}>{payments.length} Records</Text>
            </View>
         </View>
-        
+
         {loading ? (
           <ActivityIndicator size="large" color="#6366F1" style={{ marginTop: 40 }} />
         ) : payments.length === 0 ? (
@@ -121,9 +121,9 @@ export default function PaymentsScreen() {
              <Feather name="clock" size={48} color={colors.border} style={{ marginBottom: 16 }} />
              <Text style={[styles.emptyTitle, { color: colors.foreground }]}>No Transactions Mapped</Text>
              <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>Purchase AI Credits securely via the Upgrade screen to log your initial receipt.</Text>
-             <TouchableOpacity 
-               style={[styles.emptyBtn, { backgroundColor: "rgba(99, 102, 241, 0.1)" }]}
-               onPress={() => navigation.navigate("Upgrade")}
+             <TouchableOpacity
+               style={[styles.emptyBtn, { backgroundColor: 'rgba(99, 102, 241, 0.1)' }]}
+               onPress={() => navigation.navigate('Upgrade')}
              >
                <Text style={styles.emptyBtnText}>View Subscription Plans</Text>
              </TouchableOpacity>
@@ -131,16 +131,16 @@ export default function PaymentsScreen() {
         ) : (
           payments.map((p, idx) => {
             const dateObj = p._normalizedDate;
-            const isSuccess = p.status === "SUCCESS";
-            
-            let displayCredits = "X";
+            const isSuccess = p.status === 'SUCCESS';
+
+            let displayCredits = 'X';
             if (p.credits !== undefined) {
               displayCredits = p.credits;
             } else {
-              if (p.planName?.includes("Pro")) displayCredits = "200";
-              else if (p.planName?.includes("Ultimate")) displayCredits = "400";
-              else if (p.planName?.includes("Vault")) displayCredits = "0";
-              else if (p.amount) displayCredits = p.amount.toString();
+              if (p.planName?.includes('Pro')) {displayCredits = '200';}
+              else if (p.planName?.includes('Ultimate')) {displayCredits = '400';}
+              else if (p.planName?.includes('Vault')) {displayCredits = '0';}
+              else if (p.amount) {displayCredits = p.amount.toString();}
             }
 
             return (
@@ -149,28 +149,28 @@ export default function PaymentsScreen() {
                    <View style={styles.dateWrap}>
                      <Feather name="clock" size={14} color={colors.mutedForeground} />
                      <Text style={[styles.dateText, { color: colors.mutedForeground }]}>
-                       {dateObj ? dateObj.toLocaleString() : "Processing Engine..."}
+                       {dateObj ? dateObj.toLocaleString() : 'Processing Engine...'}
                      </Text>
                    </View>
-                   <View style={[styles.statusBadge, { backgroundColor: isSuccess ? "rgba(16, 185, 129, 0.1)" : "rgba(244, 63, 94, 0.1)" }]}>
-                     <Feather name={isSuccess ? "check-circle" : "x-circle"} size={12} color={isSuccess ? "#10B981" : "#F43F5E"} />
-                     <Text style={[styles.statusText, { color: isSuccess ? "#10B981" : "#F43F5E" }]}>
-                       {isSuccess ? "Cleared" : "Failed / Blocked"}
+                   <View style={[styles.statusBadge, { backgroundColor: isSuccess ? 'rgba(16, 185, 129, 0.1)' : 'rgba(244, 63, 94, 0.1)' }]}>
+                     <Feather name={isSuccess ? 'check-circle' : 'x-circle'} size={12} color={isSuccess ? '#10B981' : '#F43F5E'} />
+                     <Text style={[styles.statusText, { color: isSuccess ? '#10B981' : '#F43F5E' }]}>
+                       {isSuccess ? 'Cleared' : 'Failed / Blocked'}
                      </Text>
                    </View>
                  </View>
-                 
+
                  <View style={styles.cardBody}>
                    <View style={{ flex: 1 }}>
-                     <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 4 }}>
+                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
                        <Feather name="arrow-down-circle" size={14} color="#38BDF8" />
-                       <Text style={[styles.planName, { color: colors.foreground }]}>{p.planName || "Tier Upgrade"}</Text>
+                       <Text style={[styles.planName, { color: colors.foreground }]}>{p.planName || 'Tier Upgrade'}</Text>
                      </View>
                      <Text style={[styles.amountText, { color: colors.foreground }]}>
-                       ₹{p.amount ? p.amount.toFixed(2) : "0.00"}
+                       ₹{p.amount ? p.amount.toFixed(2) : '0.00'}
                      </Text>
                    </View>
-                   
+
                    <View style={styles.creditsBadge}>
                      <Text style={styles.creditsText}>+{displayCredits} AI</Text>
                    </View>
@@ -186,50 +186,50 @@ export default function PaymentsScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: { padding: 20, borderBottomWidth: 1, borderBottomColor: "rgba(150,150,150,0.1)", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  title: { fontSize: 20, },
-  closeBtn: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  header: { padding: 20, borderBottomWidth: 1, borderBottomColor: 'rgba(150,150,150,0.1)', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  title: { fontSize: 20 },
+  closeBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   content: { padding: 20, gap: 16, paddingBottom: 60 },
   heroWrap: { marginBottom: 8, paddingHorizontal: 4 },
   heroDesc: { fontSize: 13, lineHeight: 20 },
-  
+
   listHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     padding: 16,
     borderRadius: 16,
     borderWidth: 1,
     marginBottom: 8,
   },
-  listHeaderTitle: { fontSize: 14, },
+  listHeaderTitle: { fontSize: 14 },
   countBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
-  countText: { fontSize: 10, textTransform: "uppercase", letterSpacing: 1 },
+  countText: { fontSize: 10, textTransform: 'uppercase', letterSpacing: 1 },
 
-  emptyWrap: { alignItems: "center", justifyContent: "center", padding: 40, borderRadius: 20, borderWidth: 1, borderStyle: "dashed" },
+  emptyWrap: { alignItems: 'center', justifyContent: 'center', padding: 40, borderRadius: 20, borderWidth: 1, borderStyle: 'dashed' },
   emptyTitle: { fontSize: 18, marginBottom: 8 },
-  emptyText: { fontSize: 13, textAlign: "center", marginBottom: 24, lineHeight: 20 },
+  emptyText: { fontSize: 13, textAlign: 'center', marginBottom: 24, lineHeight: 20 },
   emptyBtn: { paddingHorizontal: 20, paddingVertical: 12, borderRadius: 12 },
-  emptyBtnText: { color: "#6366F1", fontSize: 14, },
+  emptyBtnText: { color: '#6366F1', fontSize: 14 },
 
   card: { padding: 16, borderRadius: 20, borderWidth: 1 },
-  cardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: "rgba(150,150,150,0.1)" },
-  dateWrap: { flexDirection: "row", alignItems: "center", gap: 6 },
-  dateText: { fontSize: 12, },
-  statusBadge: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
-  statusText: { fontSize: 10, textTransform: "uppercase", letterSpacing: 1 },
+  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: 'rgba(150,150,150,0.1)' },
+  dateWrap: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dateText: { fontSize: 12 },
+  statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
+  statusText: { fontSize: 10, textTransform: 'uppercase', letterSpacing: 1 },
 
-  cardBody: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
-  planName: { fontSize: 15, },
-  amountText: { fontSize: 24, },
-  
+  cardBody: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
+  planName: { fontSize: 15 },
+  amountText: { fontSize: 24 },
+
   creditsBadge: {
-    backgroundColor: "rgba(245, 158, 11, 0.1)",
+    backgroundColor: 'rgba(245, 158, 11, 0.1)',
     borderWidth: 1,
-    borderColor: "rgba(245, 158, 11, 0.2)",
+    borderColor: 'rgba(245, 158, 11, 0.2)',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
   },
-  creditsText: { color: "#F59E0B", fontSize: 12, letterSpacing: 1 }
+  creditsText: { color: '#F59E0B', fontSize: 12, letterSpacing: 1 },
 });

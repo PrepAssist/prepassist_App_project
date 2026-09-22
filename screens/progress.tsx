@@ -1,21 +1,19 @@
-import React, { useMemo, useState } from "react";
-import { Platform, View,
+import React, { useMemo, useState } from 'react';
+import { View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Dimensions, } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+  Dimensions } from 'react-native';
 import Feather from 'react-native-vector-icons/Feather';
-import { LinearGradient } from 'react-native-linear-gradient';
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useNavigation } from "@react-navigation/native";
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
 
-import { useApp } from "@/contexts/AppContext";
-import { useColors } from "@/hooks/useColors";
-import { Card, SectionHeader, Pill } from "@/components/ui";
+import { useApp } from '@/contexts/AppContext';
+import { useColors } from '@/hooks/useColors';
+import { Card, SectionHeader, Pill } from '@/components/ui';
 
-const { width } = Dimensions.get("window");
+const { width } = Dimensions.get('window');
 
 export default function ProgressScreen() {
   const colors = useColors();
@@ -23,16 +21,16 @@ export default function ProgressScreen() {
   const navigation = useNavigation<any>();
   const { quizzes } = useApp();
 
-  const [activeFilter, setActiveFilter] = useState<string>("All Sources");
+  const [activeFilter, setActiveFilter] = useState<string>('All Sources');
   const [showDropdown, setShowDropdown] = useState(false);
 
-  const filters = ["All Sources", "AI Prelims", "Question Bank", "PDF Quiz"];
+  const filters = ['All Sources', 'AI Prelims', 'Question Bank', 'PDF Quiz'];
 
   const filteredQuizzes = useMemo(() => {
     const completed = quizzes.filter((q) => q.completed);
-    if (activeFilter === "All Sources") return completed;
-    if (activeFilter === "AI Prelims") return completed.filter((q) => q.source === "topic"); // Approximation
-    if (activeFilter === "PDF Quiz") return completed.filter((q) => q.source === "pdf");
+    if (activeFilter === 'All Sources') {return completed;}
+    if (activeFilter === 'AI Prelims') {return completed.filter((q) => q.source === 'topic');} // Approximation
+    if (activeFilter === 'PDF Quiz') {return completed.filter((q) => q.source === 'pdf');}
     return []; // Question Bank not fully implemented natively yet
   }, [quizzes, activeFilter]);
 
@@ -54,11 +52,10 @@ export default function ProgressScreen() {
 
   return (
     <View style={[s.root, { backgroundColor: colors.background, paddingTop: insets.top }]}>
-      
+
       <ScrollView contentContainerStyle={[s.scroll, { paddingBottom: insets.bottom + 40 }]} showsVerticalScrollIndicator={false}>
-        
+
         <View style={s.header}>
-          {Platform.OS !== 'ios' && (
           <TouchableOpacity
             onPress={() => {
               if (navigation?.canGoBack && navigation.canGoBack()) {
@@ -71,8 +68,7 @@ export default function ProgressScreen() {
           >
             <Feather name="arrow-left" size={20} color={colors.foreground} />
           </TouchableOpacity>
-          )}
-          <Pill label="Performance Telemetry" icon="activity" color={colors.accent} background={colors.accent + "1A"} />
+          <Pill label="Performance Telemetry" icon="activity" color={colors.accent} background={colors.accent + '1A'} />
           <Text style={[s.title, { color: colors.foreground }]}>
             Cumulative <Text style={{ color: colors.accent }}>Progress.</Text>
           </Text>
@@ -115,28 +111,28 @@ export default function ProgressScreen() {
 
         {/* Source Filters Dropdown */}
         <View style={{ zIndex: 10, marginBottom: 24 }}>
-          <TouchableOpacity 
-            style={[s.dropdownHeader, { backgroundColor: colors.card, borderColor: colors.border }]} 
+          <TouchableOpacity
+            style={[s.dropdownHeader, { backgroundColor: colors.card, borderColor: colors.border }]}
             onPress={() => setShowDropdown(!showDropdown)}
             activeOpacity={0.7}
           >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Feather name="filter" size={16} color={colors.accent} />
               <Text style={[s.dropdownHeaderText, { color: colors.foreground }]}>Source: {activeFilter}</Text>
             </View>
-            <Feather name={showDropdown ? "chevron-up" : "chevron-down"} size={20} color={colors.mutedForeground} />
+            <Feather name={showDropdown ? 'chevron-up' : 'chevron-down'} size={20} color={colors.mutedForeground} />
           </TouchableOpacity>
-          
+
           {showDropdown && (
             <View style={[s.dropdownMenu, { backgroundColor: colors.card, borderColor: colors.border }]}>
               {filters.map((f, i) => (
-                <TouchableOpacity 
-                  key={f} 
+                <TouchableOpacity
+                  key={f}
                   style={[
-                    s.dropdownItem, 
+                    s.dropdownItem,
                     { borderBottomColor: colors.border },
-                    i === filters.length - 1 && { borderBottomWidth: 0 }
-                  ]} 
+                    i === filters.length - 1 && { borderBottomWidth: 0 },
+                  ]}
                   onPress={() => { setActiveFilter(f); setShowDropdown(false); }}
                 >
                   <Text style={[s.dropdownItemText, { color: activeFilter === f ? colors.accent : colors.foreground }]}>{f}</Text>
@@ -148,7 +144,7 @@ export default function ProgressScreen() {
         </View>
 
         <SectionHeader title="Chronological History" />
-        
+
         {filteredQuizzes.length === 0 ? (
           <View style={[s.emptyBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Feather name="target" size={32} color={colors.mutedForeground} />
@@ -171,7 +167,7 @@ export default function ProgressScreen() {
                         {q.questions.length} Queries • {Math.round(q.durationSec)}s
                       </Text>
                     </View>
-                    
+
                     <View style={s.historyStatsBox}>
                       <View style={s.statCol}>
                         <Text style={[s.statColLabel, { color: colors.accent }]}>ACC</Text>
@@ -201,7 +197,7 @@ export default function ProgressScreen() {
 function MetricCard({ title, value, icon, color, colors }: any) {
   return (
     <View style={[s.metricCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <Text style={[s.metricValue, { color: colors.foreground }]}>{value}</Text>
         <Feather name={icon} size={20} color={color} />
       </View>
@@ -215,7 +211,7 @@ const s = StyleSheet.create({
   scroll: { padding: 20, paddingBottom: 40 },
   header: {
     marginBottom: 24,
-    alignItems: "flex-start",
+    alignItems: 'flex-start',
   },
   title: {
     fontSize: 32,
@@ -229,8 +225,8 @@ const s = StyleSheet.create({
   },
 
   metricsGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 12,
     marginBottom: 24,
   },
@@ -246,15 +242,15 @@ const s = StyleSheet.create({
   },
   metricLabel: {
     fontSize: 11,
-    textTransform: "uppercase",
+    textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginTop: 12,
   },
 
   dropdownHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingVertical: 16,
     borderRadius: 16,
@@ -264,14 +260,14 @@ const s = StyleSheet.create({
     fontSize: 15,
     },
   dropdownMenu: {
-    position: "absolute",
+    position: 'absolute',
     top: 60,
     left: 0,
     right: 0,
     borderRadius: 16,
     borderWidth: 1,
     paddingVertical: 8,
-    shadowColor: "#000",
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.1,
     shadowRadius: 20,
@@ -279,9 +275,9 @@ const s = StyleSheet.create({
     zIndex: 20,
   },
   dropdownItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -291,8 +287,8 @@ const s = StyleSheet.create({
     },
 
   emptyBox: {
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
     padding: 32,
     borderRadius: 24,
     borderWidth: 1,
@@ -300,13 +296,13 @@ const s = StyleSheet.create({
   },
   emptyText: {
     fontSize: 14,
-    textAlign: "center",
+    textAlign: 'center',
   },
 
   historyRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 12,
   },
   historyTopic: {
@@ -317,14 +313,14 @@ const s = StyleSheet.create({
     fontSize: 12,
     },
   historyStatsBox: {
-    flexDirection: "row",
+    flexDirection: 'row',
     gap: 12,
-    backgroundColor: "rgba(0,0,0,0.03)",
+    backgroundColor: 'rgba(0,0,0,0.03)',
     padding: 10,
     borderRadius: 12,
   },
   statCol: {
-    alignItems: "center",
+    alignItems: 'center',
   },
   statColLabel: {
     fontSize: 9,

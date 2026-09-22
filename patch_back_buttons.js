@@ -9,7 +9,7 @@ function processFile(filePath) {
 
     // Check if file has arrow-left and navigation.goBack
     if (content.includes('arrow-left') && content.includes('navigation.goBack')) {
-        
+
         // Ensure Platform is imported
         if (!content.includes('Platform,')) {
             content = content.replace(/import\s+{([^}]*)}\s+from\s+['"]react-native['"];/, (match, p1) => {
@@ -24,12 +24,12 @@ function processFile(filePath) {
         // It's tricky to parse JSX with regex, so we'll look for:
         // <TouchableOpacity ... onPress={() => navigation.goBack()} ...
         // and add `{Platform.OS !== 'ios' && (` before it, and `)}` after it.
-        
+
         // Let's use a simpler approach: finding the line with arrow-left, then going up to find the TouchableOpacity, and down to find the closing tag.
-        
+
         const lines = content.split('\n');
         for (let i = 0; i < lines.length; i++) {
-            if (lines[i].includes('name="arrow-left"') && (lines[i].includes('<Feather') || lines[i-1]?.includes('<Feather'))) {
+            if (lines[i].includes('name="arrow-left"') && (lines[i].includes('<Feather') || lines[i - 1]?.includes('<Feather'))) {
                 // Find the opening TouchableOpacity above it
                 let openIdx = i;
                 let foundGoBack = false;
@@ -57,7 +57,7 @@ function processFile(filePath) {
                         }
                         closeIdx++;
                     }
-                    
+
                     if (closeIdx < lines.length && !lines[openIdx - 1].includes('Platform.OS')) {
                         // Get indentation
                         const indent = lines[openIdx].match(/^\s*/)[0];
@@ -69,7 +69,7 @@ function processFile(filePath) {
                 }
             }
         }
-        
+
         if (changed) {
             fs.writeFileSync(filePath, lines.join('\n'));
             console.log(`Updated ${path.basename(filePath)}`);

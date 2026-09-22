@@ -1,37 +1,34 @@
 import Feather from 'react-native-vector-icons/Feather';
-import ReactNativeHapticFeedback from "react-native-haptic-feedback";
-const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") };
-import { Image } from "react-native";
+import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
+const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger('impactLight'), notificationAsync: () => ReactNativeHapticFeedback.trigger('notificationSuccess'), selectionAsync: () => ReactNativeHapticFeedback.trigger('selection') };
+import { Image } from 'react-native';
 import * as ImagePicker from 'react-native-image-picker';
 import DocumentPicker from 'react-native-document-picker';
 import LinearGradient from 'react-native-linear-gradient';
 import { useRoute, useNavigation } from '@react-navigation/native';
-import React, { useState } from "react";
-import * as FileSystem from 'react-native-fs';
+import React, { useState } from 'react';
 import {
   Alert,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
   TouchableOpacity,
-  ActivityIndicator,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useApp, type MainsEvaluation } from "@/contexts/AppContext";
-import { useColors } from "@/hooks/useColors";
-import { extractUPSCKeywords, recordUserKeywordAttendance } from "@/lib/keywords";
-import { evaluateMains } from "@/lib/ai";
-import { safeReadFileBase64 } from "@/lib/api";
-import { useAuth } from "@/contexts/AuthContext";
-import { CircularProgress } from "@/components/ui";
-import { usePipelineProgress } from "@/hooks/usePipelineProgress";
-import { auth, db } from "@/lib/firebase";
-import { doc, updateDoc, increment } from "firebase/firestore";
+import { useApp } from '@/contexts/AppContext';
+import { useColors } from '@/hooks/useColors';
+import { extractUPSCKeywords, recordUserKeywordAttendance } from '@/lib/keywords';
+import { evaluateMains } from '@/lib/ai';
+import { safeReadFileBase64 } from '@/lib/api';
+import { useAuth } from '@/contexts/AuthContext';
+import { CircularProgress } from '@/components/ui';
+import { usePipelineProgress } from '@/hooks/usePipelineProgress';
+import { auth, db } from '@/lib/firebase';
+import { doc, updateDoc, increment } from 'firebase/firestore';
 
 const WORD_LIMITS = [200, 250, 300, 1000];
 
@@ -41,17 +38,29 @@ export default function EvaluateMainsScreen() {
   const navigation = useNavigation<any>();
   const { evaluations, addEvaluation } = useApp();
   const route = useRoute<any>();
-  const { prefillQuestion, prefillPaper, topic } = route?.params || {};
+  const { prefillQuestion, topic } = route?.params || {};
   const { profile, user, loading: authLoading } = useAuth();
 
-  const [inputType, setInputType] = useState<"upload" | "text">("upload");
+  const [inputType, setInputType] = useState<'upload' | 'text'>('upload');
   const [question, setQuestion] = useState(
     prefillQuestion ||
       (topic
         ? `Analyze the key issues and strategic significance of ${topic} in modern Indian governance and development.`
-        : "")
+        : '')
   );
   const [wordLimit, setWordLimit] = useState<number>(250);
+  const [includeNotes, setIncludeNotes] = useState(true);
+  const [includeCurrentAffairs, setIncludeCurrentAffairs] = useState(true);
+
+  const [imageUri, setImageUri] = useState<string | null>(null);
+  const [fileName, setFileName] = useState<string | null>(null);
+  const [fileSize, setFileSize] = useState<number | null>(null);
+  const [_imageBase64, setImageBase64] = useState<string | null>(null);
+  const [imageMime, setImageMime] = useState<string>('image/jpeg');
+  const [answerText, setAnswerText] = useState('');
+  const [isEvaluating, setIsEvaluating] = useState(false);
+
+  const handledSharedMainsUriRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
     if (route?.params?.prefillQuestion) {
@@ -62,30 +71,18 @@ export default function EvaluateMainsScreen() {
       );
     }
   }, [route?.params?.prefillQuestion, route?.params?.topic]);
-  const [includeNotes, setIncludeNotes] = useState(true);
-  const [includeCurrentAffairs, setIncludeCurrentAffairs] = useState(true);
-
-  const [imageUri, setImageUri] = useState<string | null>(null);
-  const [fileName, setFileName] = useState<string | null>(null);
-  const [fileSize, setFileSize] = useState<number | null>(null);
-  const [imageBase64, setImageBase64] = useState<string | null>(null);
-  const [imageMime, setImageMime] = useState<string>("image/jpeg");
-  const [answerText, setAnswerText] = useState("");
-  const [isEvaluating, setIsEvaluating] = useState(false);
-
-  const handledSharedMainsUriRef = React.useRef<string | null>(null);
 
   const isPdf =
-    imageMime === "application/pdf" ||
-    (fileName != null && fileName.toLowerCase().endsWith(".pdf")) ||
-    (imageUri != null && imageUri.toLowerCase().endsWith(".pdf"));
+    imageMime === 'application/pdf' ||
+    (fileName != null && fileName.toLowerCase().endsWith('.pdf')) ||
+    (imageUri != null && imageUri.toLowerCase().endsWith('.pdf'));
 
   // Strict Authentication Guard — skip redirect during active evaluation
   React.useEffect(() => {
     if (!authLoading && !user && !isEvaluating) {
       navigation.reset({
         index: 0,
-        routes: [{ name: "Login" }],
+        routes: [{ name: 'Login' }],
       });
     }
   }, [user, authLoading, navigation, isEvaluating]);
@@ -93,29 +90,31 @@ export default function EvaluateMainsScreen() {
   React.useEffect(() => {
     if (route?.params?.sharedFile) {
       const file = route.params.sharedFile;
-      if (file?.uri && handledSharedMainsUriRef.current !== file.uri) {
-        handledSharedMainsUriRef.current = file.uri;
-        setInputType("upload");
+      const key = `${file?.uri}_${route?.params?.sharedAt || ''}`;
+      if (file?.uri && handledSharedMainsUriRef.current !== key) {
+        handledSharedMainsUriRef.current = key;
+        const prefillQ = route?.params?.prefillQuestion;
+        navigation.setParams({ sharedFile: undefined, sharedAt: undefined, prefillQuestion: undefined });
+        setInputType('upload');
         setImageUri(file.uri || null);
-        const name = file.name || (file.mimeType?.includes("pdf") ? "answer_copy.pdf" : "answer_copy.jpg");
+        const name = file.name || (file.mimeType?.includes('pdf') ? 'answer_copy.pdf' : 'image/jpeg');
         setFileName(name);
         setFileSize(file.size || null);
-        const mime = file.mimeType || (name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "image/jpeg");
+        const mime = file.mimeType || (name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
         setImageMime(mime);
-        if (route?.params?.prefillQuestion) {
-          setQuestion(route.params.prefillQuestion);
+        if (prefillQ) {
+          setQuestion(prefillQ);
         }
         Haptics.impactAsync();
         // User workflow: directly routes to this screen with the attached file.
         // Execution ONLY occurs when the user enters the question and clicks "Run UPSC Evaluation".
       }
     }
-  }, [route?.params?.sharedFile, route?.params?.prefillQuestion]);
+  }, [route?.params?.sharedFile, route?.params?.sharedAt, route?.params?.prefillQuestion, navigation]);
 
   // MNC-Standard continuous time-calibrated progress
   const {
     progress: simulatedProgress,
-    elapsedSeconds,
     isCompleting,
     triggerSuccess: triggerProgressSuccess,
   } = usePipelineProgress({
@@ -123,16 +122,16 @@ export default function EvaluateMainsScreen() {
   });
 
   const captureFromCamera = async () => {
-    if (Platform.OS === "web") {
+    if (Platform.OS === 'web') {
       Alert.alert(
-        "Use Expo Go on your phone",
+        'Use Expo Go on your phone',
         "The camera is available on iOS/Android. On web, please use 'Pick image' instead."
       );
       return;
     }
     const perm = await { granted: true };
     if (!perm.granted) {
-      Alert.alert("Camera permission required");
+      Alert.alert('Camera permission required');
       return;
     }
     const result = await ImagePicker.launchCamera({
@@ -144,9 +143,9 @@ export default function EvaluateMainsScreen() {
     if (!result.didCancel && (result.assets && result.assets[0])) {
       const a = result.assets[0];
       setImageUri(a.uri || null);
-      setFileName(a.fileName || "camera_capture.jpg");
+      setFileName(a.fileName || 'camera_capture.jpg');
       setFileSize(a.fileSize || null);
-      setImageMime(a.type || "image/jpeg");
+      setImageMime(a.type || 'image/jpeg');
       Haptics.impactAsync();
     }
   };
@@ -160,9 +159,9 @@ export default function EvaluateMainsScreen() {
     if (!result.didCancel && (result.assets && result.assets[0])) {
       const a = result.assets[0];
       setImageUri(a.uri || null);
-      setFileName(a.fileName || "gallery_photo.jpg");
+      setFileName(a.fileName || 'gallery_photo.jpg');
       setFileSize(a.fileSize || null);
-      setImageMime(a.type || "image/jpeg");
+      setImageMime(a.type || 'image/jpeg');
       Haptics.impactAsync();
     }
   };
@@ -173,17 +172,17 @@ export default function EvaluateMainsScreen() {
         type: [DocumentPicker.types.pdf, DocumentPicker.types.images],
       });
       if (res?.uri) {
-        setInputType("upload");
+        setInputType('upload');
         setImageUri(res.uri);
-        const name = res.name || "answer_copy.pdf";
+        const name = res.name || 'answer_copy.pdf';
         setFileName(name);
         setFileSize(res.size || null);
-        setImageMime(res.type || (name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "image/jpeg"));
+        setImageMime(res.type || (name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg'));
         Haptics.impactAsync();
       }
     } catch (err) {
       if (!DocumentPicker.isCancel(err)) {
-        console.warn("DocumentPicker error:", err);
+        console.warn('DocumentPicker error:', err);
       }
     }
   };
@@ -192,38 +191,38 @@ export default function EvaluateMainsScreen() {
     const activeQ = (questionOverride || question).trim();
     if (!activeQ) {
       Alert.alert(
-        "Question Required",
-        "Please enter the exact UPSC Mains question or topic focus before running evaluation.",
-        [{ text: "OK" }]
+        'Question Required',
+        'Please enter the exact UPSC Mains question or topic focus before running evaluation.',
+        [{ text: 'OK' }]
       );
       return;
     }
     const activeImg = imageOverride || imageUri;
     const activeMime = mimeOverride || imageMime;
-    if (inputType === "upload" && !activeImg) {
+    if (inputType === 'upload' && !activeImg) {
       Alert.alert(
-        "Answer Sheet Required",
-        "Please capture a photo, upload an image, or select a PDF copy of your handwritten answer.",
-        [{ text: "OK" }]
+        'Answer Sheet Required',
+        'Please capture a photo, upload an image, or select a PDF copy of your handwritten answer.',
+        [{ text: 'OK' }]
       );
       return;
     }
-    if (inputType === "text" && !answerText.trim()) {
+    if (inputType === 'text' && !answerText.trim()) {
       Alert.alert(
-        "Typed Answer Required",
-        "Please type your essay/answer in the text box before evaluating.",
-        [{ text: "OK" }]
+        'Typed Answer Required',
+        'Please type your essay/answer in the text box before evaluating.',
+        [{ text: 'OK' }]
       );
       return;
     }
 
     if (!profile || profile.credits < 3) {
       Alert.alert(
-        "Insufficient AI Credits",
-        "Mains Answer Evaluation requires 3 AI Credits. Please upgrade to Pro to continue.",
+        'Insufficient AI Credits',
+        'Mains Answer Evaluation requires 3 AI Credits. Please upgrade to Pro to continue.',
         [
-          { text: "Cancel", style: "cancel" },
-          { text: "Upgrade", onPress: () => navigation.navigate("Pricing" as never) }
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Upgrade', onPress: () => navigation.navigate('Pricing' as never) },
         ]
       );
       return;
@@ -231,14 +230,14 @@ export default function EvaluateMainsScreen() {
 
     setIsEvaluating(true);
     try {
-      let b64 = "";
-      if (inputType === "upload" && activeImg) {
+      let b64 = '';
+      if (inputType === 'upload' && activeImg) {
         b64 = await safeReadFileBase64(activeImg);
       }
 
-      const paperVal = wordLimit >= 1000 ? "Essay" : "GS-2";
+      const paperVal = wordLimit >= 1000 ? 'Essay' : 'GS-2';
       const result = await evaluateMains(
-        inputType === "upload"
+        inputType === 'upload'
           ? {
             question: activeQ,
             paper: paperVal,
@@ -265,35 +264,35 @@ export default function EvaluateMainsScreen() {
       });
 
       triggerProgressSuccess();
-      if (Platform.OS !== "web") {
+      if (Platform.OS !== 'web') {
         Haptics.notificationAsync();
       }
       await new Promise((resolve) => setTimeout(resolve, 400));
 
       if (auth.currentUser) {
-        await updateDoc(doc(db, "users", auth.currentUser.uid), {
-          credits: increment(-3)
+        await updateDoc(doc(db, 'users', auth.currentUser.uid), {
+          credits: increment(-3),
         });
 
         // Real-time syllabus keyword attendance recording
         const kws = topic ? [topic.trim()] : extractUPSCKeywords(question, answerText);
         if (kws.length > 0) {
-          recordUserKeywordAttendance(auth.currentUser.uid, kws, "mains").catch((err) =>
-            console.error("Error recording keyword attendance in EvaluateMains:", err)
+          recordUserKeywordAttendance(auth.currentUser.uid, kws, 'mains').catch((err) =>
+            console.error('Error recording keyword attendance in EvaluateMains:', err)
           );
         }
       }
 
-      navigation.navigate("MainsResultDetail", { id: e.id });
+      navigation.navigate('MainsResultDetail', { id: e.id });
 
       // Reset
       setImageUri(null);
       setImageBase64(null);
-      setAnswerText("");
-      setQuestion("");
+      setAnswerText('');
+      setQuestion('');
     } catch (err: any) {
-      console.error("Evaluation error detail:", err);
-      Alert.alert("Evaluation failed", err.message || "Could not reach the AI evaluator.");
+      console.error('Evaluation error detail:', err);
+      Alert.alert('Evaluation failed', err.message || 'Could not reach the AI evaluator.');
     } finally {
       setIsEvaluating(false);
     }
@@ -301,10 +300,10 @@ export default function EvaluateMainsScreen() {
 
   const getScoreColor = (score: number, max: number) => {
     const pct = (score / max) * 100;
-    if (pct >= 80) return colors.primary;
-    if (pct >= 60) return colors.accent;
-    if (pct >= 40) return "#8B5A2B";
-    return "#EF4444";
+    if (pct >= 80) {return colors.primary;}
+    if (pct >= 60) {return colors.accent;}
+    if (pct >= 40) {return '#8B5A2B';}
+    return '#EF4444';
   };
 
   return (
@@ -317,7 +316,6 @@ export default function EvaluateMainsScreen() {
       >
         {/* Main Header */}
         <View style={styles.header}>
-          {Platform.OS !== 'ios' && (
             <TouchableOpacity
               onPress={() => {
                 if (navigation?.canGoBack && navigation.canGoBack()) {
@@ -330,7 +328,6 @@ export default function EvaluateMainsScreen() {
             >
               <Feather name="arrow-left" size={20} color={colors.foreground} />
             </TouchableOpacity>
-          )}
           <Text style={[styles.heroTitle, { color: colors.foreground }]}>AI Mains Evaluation</Text>
           <Text style={[styles.heroSubtitle, { color: colors.mutedForeground }]}>
             Submit your UPSC answer below. Our advanced pipeline analyzes handwritten texts alongside your personal knowledge vaults.
@@ -340,7 +337,7 @@ export default function EvaluateMainsScreen() {
         {/* Submission Panel */}
         <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.panelHeader}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <Feather name="cloud-lightning" size={24} color={colors.accent} />
               <Text style={[styles.panelTitle, { color: colors.foreground }]}>Submission Panel</Text>
             </View>
@@ -348,10 +345,10 @@ export default function EvaluateMainsScreen() {
             {/* Input Engine Toggle */}
             <View style={[styles.toggleWrap, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
               <TouchableOpacity
-                onPress={() => setInputType("upload")}
+                onPress={() => setInputType('upload')}
                 style={[
                   styles.toggleBtn,
-                  inputType === "upload" && {
+                  inputType === 'upload' && {
                     backgroundColor: colors.background,
                     borderColor: colors.border,
                     borderWidth: 1,
@@ -361,22 +358,22 @@ export default function EvaluateMainsScreen() {
                 <Feather
                   name="image"
                   size={14}
-                  color={inputType === "upload" ? colors.foreground : colors.mutedForeground}
+                  color={inputType === 'upload' ? colors.foreground : colors.mutedForeground}
                 />
                 <Text
                   style={[
                     styles.toggleBtnText,
-                    { color: inputType === "upload" ? colors.foreground : colors.mutedForeground },
+                    { color: inputType === 'upload' ? colors.foreground : colors.mutedForeground },
                   ]}
                 >
                   Hand-Written
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
-                onPress={() => setInputType("text")}
+                onPress={() => setInputType('text')}
                 style={[
                   styles.toggleBtn,
-                  inputType === "text" && {
+                  inputType === 'text' && {
                     backgroundColor: colors.background,
                     borderColor: colors.border,
                     borderWidth: 1,
@@ -386,12 +383,12 @@ export default function EvaluateMainsScreen() {
                 <Feather
                   name="pen-tool"
                   size={14}
-                  color={inputType === "text" ? colors.foreground : colors.mutedForeground}
+                  color={inputType === 'text' ? colors.foreground : colors.mutedForeground}
                 />
                 <Text
                   style={[
                     styles.toggleBtnText,
-                    { color: inputType === "text" ? colors.foreground : colors.mutedForeground },
+                    { color: inputType === 'text' ? colors.foreground : colors.mutedForeground },
                   ]}
                 >
                   Typed Answer
@@ -404,9 +401,9 @@ export default function EvaluateMainsScreen() {
           <View style={{ gap: 24, marginTop: 24 }}>
             {/* Question Input */}
             <View>
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                 <Text style={[styles.label, { color: colors.accent, marginBottom: 0 }]}>Topic / Question Focus *</Text>
-                <Text style={{ fontSize: 11, color: colors.mutedForeground, fontFamily: "Outfit-Medium" }}>REQUIRED FOR EVALUATION</Text>
+                <Text style={{ fontSize: 11, color: colors.mutedForeground, fontFamily: 'Outfit-Medium' }}>REQUIRED FOR EVALUATION</Text>
               </View>
               <TextInput
                 value={question}
@@ -426,7 +423,7 @@ export default function EvaluateMainsScreen() {
                 ]}
               />
               {!question.trim() && imageUri ? (
-                <Text style={{ fontSize: 12, color: colors.primary, marginTop: 4, fontFamily: "Outfit-Regular" }}>
+                <Text style={{ fontSize: 12, color: colors.primary, marginTop: 4, fontFamily: 'Outfit-Regular' }}>
                   Please enter the question above before clicking Evaluate below.
                 </Text>
               ) : null}
@@ -446,14 +443,14 @@ export default function EvaluateMainsScreen() {
                         styles.limitBtn,
                         {
                           backgroundColor: active ? colors.accent : colors.secondary,
-                          borderColor: active ? "transparent" : colors.border,
+                          borderColor: active ? 'transparent' : colors.border,
                         },
                       ]}
                     >
                       <Text
                         style={[
                           styles.limitBtnText,
-                          { color: active ? "#fff" : colors.mutedForeground },
+                          { color: active ? '#fff' : colors.mutedForeground },
                         ]}
                       >
                         {limit}
@@ -508,12 +505,12 @@ export default function EvaluateMainsScreen() {
             </View>
 
             {/* The Actual Input */}
-            {inputType === "upload" ? (
+            {inputType === 'upload' ? (
               imageUri ? (
                 isPdf ? (
                   <View style={[styles.pdfPreviewCard, { backgroundColor: colors.background, borderColor: colors.border }]}>
                     <LinearGradient
-                      colors={["#EF4444", "#DC2626"]}
+                      colors={['#EF4444', '#DC2626']}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 1 }}
                       style={styles.pdfIconWrap}
@@ -522,11 +519,11 @@ export default function EvaluateMainsScreen() {
                     </LinearGradient>
                     <View style={{ flex: 1, marginLeft: 12 }}>
                       <Text style={[styles.pdfFileName, { color: colors.foreground }]} numberOfLines={1}>
-                        {fileName || "handwritten_answer.pdf"}
+                        {fileName || 'handwritten_answer.pdf'}
                       </Text>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 }}>
-                        <View style={[styles.pdfBadge, { backgroundColor: "rgba(239, 68, 68, 0.12)" }]}>
-                          <Text style={[styles.pdfBadgeText, { color: "#EF4444" }]}>PDF ANSWER SHEET</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
+                        <View style={[styles.pdfBadge, { backgroundColor: 'rgba(239, 68, 68, 0.12)' }]}>
+                          <Text style={[styles.pdfBadgeText, { color: '#EF4444' }]}>PDF ANSWER SHEET</Text>
                         </View>
                         {fileSize ? (
                           <Text style={[styles.pdfFileSize, { color: colors.mutedForeground }]}>
@@ -545,7 +542,7 @@ export default function EvaluateMainsScreen() {
                         setImageUri(null);
                         setFileName(null);
                         setFileSize(null);
-                        setImageMime("image/jpeg");
+                        setImageMime('image/jpeg');
                       }}
                       hitSlop={8}
                     >
@@ -561,7 +558,7 @@ export default function EvaluateMainsScreen() {
                         setImageUri(null);
                         setFileName(null);
                         setFileSize(null);
-                        setImageMime("image/jpeg");
+                        setImageMime('image/jpeg');
                       }}
                     >
                       <Feather name="x" size={20} color={colors.foreground} />
@@ -576,7 +573,7 @@ export default function EvaluateMainsScreen() {
                     Photo or scanned PDF of your written answer sheet
                   </Text>
 
-                  <View style={{ flexDirection: "row", gap: 10, marginTop: 16 }}>
+                  <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
                     <TouchableOpacity
                       onPress={captureFromCamera}
                       style={[styles.captureBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
@@ -636,7 +633,13 @@ export default function EvaluateMainsScreen() {
                     <CircularProgress progress={simulatedProgress} size={30} color={colors.background} />
                   </View>
                   <Text style={[styles.evalBtnText, { color: colors.background }]}>
-                    Evaluating Answer ({Math.round(simulatedProgress)}%)... Please wait
+                    {isCompleting || simulatedProgress >= 100
+                      ? 'Evaluation Complete (100%)'
+                      : simulatedProgress < 28
+                      ? `Step 1/3: Reading Script (${Math.round(simulatedProgress)}%)`
+                      : simulatedProgress < 74
+                      ? `Step 2/3: UPSC Evaluation (${Math.round(simulatedProgress)}%)`
+                      : `Step 3/3: Formatting Feedback (${Math.round(simulatedProgress)}%)`}
                   </Text>
                 </>
               ) : (
@@ -675,28 +678,28 @@ export default function EvaluateMainsScreen() {
                     key={hist.id}
                     style={[
                       styles.historyRow,
-                      { borderBottomColor: index === evaluations.length - 1 ? "transparent" : colors.border },
+                      { borderBottomColor: index === evaluations.length - 1 ? 'transparent' : colors.border },
                     ]}
                   >
                     <View style={{ flex: 1, gap: 4 }}>
                       <Text style={[styles.historyRowTitle, { color: colors.foreground }]} numberOfLines={2}>
                         {hist.question}
                       </Text>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                        <View style={{ backgroundColor: "#F3EFE9", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 }}>
-                          <Text style={{ color: "#8B5A2B", fontSize: 10, }}>Target: {hist.wordCount}</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <View style={{ backgroundColor: '#F3EFE9', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 }}>
+                          <Text style={{ color: '#8B5A2B', fontSize: 10 }}>Target: {hist.wordCount}</Text>
                         </View>
                         <View style={[styles.inputTypePill, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
-                          <Feather name={hist.imageUri ? "image" : "pen-tool"} size={12} color={colors.accent} />
+                          <Feather name={hist.imageUri ? 'image' : 'pen-tool'} size={12} color={colors.accent} />
                           <Text style={[styles.inputTypePillText, { color: colors.mutedForeground }]}>
-                            {hist.imageUri ? "Handwritten" : "Typed"}
+                            {hist.imageUri ? 'Handwritten' : 'Typed'}
                           </Text>
                         </View>
                       </View>
                     </View>
 
-                    <View style={{ alignItems: "center", justifyContent: "center", paddingHorizontal: 16 }}>
-                      <View style={[styles.scoreBox, { backgroundColor: sColor + "15" }]}>
+                    <View style={{ alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 }}>
+                      <View style={[styles.scoreBox, { backgroundColor: sColor + '15' }]}>
                         <Text style={[styles.scoreText, { color: sColor }]}>
                           {displayScore} <Text style={{ fontSize: 10, opacity: 0.6 }}>/ 100</Text>
                         </Text>
@@ -705,7 +708,7 @@ export default function EvaluateMainsScreen() {
 
                     <TouchableOpacity
                       style={[styles.reassessBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
-                      onPress={() => navigation.navigate("MainsResultDetail", { id: hist.id })}
+                      onPress={() => navigation.navigate('MainsResultDetail', { id: hist.id })}
                     >
                       <Text style={[styles.reassessText, { color: colors.accent }]}>View Result</Text>
                     </TouchableOpacity>
@@ -733,9 +736,9 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(0,0,0,0.03)",
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.03)',
     marginBottom: 24,
   },
   heroTitle: {
@@ -755,10 +758,10 @@ const styles = StyleSheet.create({
     marginBottom: 32,
   },
   panelHeader: {
-    flexDirection: "column",
+    flexDirection: 'column',
     gap: 16,
     borderBottomWidth: 1,
-    borderBottomColor: "rgba(0,0,0,0.05)",
+    borderBottomColor: 'rgba(0,0,0,0.05)',
     paddingBottom: 24,
   },
   panelTitle: {
@@ -766,28 +769,28 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
   },
   toggleWrap: {
-    flexDirection: "row",
+    flexDirection: 'row',
     padding: 4,
     borderRadius: 16,
     borderWidth: 1,
   },
   toggleBtn: {
     flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
     paddingVertical: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "transparent",
+    borderColor: 'transparent',
   },
   toggleBtnText: {
     fontSize: 13,
   },
   label: {
     fontSize: 11,
-    textTransform: "uppercase",
+    textTransform: 'uppercase',
     letterSpacing: 1.5,
     marginBottom: 12,
   },
@@ -805,8 +808,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   limitRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 12,
   },
   limitBtn: {
@@ -819,8 +822,8 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   checkboxRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
     marginBottom: 12,
   },
@@ -829,8 +832,8 @@ const styles = StyleSheet.create({
     height: 24,
     borderRadius: 6,
     borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   checkboxLabel: {
     fontSize: 14,
@@ -838,26 +841,26 @@ const styles = StyleSheet.create({
   uploadBox: {
     height: 280,
     borderWidth: 2,
-    borderStyle: "dashed",
+    borderStyle: 'dashed',
     borderRadius: 24,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
     padding: 24,
   },
   uploadBoxTitle: {
     fontSize: 18,
-    fontWeight: "700",
-    fontFamily: "Outfit-Bold",
+    fontWeight: '700',
+    fontFamily: 'Outfit-Bold',
   },
   uploadBoxSubtitle: {
     fontSize: 13,
-    fontFamily: "Outfit-Regular",
+    fontFamily: 'Outfit-Regular',
     marginTop: 4,
-    textAlign: "center",
+    textAlign: 'center',
   },
   captureBtn: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
     paddingHorizontal: 16,
     paddingVertical: 12,
@@ -866,16 +869,16 @@ const styles = StyleSheet.create({
   },
   captureBtnText: {
     fontSize: 13,
-    fontWeight: "600",
-    fontFamily: "Outfit-SemiBold",
+    fontWeight: '600',
+    fontFamily: 'Outfit-SemiBold',
   },
   pdfPreviewCard: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     padding: 18,
     borderRadius: 20,
     borderWidth: 1,
-    shadowColor: "#000",
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
@@ -885,13 +888,13 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   pdfFileName: {
     fontSize: 15,
-    fontWeight: "700",
-    fontFamily: "Outfit-Bold",
+    fontWeight: '700',
+    fontFamily: 'Outfit-Bold',
   },
   pdfBadge: {
     paddingHorizontal: 8,
@@ -900,44 +903,44 @@ const styles = StyleSheet.create({
   },
   pdfBadgeText: {
     fontSize: 10,
-    fontWeight: "800",
-    fontFamily: "Outfit-Bold",
+    fontWeight: '800',
+    fontFamily: 'Outfit-Bold',
     letterSpacing: 0.5,
   },
   pdfFileSize: {
     fontSize: 12,
-    fontFamily: "Outfit-Regular",
+    fontFamily: 'Outfit-Regular',
   },
   pdfRemoveBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
     borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
     marginLeft: 8,
   },
   imagePreviewWrap: {
     height: 380,
     borderRadius: 24,
-    overflow: "hidden",
-    position: "relative",
-    backgroundColor: "rgba(0,0,0,0.03)",
+    overflow: 'hidden',
+    position: 'relative',
+    backgroundColor: 'rgba(0,0,0,0.03)',
   },
   imagePreview: {
-    width: "100%",
-    height: "100%",
+    width: '100%',
+    height: '100%',
   },
   replaceBtn: {
-    position: "absolute",
+    position: 'absolute',
     top: 16,
     right: 16,
     width: 44,
     height: 44,
     borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
@@ -947,7 +950,7 @@ const styles = StyleSheet.create({
     height: 280,
     borderRadius: 24,
     borderWidth: 1,
-    overflow: "hidden",
+    overflow: 'hidden',
   },
   textBox: {
     flex: 1,
@@ -958,19 +961,19 @@ const styles = StyleSheet.create({
   wordCountRow: {
     padding: 16,
     borderTopWidth: 1,
-    alignItems: "flex-end",
+    alignItems: 'flex-end',
   },
   wordCountText: {
     fontSize: 12,
   },
   evalBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 12,
     paddingVertical: 20,
     borderRadius: 20,
-    shadowColor: "#000",
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.15,
     shadowRadius: 16,
@@ -982,12 +985,12 @@ const styles = StyleSheet.create({
   historySection: {
     paddingHorizontal: 24,
     borderTopWidth: 1,
-    borderTopColor: "rgba(0,0,0,0.05)",
+    borderTopColor: 'rgba(0,0,0,0.05)',
     paddingTop: 32,
   },
   historyHeader: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
     marginBottom: 24,
   },
@@ -998,10 +1001,10 @@ const styles = StyleSheet.create({
   historyTable: {
     borderRadius: 24,
     borderWidth: 1,
-    overflow: "hidden",
+    overflow: 'hidden',
   },
   historyRow: {
-    flexDirection: "column",
+    flexDirection: 'column',
     gap: 16,
     padding: 20,
     borderBottomWidth: 1,
@@ -1011,8 +1014,8 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
   inputTypePill: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 6,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -1021,27 +1024,27 @@ const styles = StyleSheet.create({
   },
   inputTypePillText: {
     fontSize: 10,
-    textTransform: "uppercase",
+    textTransform: 'uppercase',
   },
   scoreBox: {
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 12,
-    alignSelf: "flex-start",
+    alignSelf: 'flex-start',
   },
   scoreText: {
     fontSize: 16,
   },
   reassessBtn: {
     paddingVertical: 12,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
     borderRadius: 12,
     borderWidth: 1,
   },
   reassessText: {
     fontSize: 12,
-    textTransform: "uppercase",
+    textTransform: 'uppercase',
     letterSpacing: 1,
   },
 });

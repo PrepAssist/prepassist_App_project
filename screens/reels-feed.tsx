@@ -11,10 +11,10 @@ import {
   ViewToken,
   useWindowDimensions,
   Platform,
-  AppState
+  AppState,
 } from 'react-native';
 import { useNavigation, useRoute, useIsFocused, CommonActions } from '@react-navigation/native';
-import { collection, query, orderBy, getDocs, onSnapshot } from 'firebase/firestore';
+import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import Feather from 'react-native-vector-icons/Feather';
 import Video from 'react-native-video';
@@ -54,7 +54,7 @@ export const getFeatherIconName = (iconId?: string): string => {
 
 export const getCtaConfig = (courseLink?: string, customLabel?: string, customIcon?: string) => {
   const link = (courseLink || '').trim();
-  if (!link) return null;
+  if (!link) {return null;}
 
   const lower = link.toLowerCase();
 
@@ -98,7 +98,7 @@ const ReelItem = React.memo(({
   onBack,
   onSearch,
   onCtaPress,
-  windowHeight
+  windowHeight,
 }: {
   item: Reel,
   isFocused: boolean,
@@ -126,11 +126,11 @@ const ReelItem = React.memo(({
     if (!isFocused) {
       setIsPaused(false);
       // Delay clearing buffering state to avoid flicker
-      if (bufferingTimerRef.current) clearTimeout(bufferingTimerRef.current);
+      if (bufferingTimerRef.current) {clearTimeout(bufferingTimerRef.current);}
       bufferingTimerRef.current = setTimeout(() => setIsBuffering(false), 300);
     }
     return () => {
-      if (bufferingTimerRef.current) clearTimeout(bufferingTimerRef.current);
+      if (bufferingTimerRef.current) {clearTimeout(bufferingTimerRef.current);}
     };
   }, [isFocused]);
 
@@ -167,13 +167,14 @@ const ReelItem = React.memo(({
               setDuration(data.duration);
             }}
             onProgress={(data) => {
-              if (!isVideoLoaded) setIsVideoLoaded(true);
+              if (!isVideoLoaded) {setIsVideoLoaded(true);}
               if (duration > 0) {
-                setProgress((data.currentTime / duration) * 100);
+                const newProg = (data.currentTime / duration) * 100;
+                setProgress((prev) => (Math.abs(prev - newProg) >= 2.5 ? newProg : prev));
               }
             }}
             onBuffer={({ isBuffering: buffering }) => {
-              if (isFocused) setIsBuffering(buffering);
+              if (isFocused) {setIsBuffering(buffering);}
             }}
             onError={() => setIsBuffering(false)}
           />
@@ -248,7 +249,7 @@ const ReelItem = React.memo(({
               toggleGlobalMute();
             }}
           >
-            <Feather name={isGlobalMuted ? "volume-x" : "volume-2"} size={18} color="#FFF" />
+            <Feather name={isGlobalMuted ? 'volume-x' : 'volume-2'} size={18} color="#FFF" />
           </Pressable>
         </View>
       </View>
@@ -322,23 +323,6 @@ export default function ReelsFeedScreen() {
   }, []);
 
   useEffect(() => {
-    const unsubscribe = navigation.addListener('beforeRemove', (e: any) => {
-      if (isResettingToHome.current) {
-        return;
-      }
-      e.preventDefault();
-      isResettingToHome.current = true;
-      navigation.dispatch(
-        CommonActions.reset({
-          index: 0,
-          routes: [{ name: 'Tabs' }],
-        })
-      );
-    });
-    return unsubscribe;
-  }, [navigation]);
-
-  useEffect(() => {
     const unsubscribe = onSnapshot(collection(db, 'reels'), (snapshot) => {
       const fetchedReels = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Reel[];
       fetchedReels.sort((a, b) => {
@@ -358,7 +342,7 @@ export default function ReelsFeedScreen() {
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [initialIndex, loading]);
 
   const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken[] }) => {
     if (viewableItems.length > 0 && viewableItems[0].isViewable) {
@@ -368,7 +352,7 @@ export default function ReelsFeedScreen() {
 
   const viewabilityConfig = useRef({
     itemVisiblePercentThreshold: 80,
-    minimumViewTime: 300
+    minimumViewTime: 300,
   }).current;
 
   const toggleGlobalMute = useCallback(() => {
@@ -376,13 +360,16 @@ export default function ReelsFeedScreen() {
   }, []);
 
   const handleBack = useCallback(() => {
-    isResettingToHome.current = true;
-    navigation.dispatch(
-      CommonActions.reset({
-        index: 0,
-        routes: [{ name: 'Tabs' }],
-      })
-    );
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      navigation.dispatch(
+        CommonActions.reset({
+          index: 0,
+          routes: [{ name: 'Tabs' }],
+        })
+      );
+    }
   }, [navigation]);
 
   const handleSearch = useCallback(() => {
@@ -391,7 +378,7 @@ export default function ReelsFeedScreen() {
 
   const handleCtaPress = useCallback(async (courseLink?: string) => {
     const config = getCtaConfig(courseLink);
-    if (!config) return;
+    if (!config) {return;}
 
     if (config.type === 'pricing') {
       isResettingToHome.current = true;
@@ -400,7 +387,7 @@ export default function ReelsFeedScreen() {
           index: 1,
           routes: [
             { name: 'Tabs' },
-            { name: 'Upgrade' }
+            { name: 'Upgrade' },
           ],
         })
       );
@@ -419,8 +406,8 @@ export default function ReelsFeedScreen() {
               params: {
                 targetUrl: config.url,
                 title: 'Schedule Appointment',
-              }
-            }
+              },
+            },
           ],
         })
       );
@@ -439,8 +426,8 @@ export default function ReelsFeedScreen() {
               params: {
                 targetUrl: config.url,
                 title: 'Learning Hub',
-              }
-            }
+              },
+            },
           ],
         })
       );
@@ -476,7 +463,7 @@ export default function ReelsFeedScreen() {
         windowHeight={windowHeight}
       />
     );
-  }, [currentIndex, isScreenFocused, appState, isGlobalMuted, insets, handleBack, handleSearch, handleCtaPress]);
+  }, [currentIndex, isScreenFocused, appState, isGlobalMuted, toggleGlobalMute, insets, handleBack, handleSearch, handleCtaPress, windowHeight]);
 
   if (loading) {
     return (

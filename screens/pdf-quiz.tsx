@@ -1,10 +1,9 @@
 import Feather from 'react-native-vector-icons/Feather';
 import DocumentPicker, { types } from 'react-native-document-picker';
-import * as FileSystem from 'react-native-fs';
-import ReactNativeHapticFeedback from "react-native-haptic-feedback";
-const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") };
+import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
+const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger('impactLight'), notificationAsync: () => ReactNativeHapticFeedback.trigger('notificationSuccess'), selectionAsync: () => ReactNativeHapticFeedback.trigger('selection') };
 import { useNavigation, useRoute } from '@react-navigation/native';
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -13,38 +12,36 @@ import {
   ScrollView,
   Text,
   View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Card, GradientButton, Pill } from "@/components/ui";
-import { useApp } from "@/contexts/AppContext";
-import { useColors } from "@/hooks/useColors";
-import { useAuth } from "@/contexts/AuthContext";
-import { auth, db } from "@/lib/firebase";
-import { doc, updateDoc, increment } from "firebase/firestore";
-import { extractQuizChunkedAPI_RN } from "@/lib/api";
-import cacheManager from "@/lib/cacheManager";
-import safeStorage from "@/lib/safeStorage";
-
-const MAX_OPTIONS = [50, 100, 150] as const;
+import { Card, GradientButton, Pill } from '@/components/ui';
+import { useApp } from '@/contexts/AppContext';
+import { useColors } from '@/hooks/useColors';
+import { useAuth } from '@/contexts/AuthContext';
+import { auth, db } from '@/lib/firebase';
+import { doc, updateDoc, increment } from 'firebase/firestore';
+import { extractQuizChunkedAPI_RN } from '@/lib/api';
+import cacheManager from '@/lib/cacheManager';
+import safeStorage from '@/lib/safeStorage';
 
 const UPSC_TIPS = [
-  "Strategy: Link static concepts with dynamic current affairs for GS success.",
-  "Did you know? UPSC Prelims tests application, not just memory recall.",
-  "Exam Hack: Eliminate two options first — it works 80% of the time.",
-  "Consistency: 6 hours of focused study beats 12 hours of passive reading.",
-  "Tip: Revise 3× — without revision, retention drops below 20% within a week.",
-  "Every wrong answer in practice is one less mistake in the actual exam.",
-  "Analytical Insight: Study WHY wrong options are wrong, not just the correct one.",
-  "UPSC rewards precision — a single word in the question can flip the answer.",
-  "PDF is being chunked and processed in parallel — every page is being scanned.",
-  "Questions near the end of the PDF are being extracted too, not just the first page.",
+  'Strategy: Link static concepts with dynamic current affairs for GS success.',
+  'Did you know? UPSC Prelims tests application, not just memory recall.',
+  'Exam Hack: Eliminate two options first — it works 80% of the time.',
+  'Consistency: 6 hours of focused study beats 12 hours of passive reading.',
+  'Tip: Revise 3× — without revision, retention drops below 20% within a week.',
+  'Every wrong answer in practice is one less mistake in the actual exam.',
+  'Analytical Insight: Study WHY wrong options are wrong, not just the correct one.',
+  'UPSC rewards precision — a single word in the question can flip the answer.',
+  'PDF is being chunked and processed in parallel — every page is being scanned.',
+  'Questions near the end of the PDF are being extracted too, not just the first page.',
 ];
 
 export function stripQuestionPrefix(text: string): string {
-  if (!text) return "";
+  if (!text) {return '';}
   return text
-    .replace(/^(?:Question\s*(?:#|\d+|no\.?)*[:.\s-]*|Q\.?\s*\d+[:.\s-]*|\d+[:.)-]\s*)+/i, "")
+    .replace(/^(?:Question\s*(?:#|\d+|no\.?)*[:.\s-]*|Q\.?\s*\d+[:.\s-]*|\d+[:.)-]\s*)+/i, '')
     .trim();
 }
 
@@ -54,7 +51,7 @@ export default function PdfQuizScreen() {
   const navigation = useNavigation<any>();
   const { addQuiz } = useApp();
   const { profile, user, loading: authLoading } = useAuth();
-  const isWeb = Platform.OS === "web";
+  const isWeb = Platform.OS === 'web';
 
   const [pdfName, setPdfName] = useState<string | null>(null);
   const [pdfUri, setPdfUri] = useState<string | null>(null);
@@ -66,38 +63,15 @@ export default function PdfQuizScreen() {
   // Auth guard is placed below state declarations (line ~110)
   // so processing is in scope.
 
-  useEffect(() => {
-    if (route?.params?.sharedFile) {
-      const file = route.params.sharedFile;
-      if (file?.uri && handledSharedQuizUriRef.current !== file.uri) {
-        handledSharedQuizUriRef.current = file.uri;
-        const name = file.name || "shared_test_series.pdf";
-        const isPdf = file.mimeType === "application/pdf" || name.toLowerCase().endsWith(".pdf");
-        if (!isPdf) {
-          Alert.alert(
-            "PDF Required",
-            "Test Series to Quiz only converts UPSC Prelims PDF mock test booklets into interactive practice quizzes. Please select a PDF file.",
-            [{ text: "OK" }]
-          );
-          return;
-        }
-        const size = file.size || 0;
-        setPdfUri(file.uri);
-        setPdfName(name);
-        setPdfSize(size);
-        setProcessing(true);
-        handleExtract(file.uri, name, size);
-      }
-    }
-  }, [route?.params?.sharedFile]);
-  const [selectedLanguage, setSelectedLanguage] = useState<"English" | "Hindi">("English");
+
+  const [selectedLanguage, setSelectedLanguage] = useState<'English' | 'Hindi'>('English');
   const [hasSavedSession, setHasSavedSession] = useState(false);
   const [savedSessionData, setSavedSessionData] = useState<any>(null);
 
   const [processing, setProcessing] = useState(false);
   const [tipIndex, setTipIndex] = useState(0);
   const [quizProgress, setQuizProgress] = useState(0);
-  const [quizProgressText, setQuizProgressText] = useState("");
+  const [quizProgressText, setQuizProgressText] = useState('');
   const tipTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Strict Authentication Guard — skip redirect while processing quiz
@@ -105,7 +79,7 @@ export default function PdfQuizScreen() {
     if (!authLoading && !user && !processing) {
       navigation.reset({
         index: 0,
-        routes: [{ name: "Login" }],
+        routes: [{ name: 'Login' }],
       });
     }
   }, [user, authLoading, navigation, processing]);
@@ -113,7 +87,7 @@ export default function PdfQuizScreen() {
   useEffect(() => {
     const checkSavedSession = async () => {
       try {
-        const raw = await safeStorage.getItem("prepAssistActiveQuiz");
+        const raw = await safeStorage.getItem('prepAssistActiveQuiz');
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.questions) && parsed.questions.length > 0) {
@@ -122,7 +96,7 @@ export default function PdfQuizScreen() {
           }
         }
       } catch (e) {
-        console.warn("checkSavedSession error:", e);
+        console.warn('checkSavedSession error:', e);
       }
     };
     checkSavedSession();
@@ -141,7 +115,7 @@ export default function PdfQuizScreen() {
       }
     }
     return () => {
-      if (tipTimerRef.current) clearInterval(tipTimerRef.current);
+      if (tipTimerRef.current) {clearInterval(tipTimerRef.current);}
     };
   }, [processing]);
 
@@ -156,32 +130,32 @@ export default function PdfQuizScreen() {
       setPdfSize(result.size ?? 0);
     } catch (err) {
       if (!DocumentPicker.isCancel(err)) {
-        Alert.alert("Error", "Could not read the PDF. Please try another file.");
+        Alert.alert('Error', 'Could not read the PDF. Please try another file.');
       }
     }
   };
 
   const handleResumeSession = () => {
     if (savedSessionData) {
-      navigation.navigate("QuizSession", {
-        resumedSession: savedSessionData
+      navigation.navigate('QuizSession', {
+        resumedSession: savedSessionData,
       });
     }
   };
 
-  const handleExtract = async (uriOverride?: string, nameOverride?: string, sizeOverride?: number) => {
+  const handleExtract = useCallback(async (uriOverride?: string, nameOverride?: string, sizeOverride?: number) => {
     const activeUri = uriOverride || pdfUri;
     const activeName = nameOverride || pdfName;
     const activeSize = sizeOverride !== undefined ? sizeOverride : pdfSize;
-    if (!activeUri) return;
+    if (!activeUri) {return;}
 
     if (!profile || profile.credits < 5) {
       Alert.alert(
-        "Insufficient AI Credits",
-        "This operation requires 5 AI Credits. Please upgrade to Pro to continue.",
+        'Insufficient AI Credits',
+        'This operation requires 5 AI Credits. Please upgrade to Pro to continue.',
         [
-          { text: "Cancel", style: "cancel" },
-          { text: "Upgrade", onPress: () => navigation.navigate("Pricing" as never) }
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Upgrade', onPress: () => navigation.navigate('Pricing' as never) },
         ]
       );
       return;
@@ -189,10 +163,10 @@ export default function PdfQuizScreen() {
 
     setProcessing(true);
     setQuizProgress(10);
-    setQuizProgressText("Checking extraction cache...");
+    setQuizProgressText('Checking extraction cache...');
     try {
       const userId = auth.currentUser?.uid;
-      if (!userId) throw new Error("Must be logged in.");
+      if (!userId) {throw new Error('Must be logged in.');}
 
       // File-Level Extraction Cache Key (consistent across picks via name, size and language)
       const fileCacheKey = `pdf_quiz_extract_${activeName || 'doc'}_${activeSize}_${selectedLanguage}`;
@@ -205,17 +179,17 @@ export default function PdfQuizScreen() {
 
       if (questions && questions.length === 100) {
         setQuizProgress(100);
-        setQuizProgressText("Loaded from instant cache!");
+        setQuizProgressText('Loaded from instant cache!');
       } else {
         questions = null;
-        setQuizProgressText("Analyzing document...");
+        setQuizProgressText('Analyzing document...');
 
         const jobId = `quiz_${Date.now()}_${Math.random().toString(36).substring(7)}`;
 
         // Call Chunked & Multi-Tier Cached Extractor (hitting /quiz/init-extract server cache)
         const response = await extractQuizChunkedAPI_RN(
           activeUri!,
-          activeName || "upload.pdf",
+          activeName || 'upload.pdf',
           selectedLanguage,
           jobId,
           (pct, status) => {
@@ -233,8 +207,8 @@ export default function PdfQuizScreen() {
 
           let correctIndex = 0;
           if (q.correctOptionId) {
-            const idx = Array.isArray(q.options) 
-              ? q.options.findIndex((o: any) => (typeof o === 'object' && o !== null ? o.id === q.correctOptionId : false)) 
+            const idx = Array.isArray(q.options)
+              ? q.options.findIndex((o: any) => (typeof o === 'object' && o !== null ? o.id === q.correctOptionId : false))
               : -1;
             if (idx !== -1) {
               correctIndex = idx;
@@ -248,15 +222,21 @@ export default function PdfQuizScreen() {
             correctIndex = q.correctIndex;
           }
 
-          const rawPrompt = q.questionText || q.prompt || "Question";
+          const rawPrompt = q.questionText || q.prompt || 'Question';
 
           return {
             id: Math.random().toString(36).substring(7),
-            prompt: stripQuestionPrefix(rawPrompt),
-            options: mappedOptions,
-            correctIndex: Math.max(0, correctIndex),
-            explanation: q.explanation || "No explanation provided.",
-            subtopic: q.subtopic || q.subject || "UPSC Prelims"
+            prompt: rawPrompt,
+            options: mappedOptions.length === 4 ? mappedOptions : [
+              mappedOptions[0] || 'Option A',
+              mappedOptions[1] || 'Option B',
+              mappedOptions[2] || 'Option C',
+              mappedOptions[3] || 'Option D',
+            ],
+            correctIndex: Math.max(0, Math.min(3, correctIndex)),
+            explanation: q.explanation || 'No explanation provided.',
+            subject: q.subject || 'General Studies',
+            topic: q.topic || 'UPSC Exam',
           };
         });
 
@@ -268,42 +248,71 @@ export default function PdfQuizScreen() {
 
       if (!questions || !questions.length) {
         Alert.alert(
-          "No questions found",
+          'No questions found',
           "The AI couldn't find any MCQs in this PDF. Make sure it contains text-based questions (not a scanned image).",
         );
         return;
       }
 
       const quiz = addQuiz({
-        topic: pdfName?.replace(/\.pdf$/i, "") ?? "PDF Quiz",
-        source: "pdf",
+        topic: (activeName || 'PDF Quiz').replace(/\.[^/.]+$/, ''),
+        title: (activeName || 'PDF Quiz').replace(/\.[^/.]+$/, ''),
+        source: 'pdf',
         questions,
-        answers: questions.map(() => null),
+        answers: [],
         score: 0,
         durationSec: 0,
         completed: false,
       });
-      if (Platform.OS !== "web")
-        Haptics.impactAsync();
+
+      Haptics.notificationAsync();
 
       if (auth.currentUser) {
-        await updateDoc(doc(db, "users", auth.currentUser.uid), {
-          credits: increment(-5)
+        const userRef = doc(db, 'users', auth.currentUser.uid);
+        await updateDoc(userRef, {
+          credits: increment(-5),
         });
       }
 
-      navigation.replace("QuizSession", { id: quiz.id } as never);
+      navigation.replace('QuizSession', { id: quiz.id } as never);
     } catch (err: unknown) {
       const msg =
-        err instanceof Error && err.message.length < 300 ? err.message : "";
+        err instanceof Error && err.message.length < 300 ? err.message : '';
       Alert.alert(
-        "Extraction failed",
-        msg || "Something went wrong. Check your connection and try again.",
+        'Extraction failed',
+        msg || 'Something went wrong. Check your connection and try again.',
       );
     } finally {
       setProcessing(false);
     }
-  };
+  }, [pdfUri, pdfName, pdfSize, profile, navigation, selectedLanguage, addQuiz]);
+
+  useEffect(() => {
+    if (route?.params?.sharedFile) {
+      const file = route.params.sharedFile;
+      const key = `${file?.uri}_${route?.params?.sharedAt || ''}`;
+      if (file?.uri && handledSharedQuizUriRef.current !== key) {
+        handledSharedQuizUriRef.current = key;
+        navigation.setParams({ sharedFile: undefined, sharedAt: undefined, autoStart: undefined });
+        const name = file.name || 'shared_test_series.pdf';
+        const isPdf = file.mimeType === 'application/pdf' || name.toLowerCase().endsWith('.pdf');
+        if (!isPdf) {
+          Alert.alert(
+            'PDF Required',
+            'Test Series to Quiz only converts UPSC Prelims PDF mock test booklets into interactive practice quizzes. Please select a PDF file.',
+            [{ text: 'OK' }]
+          );
+          return;
+        }
+        const size = file.size || 0;
+        setPdfUri(file.uri);
+        setPdfName(name);
+        setPdfSize(size);
+        setProcessing(true);
+        handleExtract(file.uri, name, size);
+      }
+    }
+  }, [route?.params?.sharedFile, route?.params?.sharedAt, navigation, handleExtract]);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -313,8 +322,8 @@ export default function PdfQuizScreen() {
           paddingTop: insets.top + (isWeb ? 67 : 16),
           paddingHorizontal: 20,
           paddingBottom: 12,
-          flexDirection: "row",
-          alignItems: "center",
+          flexDirection: 'row',
+          alignItems: 'center',
           gap: 12,
           borderBottomWidth: 1,
           borderBottomColor: colors.border,
@@ -336,8 +345,8 @@ export default function PdfQuizScreen() {
             height: 38,
             borderRadius: 999,
             backgroundColor: colors.secondary,
-            alignItems: "center",
-            justifyContent: "center",
+            alignItems: 'center',
+            justifyContent: 'center',
           }}
         >
           <Feather name="x" size={18} color={colors.foreground} />
@@ -346,7 +355,7 @@ export default function PdfQuizScreen() {
           <Text
             style={{
               color: colors.foreground,
-              fontFamily: "Inter_800ExtraBold",
+              fontFamily: 'Inter_800ExtraBold',
               fontSize: 20,
               letterSpacing: -0.5,
             }}
@@ -356,7 +365,7 @@ export default function PdfQuizScreen() {
           <Text
             style={{
               color: colors.mutedForeground,
-              fontFamily: "Inter_400Regular",
+              fontFamily: 'Inter_400Regular',
               fontSize: 12,
               marginTop: 1,
             }}
@@ -377,15 +386,15 @@ export default function PdfQuizScreen() {
       >
         {processing ? (
           /* ── Processing state ── */
-          <View style={{ alignItems: "center", paddingTop: 48, paddingBottom: 32 }}>
+          <View style={{ alignItems: 'center', paddingTop: 48, paddingBottom: 32 }}>
             <View
               style={{
                 width: 88,
                 height: 88,
                 borderRadius: 999,
-                backgroundColor: colors.primary + "15",
-                alignItems: "center",
-                justifyContent: "center",
+                backgroundColor: colors.primary + '15',
+                alignItems: 'center',
+                justifyContent: 'center',
                 marginBottom: 24,
               }}
             >
@@ -395,30 +404,30 @@ export default function PdfQuizScreen() {
             <Text
               style={{
                 color: colors.foreground,
-                fontFamily: "Inter_800ExtraBold",
+                fontFamily: 'Inter_800ExtraBold',
                 fontSize: 22,
                 letterSpacing: -0.5,
                 marginBottom: 8,
-                textAlign: "center",
+                textAlign: 'center',
               }}
             >
               Compiling Mock Exam…
             </Text>
 
             {/* Real progress bar */}
-            <View style={{ width: "90%", marginBottom: 6 }}>
-              <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 4 }}>
-                <Text style={{ color: colors.mutedForeground, fontFamily: "Inter_500Medium", fontSize: 12 }}>
-                  {quizProgressText || "Initialising..."}
+            <View style={{ width: '90%', marginBottom: 6 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+                <Text style={{ color: colors.mutedForeground, fontFamily: 'Inter_500Medium', fontSize: 12 }}>
+                  {quizProgressText || 'Initialising...'}
                 </Text>
-                <Text style={{ color: colors.primary, fontFamily: "Inter_700Bold", fontSize: 12 }}>
+                <Text style={{ color: colors.primary, fontFamily: 'Inter_700Bold', fontSize: 12 }}>
                   {quizProgress}%
                 </Text>
               </View>
-              <View style={{ height: 8, backgroundColor: colors.border, borderRadius: 999, overflow: "hidden" }}>
+              <View style={{ height: 8, backgroundColor: colors.border, borderRadius: 999, overflow: 'hidden' }}>
                 <View
                   style={{
-                    height: "100%",
+                    height: '100%',
                     width: `${Math.min(100, Math.max(5, quizProgress))}%`,
                     backgroundColor: colors.primary,
                     borderRadius: 999,
@@ -429,15 +438,15 @@ export default function PdfQuizScreen() {
 
             {/* Rotating UPSC tip */}
             <Card>
-              <View style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
+              <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
                 <View
                   style={{
                     width: 28,
                     height: 28,
                     borderRadius: 8,
-                    backgroundColor: colors.primary + "15",
-                    alignItems: "center",
-                    justifyContent: "center",
+                    backgroundColor: colors.primary + '15',
+                    alignItems: 'center',
+                    justifyContent: 'center',
                     marginTop: 1,
                   }}
                 >
@@ -447,10 +456,10 @@ export default function PdfQuizScreen() {
                   <Text
                     style={{
                       color: colors.primary,
-                      fontFamily: "Inter_700Bold",
+                      fontFamily: 'Inter_700Bold',
                       fontSize: 10,
                       letterSpacing: 0.5,
-                      textTransform: "uppercase",
+                      textTransform: 'uppercase',
                       marginBottom: 4,
                     }}
                   >
@@ -459,7 +468,7 @@ export default function PdfQuizScreen() {
                   <Text
                     style={{
                       color: colors.foreground,
-                      fontFamily: "Inter_500Medium",
+                      fontFamily: 'Inter_500Medium',
                       fontSize: 14,
                       lineHeight: 21,
                     }}
@@ -473,13 +482,13 @@ export default function PdfQuizScreen() {
             <Text
               style={{
                 color: colors.mutedForeground,
-                fontFamily: "Inter_400Regular",
+                fontFamily: 'Inter_400Regular',
                 fontSize: 12,
                 marginTop: 20,
-                textAlign: "center",
+                textAlign: 'center',
               }}
             >
-              Compiling complete 100-question test series.{"\n"}Cached files load in under 1 second.
+              Compiling complete 100-question test series.{'\n'}Cached files load in under 1 second.
             </Text>
           </View>
         ) : (
@@ -491,26 +500,26 @@ export default function PdfQuizScreen() {
                 onPress={handleResumeSession}
                 style={({ pressed }) => ({
                   transform: pressed ? [{ scale: 0.99 }] : [],
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
                   padding: 16,
                   borderRadius: 18,
                   borderWidth: 1.5,
-                  borderColor: colors.primary + "50",
-                  backgroundColor: colors.primary + "12",
+                  borderColor: colors.primary + '50',
+                  backgroundColor: colors.primary + '12',
                   marginBottom: 20,
                 })}
               >
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
                   <View
                     style={{
                       width: 42,
                       height: 42,
                       borderRadius: 12,
-                      backgroundColor: colors.primary + "20",
-                      alignItems: "center",
-                      justifyContent: "center",
+                      backgroundColor: colors.primary + '20',
+                      alignItems: 'center',
+                      justifyContent: 'center',
                     }}
                   >
                     <Feather name="activity" size={20} color={colors.primary} />
@@ -519,7 +528,7 @@ export default function PdfQuizScreen() {
                     <Text
                       style={{
                         color: colors.foreground,
-                        fontFamily: "Inter_700Bold",
+                        fontFamily: 'Inter_700Bold',
                         fontSize: 15,
                         marginBottom: 2,
                       }}
@@ -529,12 +538,12 @@ export default function PdfQuizScreen() {
                     <Text
                       style={{
                         color: colors.mutedForeground,
-                        fontFamily: "Inter_400Regular",
+                        fontFamily: 'Inter_400Regular',
                         fontSize: 12,
                       }}
                       numberOfLines={1}
                     >
-                      {savedSessionData?.topic || "Unfinished Quiz"} · Question {(savedSessionData?.currentIndex || 0) + 1} of {savedSessionData?.questions?.length || 100}
+                      {savedSessionData?.topic || 'Unfinished Quiz'} · Question {(savedSessionData?.currentIndex || 0) + 1} of {savedSessionData?.questions?.length || 100}
                     </Text>
                   </View>
                 </View>
@@ -544,15 +553,15 @@ export default function PdfQuizScreen() {
 
             {/* How it works */}
             <Card style={{ marginBottom: 20 }}>
-              <View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
+              <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
                 <View
                   style={{
                     width: 40,
                     height: 40,
                     borderRadius: 12,
-                    backgroundColor: colors.primary + "15",
-                    alignItems: "center",
-                    justifyContent: "center",
+                    backgroundColor: colors.primary + '15',
+                    alignItems: 'center',
+                    justifyContent: 'center',
                   }}
                 >
                   <Feather name="cpu" size={18} color={colors.primary} />
@@ -561,7 +570,7 @@ export default function PdfQuizScreen() {
                   <Text
                     style={{
                       color: colors.foreground,
-                      fontFamily: "Inter_700Bold",
+                      fontFamily: 'Inter_700Bold',
                       fontSize: 14,
                       marginBottom: 5,
                     }}
@@ -571,7 +580,7 @@ export default function PdfQuizScreen() {
                   <Text
                     style={{
                       color: colors.mutedForeground,
-                      fontFamily: "Inter_400Regular",
+                      fontFamily: 'Inter_400Regular',
                       fontSize: 13,
                       lineHeight: 19,
                     }}
@@ -586,7 +595,7 @@ export default function PdfQuizScreen() {
             <Text
               style={{
                 color: colors.mutedForeground,
-                fontFamily: "Inter_600SemiBold",
+                fontFamily: 'Inter_600SemiBold',
                 fontSize: 11,
                 letterSpacing: 0.6,
                 marginBottom: 8,
@@ -604,12 +613,12 @@ export default function PdfQuizScreen() {
               <View
                 style={{
                   borderWidth: 2,
-                  borderStyle: "dashed",
-                  borderColor: pdfName ? colors.primary + "60" : colors.border,
+                  borderStyle: 'dashed',
+                  borderColor: pdfName ? colors.primary + '60' : colors.border,
                   borderRadius: 20,
                   padding: 28,
-                  alignItems: "center",
-                  backgroundColor: pdfName ? colors.primary + "06" : colors.card,
+                  alignItems: 'center',
+                  backgroundColor: pdfName ? colors.primary + '06' : colors.card,
                   gap: 12,
                 }}
               >
@@ -619,14 +628,14 @@ export default function PdfQuizScreen() {
                     height: 60,
                     borderRadius: 18,
                     backgroundColor: pdfName
-                      ? colors.primary + "15"
+                      ? colors.primary + '15'
                       : colors.secondary,
-                    alignItems: "center",
-                    justifyContent: "center",
+                    alignItems: 'center',
+                    justifyContent: 'center',
                   }}
                 >
                   <Feather
-                    name={pdfName ? "file-text" : "upload-cloud"}
+                    name={pdfName ? 'file-text' : 'upload-cloud'}
                     size={26}
                     color={pdfName ? colors.primary : colors.mutedForeground}
                   />
@@ -637,9 +646,9 @@ export default function PdfQuizScreen() {
                     <Text
                       style={{
                         color: colors.foreground,
-                        fontFamily: "Inter_700Bold",
+                        fontFamily: 'Inter_700Bold',
                         fontSize: 15,
-                        textAlign: "center",
+                        textAlign: 'center',
                         maxWidth: 260,
                       }}
                       numberOfLines={2}
@@ -649,7 +658,7 @@ export default function PdfQuizScreen() {
                     <Pill
                       label={`${(pdfSize / 1024).toFixed(0)} KB · Tap to change`}
                       color={colors.primary}
-                      background={colors.primary + "12"}
+                      background={colors.primary + '12'}
                     />
                   </>
                 ) : (
@@ -657,9 +666,9 @@ export default function PdfQuizScreen() {
                     <Text
                       style={{
                         color: colors.foreground,
-                        fontFamily: "Inter_700Bold",
+                        fontFamily: 'Inter_700Bold',
                         fontSize: 16,
-                        textAlign: "center",
+                        textAlign: 'center',
                       }}
                     >
                       Tap to upload PDF
@@ -667,9 +676,9 @@ export default function PdfQuizScreen() {
                     <Text
                       style={{
                         color: colors.mutedForeground,
-                        fontFamily: "Inter_500Medium",
+                        fontFamily: 'Inter_500Medium',
                         fontSize: 13,
-                        textAlign: "center",
+                        textAlign: 'center',
                         lineHeight: 18,
                         maxWidth: 260,
                       }}
@@ -686,36 +695,36 @@ export default function PdfQuizScreen() {
               <Text
                 style={{
                   color: colors.mutedForeground,
-                  fontFamily: "Inter_600SemiBold",
+                  fontFamily: 'Inter_600SemiBold',
                   fontSize: 11,
                   letterSpacing: 0.6,
-                  textTransform: "uppercase",
+                  textTransform: 'uppercase',
                   marginBottom: 8,
                 }}
               >
                 LANGUAGE VERSION
               </Text>
-              <View style={{ flexDirection: "row", gap: 10 }}>
-                {(["English", "Hindi"] as const).map((lang) => {
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                {(['English', 'Hindi'] as const).map((lang) => {
                   const isSelected = selectedLanguage === lang;
                   return (
                     <Pressable
                       key={lang}
                       onPress={() => {
                         setSelectedLanguage(lang);
-                        if (Platform.OS !== "web") Haptics.selectionAsync();
+                        if (Platform.OS !== 'web') {Haptics.selectionAsync();}
                       }}
                       style={{
                         flex: 1,
-                        flexDirection: "row",
-                        alignItems: "center",
-                        justifyContent: "center",
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
                         gap: 8,
                         paddingVertical: 12,
                         borderRadius: 14,
                         borderWidth: 1.5,
                         borderColor: isSelected ? colors.primary : colors.border,
-                        backgroundColor: isSelected ? colors.primary + "15" : colors.card,
+                        backgroundColor: isSelected ? colors.primary + '15' : colors.card,
                       }}
                     >
                       <Feather
@@ -726,7 +735,7 @@ export default function PdfQuizScreen() {
                       <Text
                         style={{
                           color: isSelected ? colors.primary : colors.foreground,
-                          fontFamily: isSelected ? "Inter_700Bold" : "Inter_500Medium",
+                          fontFamily: isSelected ? 'Inter_700Bold' : 'Inter_500Medium',
                           fontSize: 14,
                         }}
                       >
@@ -751,10 +760,10 @@ export default function PdfQuizScreen() {
               <Text
                 style={{
                   color: colors.mutedForeground,
-                  fontFamily: "Inter_700Bold",
+                  fontFamily: 'Inter_700Bold',
                   fontSize: 11,
                   letterSpacing: 0.5,
-                  textTransform: "uppercase",
+                  textTransform: 'uppercase',
                   marginBottom: 2,
                 }}
               >
@@ -762,26 +771,26 @@ export default function PdfQuizScreen() {
               </Text>
               {[
                 "Use text-based PDFs — scanned images or camera photos of papers won\'t work.",
-                "Both digital question banks and copy-pasted test series papers work well.",
-                "The system auto-isolates multi-lingual versions using your Language toggle.",
-                "Answer keys at the end of the PDF are detected and calibrated to exactly 100 MCQs.",
+                'Both digital question banks and copy-pasted test series papers work well.',
+                'The system auto-isolates multi-lingual versions using your Language toggle.',
+                'Answer keys at the end of the PDF are detected and calibrated to exactly 100 MCQs.',
               ].map((tip, i) => (
-                <View key={i} style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}>
+                <View key={i} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
                   <View
                     style={{
                       width: 18,
                       height: 18,
                       borderRadius: 999,
-                      backgroundColor: colors.primary + "20",
-                      alignItems: "center",
-                      justifyContent: "center",
+                      backgroundColor: colors.primary + '20',
+                      alignItems: 'center',
+                      justifyContent: 'center',
                       marginTop: 1,
                     }}
                   >
                     <Text
                       style={{
                         color: colors.primary,
-                        fontFamily: "Inter_700Bold",
+                        fontFamily: 'Inter_700Bold',
                         fontSize: 10,
                       }}
                     >
@@ -791,7 +800,7 @@ export default function PdfQuizScreen() {
                   <Text
                     style={{
                       color: colors.mutedForeground,
-                      fontFamily: "Inter_500Medium",
+                      fontFamily: 'Inter_500Medium',
                       fontSize: 13,
                       flex: 1,
                       lineHeight: 19,
@@ -804,7 +813,7 @@ export default function PdfQuizScreen() {
             </View>
 
             <GradientButton
-              label={processing ? "Compiling 100-Question Exam... Please wait" : (pdfName ? "Extract Exact 100-Question Exam" : "Select a PDF first")}
+              label={processing ? 'Compiling 100-Question Exam... Please wait' : (pdfName ? 'Extract Exact 100-Question Exam' : 'Select a PDF first')}
               icon="zap"
               onPress={() => handleExtract()}
               disabled={!pdfName || processing}

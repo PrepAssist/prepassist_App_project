@@ -1,8 +1,8 @@
 import Feather from 'react-native-vector-icons/Feather';
-import ReactNativeHapticFeedback from "react-native-haptic-feedback";
-const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") };
+import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
+const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger('impactLight'), notificationAsync: () => ReactNativeHapticFeedback.trigger('notificationSuccess'), selectionAsync: () => ReactNativeHapticFeedback.trigger('selection') };
 import { LinearGradient } from 'react-native-linear-gradient';
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -15,30 +15,28 @@ import {
   Text,
   TouchableOpacity,
   View,
-} from "react-native";
+} from 'react-native';
 
-import { SectionHeader } from "@/components/ui";
-import { useColors } from "@/hooks/useColors";
-import { fetchFlashcards, getDefaultFlashcards, Flashcard } from "@/lib/flashcards";
+import { useColors } from '@/hooks/useColors';
+import { fetchFlashcards, getDefaultFlashcards, Flashcard } from '@/lib/flashcards';
 
-const { width: SCREEN_WIDTH } = Dimensions.get("window");
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CARD_W = Math.max(300, Math.min(SCREEN_WIDTH - 48, 330));
 const CARD_H = 190;
 
-type Language = "English" | "Hindi";
+type Language = 'English' | 'Hindi';
 
 function FlipCard({ card, onExpand }: { card: Flashcard; onExpand: (card: Flashcard, color: string) => void }) {
-  const colors = useColors();
   const [flipped, setFlipped] = useState(false);
   const anim = useRef(new Animated.Value(0)).current;
 
   const frontRotate = anim.interpolate({
     inputRange: [0, 1],
-    outputRange: ["0deg", "180deg"],
+    outputRange: ['0deg', '180deg'],
   });
   const backRotate = anim.interpolate({
     inputRange: [0, 1],
-    outputRange: ["180deg", "360deg"],
+    outputRange: ['180deg', '360deg'],
   });
 
   function flip() {
@@ -54,15 +52,15 @@ function FlipCard({ card, onExpand }: { card: Flashcard; onExpand: (card: Flashc
   }
 
   const topicColors: Record<string, [string, string]> = {
-    Polity: ["#4F39F6", "#5B8DEF"],
-    History: ["#8B5CF6", "#EC4899"],
-    Geography: ["#10B981", "#06B6D4"],
-    Economy: ["#F59E0B", "#EF4444"],
-    Environment: ["#10B981", "#84CC16"],
-    "Art & Culture": ["#EC4899", "#8B5CF6"],
-    "Science & Tech": ["#06B6D4", "#4F39F6"],
+    Polity: ['#4F39F6', '#5B8DEF'],
+    History: ['#8B5CF6', '#EC4899'],
+    Geography: ['#10B981', '#06B6D4'],
+    Economy: ['#F59E0B', '#EF4444'],
+    Environment: ['#10B981', '#84CC16'],
+    'Art & Culture': ['#EC4899', '#8B5CF6'],
+    'Science & Tech': ['#06B6D4', '#4F39F6'],
   };
-  const [g1, g2] = topicColors[card.topic] ?? ["#4F39F6", "#06B6D4"];
+  const [g1, g2] = topicColors[card.topic] ?? ['#4F39F6', '#06B6D4'];
 
   return (
     <View style={s.cardWrapper}>
@@ -72,12 +70,12 @@ function FlipCard({ card, onExpand }: { card: Flashcard; onExpand: (card: Flashc
           s.face,
           {
             transform: [{ perspective: 1200 }, { rotateY: frontRotate }],
-            backfaceVisibility: "hidden",
+            backfaceVisibility: 'hidden',
             zIndex: flipped ? 0 : 1,
           },
         ]}
       >
-        <Pressable onPress={flip} style={{ flex: 1, width: "100%", height: "100%" }}>
+        <Pressable onPress={flip} style={{ flex: 1, width: '100%', height: '100%' }}>
           <LinearGradient
             colors={[g1, g2]}
             start={{ x: 0, y: 0 }}
@@ -110,8 +108,8 @@ function FlipCard({ card, onExpand }: { card: Flashcard; onExpand: (card: Flashc
           s.backFace,
           {
             transform: [{ perspective: 1200 }, { rotateY: backRotate }],
-            backfaceVisibility: "hidden",
-            position: "absolute",
+            backfaceVisibility: 'hidden',
+            position: 'absolute',
             top: 0,
             left: 0,
             zIndex: flipped ? 1 : 0,
@@ -119,15 +117,15 @@ function FlipCard({ card, onExpand }: { card: Flashcard; onExpand: (card: Flashc
         ]}
       >
         <View style={s.faceGradient}>
-          <Pressable onPress={flip} style={{ flex: 1, width: "100%", height: "100%", zIndex: 1 }}>
+          <Pressable onPress={flip} style={{ flex: 1, width: '100%', height: '100%', zIndex: 1 }}>
             {/* Back header */}
             <View style={s.faceTop}>
-              <View style={[s.topicBadge, { backgroundColor: g1 + "30", borderColor: g1 + "60", borderWidth: 1 }]}>
+              <View style={[s.topicBadge, { backgroundColor: g1 + '30', borderColor: g1 + '60', borderWidth: 1 }]}>
                 <Text style={[s.topicText, { color: g1 }]} numberOfLines={1}>{card.topic}</Text>
               </View>
               <View style={s.tapHint}>
                 <Feather name="refresh-cw" size={10} color="#94A3B8" />
-                <Text style={[s.tapHintText, { color: "#94A3B8" }]}>Question</Text>
+                <Text style={[s.tapHintText, { color: '#94A3B8' }]}>Question</Text>
               </View>
             </View>
 
@@ -138,7 +136,7 @@ function FlipCard({ card, onExpand }: { card: Flashcard; onExpand: (card: Flashc
           </Pressable>
 
           {/* Bottom Actions */}
-          <View style={{ zIndex: 2, flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 8 }}>
+          <View style={{ zIndex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
             <View style={[s.backAccent, { backgroundColor: g1, marginTop: 0 }]} />
             <TouchableOpacity onPress={() => onExpand(card, g1)} style={s.readMoreBtn}>
               <Text style={[s.readMoreText, { color: g1 }]}>Read Full</Text>
@@ -153,9 +151,9 @@ function FlipCard({ card, onExpand }: { card: Flashcard; onExpand: (card: Flashc
 
 export default function FlashcardCarousel() {
   const colors = useColors();
-  const [language, setLanguage] = useState<Language>("English");
-  const [cards, setCards] = useState<Flashcard[]>(() => getDefaultFlashcards("English"));
-  const [loading, setLoading] = useState(false);
+  const [language, setLanguage] = useState<Language>('English');
+  const [cards, setCards] = useState<Flashcard[]>(() => getDefaultFlashcards('English'));
+  const [loading, _setLoading] = useState(false);
   const [error, setError] = useState(false);
   const [expandedCard, setExpandedCard] = useState<{ card: Flashcard; color: string } | null>(null);
 
@@ -177,7 +175,7 @@ export default function FlashcardCarousel() {
     fetchCards(language);
   }, [language, fetchCards]);
 
-  if (!loading && !error && cards.length === 0) return null;
+  if (!loading && !error && cards.length === 0) {return null;}
 
   return (
     <View style={{ marginTop: 24 }}>
@@ -194,7 +192,7 @@ export default function FlashcardCarousel() {
           Daily Flashcards
         </Text>
         <View style={[s.langToggle, { borderColor: colors.border }]}>
-          {(["English", "Hindi"] as Language[]).map((lang) => (
+          {(['English', 'Hindi'] as Language[]).map((lang) => (
             <TouchableOpacity
               key={lang}
               style={[
@@ -208,11 +206,11 @@ export default function FlashcardCarousel() {
                   s.langBtnText,
                   {
                     color:
-                      language === lang ? "#fff" : colors.mutedForeground,
+                      language === lang ? '#fff' : colors.mutedForeground,
                   },
                 ]}
               >
-                {lang === "English" ? "EN" : "हि"}
+                {lang === 'English' ? 'EN' : 'हि'}
               </Text>
             </TouchableOpacity>
           ))}
@@ -268,7 +266,7 @@ export default function FlashcardCarousel() {
             {expandedCard && (
               <>
                 <View style={s.modalHeader}>
-                  <View style={[s.topicBadge, { backgroundColor: expandedCard.color + "30", borderColor: expandedCard.color + "60", borderWidth: 1 }]}>
+                  <View style={[s.topicBadge, { backgroundColor: expandedCard.color + '30', borderColor: expandedCard.color + '60', borderWidth: 1 }]}>
                      <Text style={[s.topicText, { color: expandedCard.color }]}>{expandedCard.card.topic}</Text>
                   </View>
                   <TouchableOpacity onPress={() => setExpandedCard(null)} style={s.closeBtn}>
@@ -292,17 +290,17 @@ export default function FlashcardCarousel() {
 
 const s = StyleSheet.create({
   sectionRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 20,
     marginBottom: 12,
   },
   langToggle: {
-    flexDirection: "row",
+    flexDirection: 'row',
     borderRadius: 20,
     borderWidth: 1,
-    overflow: "hidden",
+    overflow: 'hidden',
   },
   langBtn: {
     paddingHorizontal: 14,
@@ -324,65 +322,65 @@ const s = StyleSheet.create({
     width: CARD_W,
     height: CARD_H,
     borderRadius: 20,
-    overflow: "hidden",
+    overflow: 'hidden',
   },
   faceGradient: {
     flex: 1,
-    width: "100%",
-    height: "100%",
+    width: '100%',
+    height: '100%',
     padding: 16,
     borderRadius: 20,
-    justifyContent: "flex-start",
+    justifyContent: 'flex-start',
     gap: 12,
-    overflow: "hidden",
+    overflow: 'hidden',
   },
   backFace: {
-    backgroundColor: "#fff",
+    backgroundColor: '#fff',
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: '#E2E8F0',
   },
   faceTop: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    width: "100%",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
     gap: 6,
     marginBottom: 6,
     paddingRight: 10,
   },
   topicBadge: {
-    backgroundColor: "rgba(255,255,255,0.22)",
+    backgroundColor: 'rgba(255,255,255,0.22)',
     borderRadius: 20,
     paddingHorizontal: 8,
     paddingVertical: 3,
     flexShrink: 1,
   },
   topicText: {
-    color: "#fff",
+    color: '#fff',
     fontSize: 10,
     letterSpacing: 0.3,
-    textTransform: "uppercase",
+    textTransform: 'uppercase',
   },
   tapHint: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 3,
     flexShrink: 0,
     marginRight: 16,
   },
   tapHintText: {
-    color: "rgba(255,255,255,0.85)",
+    color: 'rgba(255,255,255,0.85)',
     fontSize: 9.5,
   },
   frontText: {
-    color: "#fff",
+    color: '#fff',
     fontSize: 14,
     lineHeight: 20,
     marginTop: 4,
     paddingRight: 14,
   },
   backText: {
-    color: "#1E293B",
+    color: '#1E293B',
     fontSize: 13,
     lineHeight: 18,
     paddingRight: 14,
@@ -394,8 +392,8 @@ const s = StyleSheet.create({
     marginTop: 8,
   },
   loadingRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 10,
     paddingHorizontal: 20,
     height: CARD_H,
@@ -404,8 +402,8 @@ const s = StyleSheet.create({
     fontSize: 14,
     },
   errorRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 10,
     paddingHorizontal: 20,
     height: 56,
@@ -416,51 +414,51 @@ const s = StyleSheet.create({
   },
   hint: {
     fontSize: 11,
-    textAlign: "center",
+    textAlign: 'center',
     marginTop: 8,
     marginBottom: 4,
   },
   readMoreBtn: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 4,
     paddingVertical: 6,
     paddingHorizontal: 12,
-    backgroundColor: "rgba(100,100,100,0.05)",
+    backgroundColor: 'rgba(100,100,100,0.05)',
     borderRadius: 12,
   },
   readMoreText: {
     fontSize: 11,
-    textTransform: "uppercase",
+    textTransform: 'uppercase',
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
     padding: 20,
   },
   modalContent: {
-    width: "100%",
-    maxHeight: "80%",
+    width: '100%',
+    maxHeight: '80%',
     borderRadius: 24,
     borderWidth: 1,
     padding: 24,
-    shadowColor: "#000",
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.2,
     shadowRadius: 20,
     elevation: 10,
   },
   modalHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 20,
   },
   closeBtn: {
     padding: 6,
-    backgroundColor: "rgba(100,100,100,0.1)",
+    backgroundColor: 'rgba(100,100,100,0.1)',
     borderRadius: 16,
   },
   modalScroll: {
@@ -473,7 +471,7 @@ const s = StyleSheet.create({
   },
   modalDivider: {
     height: 1,
-    width: "100%",
+    width: '100%',
     marginBottom: 16,
   },
   modalBackText: {

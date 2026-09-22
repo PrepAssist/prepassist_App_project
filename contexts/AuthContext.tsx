@@ -9,43 +9,45 @@ import {
   OAuthProvider,
   signInWithCredential,
   sendPasswordResetEmail,
-  sendEmailVerification
-} from "firebase/auth";
+  sendEmailVerification,
+} from 'firebase/auth';
 import {
-  doc, onSnapshot, setDoc, getDoc } from "firebase/firestore";
+  doc, onSnapshot, setDoc, getDoc } from 'firebase/firestore';
 import React, {
   createContext,
   useCallback,
   useContext,
   useEffect,
   useState,
-} from "react";
+} from 'react';
 
-import { Platform } from "react-native";
-import { GoogleSignin } from "@react-native-google-signin/google-signin";
+import { Platform } from 'react-native';
+import { GoogleSignin } from '@react-native-google-signin/google-signin';
 
-import { auth, db } from "@/lib/firebase";
+import { auth, db } from '@/lib/firebase';
 
 
+
+import AsyncStorage from '@/lib/safeStorage';
 
 const ensureUserProfile = async (user: User, name?: string, phone?: string) => {
   try {
-    const userRef = doc(db, "users", user.uid);
+    const userRef = doc(db, 'users', user.uid);
     const snap = await getDoc(userRef);
     if (!snap.exists()) {
       await setDoc(userRef, {
         userId: user.uid,
-        email: user.email || "",
-        fullName: name || user.displayName || "",
-        phoneNumber: phone || "",
+        email: user.email || '',
+        fullName: name || user.displayName || '',
+        phoneNumber: phone || '',
         credits: 10,
-        tier: "free",
-        role: "student",
-        createdAt: new Date().toISOString()
+        tier: 'free',
+        role: 'student',
+        createdAt: new Date().toISOString(),
       });
     }
   } catch (error) {
-    console.error("Failed to ensure user profile:", error);
+    console.error('Failed to ensure user profile:', error);
   }
 };
 
@@ -71,10 +73,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let unsubscribeProfile: (() => void) | undefined;
 
-    // Safety timeout: ensure loading state unblocks within 1.5s even if Firebase listener stalls
+    // Safety timeout: give Firebase ample time (10s) on cold start / heavy device load
+    // so we never prematurely declare an authenticated user as logged-out.
     const safetyTimer = setTimeout(() => {
       setLoading(false);
-    }, 1500);
+    }, 10000);
 
     const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
       clearTimeout(safetyTimer);
@@ -82,10 +85,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false); // Instantly unblock app loading state
 
       if (currentUser) {
-        unsubscribeProfile = onSnapshot(doc(db, "users", currentUser.uid), (docSnap: any) => {
+        // Authenticated user: guarantee onboarding is marked done so they NEVER see onboarding slides
+        AsyncStorage.setItem('hasCompletedOnboarding', 'true').catch(() => {});
+        unsubscribeProfile = onSnapshot(doc(db, 'users', currentUser.uid), (docSnap: any) => {
           setProfile({
             credits: docSnap.exists() ? docSnap.data().credits ?? 0 : 0,
-            tier: docSnap.exists() ? docSnap.data().tier ?? "free" : "free",
+            tier: docSnap.exists() ? docSnap.data().tier ?? 'free' : 'free',
             storageLimitBytes: docSnap.exists() ? docSnap.data().storageLimitBytes : undefined,
             hasCloudNotes: docSnap.exists() ? docSnap.data().hasCloudNotes : false,
             isUnlimitedStorage: docSnap.exists() ? docSnap.data().isUnlimitedStorage : false,
@@ -94,7 +99,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             phoneNumber: docSnap.exists() ? docSnap.data().phoneNumber : undefined,
           });
         }, (error: any) => {
-          console.error("Failed to sync profile:", error);
+          console.error('Failed to sync profile:', error);
         });
       } else {
         setProfile(null);
@@ -104,38 +109,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       clearTimeout(safetyTimer);
       unsubscribeAuth();
-      if (unsubscribeProfile) unsubscribeProfile();
+      if (unsubscribeProfile) {unsubscribeProfile();}
     };
   }, []);
 
   const getFriendlyErrorMessage = (error: any): string => {
-    const code = error?.code || "";
+    const code = error?.code || '';
     switch (code) {
-      case "auth/invalid-email":
-        return "Please enter a valid email address.";
-      case "auth/user-not-found":
-        return "No account found matching this email. Please check your address or sign up.";
-      case "auth/invalid-credential":
-      case "auth/wrong-password":
-        return "Incorrect email or password. Please verify your details or reset your password.";
-      case "auth/email-already-in-use":
-        return "An account is already registered with this email address. Please sign in instead.";
-      case "auth/network-request-failed":
-        return "Unable to connect to PrepAssist. Please check your internet connection and try again.";
-      case "auth/too-many-requests":
-        return "Too many unsuccessful attempts. For your security, please wait a few moments before trying again.";
-      case "auth/user-disabled":
-        return "This account has been deactivated. Please contact support@prepassist.com.";
+      case 'auth/invalid-email':
+        return 'Please enter a valid email address.';
+      case 'auth/user-not-found':
+        return 'No account found matching this email. Please check your address or sign up.';
+      case 'auth/invalid-credential':
+      case 'auth/wrong-password':
+        return 'Incorrect email or password. Please verify your details or reset your password.';
+      case 'auth/email-already-in-use':
+        return 'An account is already registered with this email address. Please sign in instead.';
+      case 'auth/network-request-failed':
+        return 'Unable to connect to PrepAssist. Please check your internet connection and try again.';
+      case 'auth/too-many-requests':
+        return 'Too many unsuccessful attempts. For your security, please wait a few moments before trying again.';
+      case 'auth/user-disabled':
+        return 'This account has been deactivated. Please contact support@prepassist.com.';
       default: {
-        const msg = error?.message ?? "";
-        if (msg.includes("auth/network-request-failed")) {
-          return "Unable to connect to PrepAssist. Please check your internet connection and try again.";
+        const msg = error?.message ?? '';
+        if (msg.includes('auth/network-request-failed')) {
+          return 'Unable to connect to PrepAssist. Please check your internet connection and try again.';
         }
-        if (msg.includes("auth/")) {
+        if (msg.includes('auth/')) {
           return "We couldn't sign you in with those credentials. Please check your details and try again.";
         }
-        if (msg.includes("Firebase:")) {
-          const cleaned = msg.replace(/Firebase:\s*Error\s*\(.*?\)\.?/i, "").trim();
+        if (msg.includes('Firebase:')) {
+          const cleaned = msg.replace(/Firebase:\s*Error\s*\(.*?\)\.?/i, '').trim();
           return cleaned || "We couldn't sign you in right now. Please try again.";
         }
         return msg || "We couldn't sign you in right now. Please try again.";
@@ -146,6 +151,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signIn = useCallback(async (email: string, password: string): Promise<string | null> => {
     try {
       await signInWithEmailAndPassword(auth, email, password);
+      AsyncStorage.setItem('hasCompletedOnboarding', 'true').catch(() => {});
       return null;
     } catch (err: any) {
       return getFriendlyErrorMessage(err);
@@ -155,6 +161,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signUp = useCallback(async (email: string, password: string, name: string, phone: string): Promise<string | null> => {
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      AsyncStorage.setItem('hasCompletedOnboarding', 'true').catch(() => {});
       if (userCredential.user) {
         await updateProfile(userCredential.user, { displayName: name });
         await ensureUserProfile(userCredential.user, name, phone);
@@ -170,6 +177,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const credential = GoogleAuthProvider.credential(idToken);
       const userCredential = await signInWithCredential(auth, credential);
+      AsyncStorage.setItem('hasCompletedOnboarding', 'true').catch(() => {});
       if (userCredential.user) {
         await ensureUserProfile(userCredential.user);
       }
@@ -186,7 +194,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         rawNonce ? { idToken, rawNonce } : { idToken }
       );
       const userCredential = await signInWithCredential(auth, credential);
-      
+      AsyncStorage.setItem('hasCompletedOnboarding', 'true').catch(() => {});
+
       // Update profile with name if provided (Apple only provides it on the first login)
       if (name && userCredential.user) {
          await updateProfile(userCredential.user, { displayName: name });
@@ -202,7 +211,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     try {
-      if (Platform.OS !== "web") {
+      if (Platform.OS !== 'web') {
         try {
           if (GoogleSignin) {
             await GoogleSignin.signOut();
@@ -213,18 +222,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       await firebaseSignOut(auth);
     } catch (err) {
-      console.error("Sign out error", err);
+      console.error('Sign out error', err);
     }
   }, []);
 
   const resetPassword = useCallback(async (email: string): Promise<string | null> => {
     try {
       await sendPasswordResetEmail(auth, email, {
-        url: "https://prepassist.in/login"
+        url: 'https://prepassist.in/login',
       });
       return null;
     } catch (err: any) {
-      return err?.message ?? "An error occurred while sending the reset email.";
+      return err?.message ?? 'An error occurred while sending the reset email.';
     }
   }, []);
 
@@ -249,6 +258,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
 export function useAuth() {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be used within AuthProvider");
+  if (!ctx) {throw new Error('useAuth must be used within AuthProvider');}
   return ctx;
 }

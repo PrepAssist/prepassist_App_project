@@ -24,19 +24,19 @@ export function useFirebaseFlashcards(maxCount: number = 10) {
           orderBy('createdAt', 'desc'),
           limit(maxCount)
         );
-        
+
         const querySnapshot = await getDocs(q);
         const fetchedCards: Flashcard[] = [];
-        
+
         querySnapshot.forEach((doc) => {
           fetchedCards.push({ id: doc.id, ...doc.data() } as Flashcard);
         });
-        
+
         setFlashcards(fetchedCards);
         setError(null);
       } catch (err) {
-        console.error("Error fetching flashcards:", err);
-        setError("Failed to fetch flashcards from Firebase.");
+        console.error('Error fetching flashcards:', err);
+        setError('Failed to fetch flashcards from Firebase.');
       } finally {
         setLoading(false);
       }

@@ -1,10 +1,10 @@
-import React from "react";
-import { Platform, View, Text, StyleSheet, ScrollView, TouchableOpacity } from "react-native";
-import { useNavigation } from "@react-navigation/native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useColors } from "@/hooks/useColors";
+import React from 'react';
+import { Platform, View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useColors } from '@/hooks/useColors';
 import Feather from 'react-native-vector-icons/Feather';
-import Markdown from "react-native-markdown-display";
+import Markdown from 'react-native-markdown-display';
 
 const privacyMarkdown = `
 # PRIVACY POLICY
@@ -65,8 +65,8 @@ export default function PrivacyPolicyScreen() {
   const navigation = useNavigation<any>();
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={["top"]}>
-      
+    <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={['top']}>
+
       <View style={styles.header}>
         {Platform.OS !== 'ios' ? (
         <TouchableOpacity
@@ -86,13 +86,13 @@ export default function PrivacyPolicyScreen() {
         <View style={{ width: 44 }} />
       </View>
       <ScrollView contentContainerStyle={styles.content}>
-        <Markdown 
-          style={{ 
-            body: { color: colors.foreground, fontSize: 15, lineHeight: 24 }, 
-            heading1: { color: colors.foreground, fontSize: 28, lineHeight: 36, marginTop: 10, marginBottom: 10 }, 
+        <Markdown
+          style={{
+            body: { color: colors.foreground, fontSize: 15, lineHeight: 24 },
+            heading1: { color: colors.foreground, fontSize: 28, lineHeight: 36, marginTop: 10, marginBottom: 10 },
             heading2: { color: colors.foreground, marginTop: 16, marginBottom: 8 },
             strong: { },
-            list_item: { marginBottom: 8 }
+            list_item: { marginBottom: 8 },
           }}
         >
           {privacyMarkdown}
@@ -105,8 +105,8 @@ export default function PrivacyPolicyScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: { padding: 20, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: "rgba(150,150,150,0.1)", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  title: { fontSize: 18, },
-  backBtn: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  header: { padding: 20, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(150,150,150,0.1)', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  title: { fontSize: 18 },
+  backBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   content: { padding: 20 },
 });

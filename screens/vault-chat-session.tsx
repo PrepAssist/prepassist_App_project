@@ -1,8 +1,8 @@
 import Feather from 'react-native-vector-icons/Feather';
-import ReactNativeHapticFeedback from "react-native-haptic-feedback";
-const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger("impactLight"), notificationAsync: () => ReactNativeHapticFeedback.trigger("notificationSuccess"), selectionAsync: () => ReactNativeHapticFeedback.trigger("selection") };
+import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
+const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger('impactLight'), notificationAsync: () => ReactNativeHapticFeedback.trigger('notificationSuccess'), selectionAsync: () => ReactNativeHapticFeedback.trigger('selection') };
 import { useRoute, useNavigation } from '@react-navigation/native';
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -14,19 +14,19 @@ import {
   View,
   KeyboardAvoidingView,
   TouchableOpacity,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Pill } from "@/components/ui";
-import { useApp } from "@/contexts/AppContext";
-import { useColors } from "@/hooks/useColors";
-import { bm25Retrieve, ragAnswerStream } from "@/lib/ai";
+import { Pill } from '@/components/ui';
+import { useApp } from '@/contexts/AppContext';
+import { useColors } from '@/hooks/useColors';
+import { bm25Retrieve, ragAnswerStream } from '@/lib/ai';
 
 const SUGGESTIONS = [
-  "Summarise this in 5 points",
-  "Likely Mains question from here",
-  "Compare with previous year syllabus",
-  "Generate 3 prelims MCQs",
+  'Summarise this in 5 points',
+  'Likely Mains question from here',
+  'Compare with previous year syllabus',
+  'Generate 3 prelims MCQs',
 ];
 
 export default function VaultChatScreen() {
@@ -42,7 +42,7 @@ export default function VaultChatScreen() {
   );
   const messages = useMemo(() => (id ? chats[id] ?? [] : []), [chats, id]);
 
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
   const listRef = useRef<FlatList>(null);
 
@@ -52,11 +52,11 @@ export default function VaultChatScreen() {
 
   const send = async (textArg?: string) => {
     const text = (textArg ?? input).trim();
-    if (!text || !doc || thinking) return;
-    addChatMessage({ documentId: doc.id, role: "user", text });
-    setInput("");
-    if (Platform.OS !== "web")
-      Haptics.impactAsync();
+    if (!text || !doc || thinking) {return;}
+    addChatMessage({ documentId: doc.id, role: 'user', text });
+    setInput('');
+    if (Platform.OS !== 'web')
+      {Haptics.impactAsync();}
     setThinking(true);
     const history = (messages ?? []).slice(-8).map((m) => ({
       role: m.role,
@@ -64,8 +64,8 @@ export default function VaultChatScreen() {
     }));
     const placeholder = addChatMessage({
       documentId: doc.id,
-      role: "assistant",
-      text: "",
+      role: 'assistant',
+      text: '',
     });
     try {
       let retrievedChunks: string[] | undefined;
@@ -97,7 +97,6 @@ export default function VaultChatScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}>
         <View style={{ paddingHorizontal: 20, paddingVertical: 12 }}>
-          {Platform.OS !== 'ios' && (
           <TouchableOpacity
             onPress={() => {
               if (navigation?.canGoBack && navigation.canGoBack()) {
@@ -109,9 +108,8 @@ export default function VaultChatScreen() {
           >
             <Feather name="arrow-left" size={24} color={colors.foreground} />
           </TouchableOpacity>
-          )}
         </View>
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", marginTop: -60 }}>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', marginTop: -60 }}>
           <Text style={{ color: colors.mutedForeground }}>Document not found.</Text>
         </View>
       </View>
@@ -126,7 +124,6 @@ export default function VaultChatScreen() {
           { borderBottomColor: colors.border, paddingTop: insets.top + 10 },
         ]}
       >
-        {Platform.OS !== 'ios' && (
         <TouchableOpacity
           onPress={() => {
             if (navigation?.canGoBack && navigation.canGoBack()) {
@@ -135,15 +132,14 @@ export default function VaultChatScreen() {
               navigation.navigate('Tabs');
             }
           }}
-          style={{ marginRight: 8 }}
+          style={{ paddingRight: 8 }}
         >
-          <Feather name="arrow-left" size={24} color={colors.foreground} />
+          <Feather name="arrow-left" size={20} color={colors.foreground} />
         </TouchableOpacity>
-        )}
         <View
           style={[
             styles.docIcon,
-            { backgroundColor: doc.color + "18" },
+            { backgroundColor: doc.color + '18' },
           ]}
         >
           <Feather name="file-text" size={20} color={doc.color} />
@@ -159,11 +155,11 @@ export default function VaultChatScreen() {
           >
             {doc.title}
           </Text>
-          <View style={{ flexDirection: "row", gap: 6, marginTop: 4 }}>
+          <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}>
             <Pill
               label={doc.subject}
               color={doc.color}
-              background={doc.color + "12"}
+              background={doc.color + '12'}
             />
             <Pill label={`${doc.pages} pp`} icon="layers" />
           </View>
@@ -173,7 +169,7 @@ export default function VaultChatScreen() {
       <KeyboardAvoidingView
         behavior="padding"
         style={{ flex: 1 }}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 96 : 0}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 96 : 0}
       >
         <FlatList
           ref={listRef}
@@ -193,9 +189,9 @@ export default function VaultChatScreen() {
                   height: 56,
                   borderRadius: 999,
                   backgroundColor: colors.secondary,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  alignSelf: "center",
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  alignSelf: 'center',
                   marginBottom: 14,
                 }}
               >
@@ -205,7 +201,7 @@ export default function VaultChatScreen() {
                 style={{
                   color: colors.foreground,
                   fontSize: 16,
-                  textAlign: "center",
+                  textAlign: 'center',
                   marginBottom: 6,
                 }}
               >
@@ -215,7 +211,7 @@ export default function VaultChatScreen() {
                 style={{
                   color: colors.mutedForeground,
                   fontSize: 13,
-                  textAlign: "center",
+                  textAlign: 'center',
                   lineHeight: 19,
                   paddingHorizontal: 20,
                 }}
@@ -229,17 +225,17 @@ export default function VaultChatScreen() {
             <View
               style={[
                 styles.bubble,
-                item.role === "user"
+                item.role === 'user'
                   ? {
                       backgroundColor: colors.primary,
-                      alignSelf: "flex-end",
+                      alignSelf: 'flex-end',
                       borderBottomRightRadius: 6,
                     }
                   : {
                       backgroundColor: colors.card,
                       borderColor: colors.border,
                       borderWidth: 1,
-                      alignSelf: "flex-start",
+                      alignSelf: 'flex-start',
                       borderBottomLeftRadius: 6,
                     },
               ]}
@@ -247,7 +243,7 @@ export default function VaultChatScreen() {
               <Text
                 style={{
                   color:
-                    item.role === "user" ? "#fff" : colors.foreground,
+                    item.role === 'user' ? '#fff' : colors.foreground,
                   fontSize: 14.5,
                   lineHeight: 21,
                 }}
@@ -265,9 +261,9 @@ export default function VaultChatScreen() {
                     backgroundColor: colors.card,
                     borderColor: colors.border,
                     borderWidth: 1,
-                    alignSelf: "flex-start",
-                    flexDirection: "row",
-                    alignItems: "center",
+                    alignSelf: 'flex-start',
+                    flexDirection: 'row',
+                    alignItems: 'center',
                     gap: 8,
                   },
                 ]}
@@ -291,8 +287,8 @@ export default function VaultChatScreen() {
             style={{
               paddingHorizontal: 20,
               paddingBottom: 8,
-              flexDirection: "row",
-              flexWrap: "wrap",
+              flexDirection: 'row',
+              flexWrap: 'wrap',
               gap: 8,
             }}
           >
@@ -377,7 +373,7 @@ export default function VaultChatScreen() {
                 color={
                   !input.trim() || thinking
                     ? colors.mutedForeground
-                    : "#fff"
+                    : '#fff'
                 }
               />
             </Pressable>
@@ -390,8 +386,8 @@ export default function VaultChatScreen() {
 
 const styles = StyleSheet.create({
   docHeader: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
     paddingHorizontal: 20,
     paddingVertical: 14,
@@ -401,14 +397,14 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   bubble: {
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderRadius: 18,
-    maxWidth: "85%",
+    maxWidth: '85%',
   },
   inputBar: {
     paddingHorizontal: 16,
@@ -416,8 +412,8 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   inputWrap: {
-    flexDirection: "row",
-    alignItems: "flex-end",
+    flexDirection: 'row',
+    alignItems: 'flex-end',
     gap: 6,
     borderRadius: 26,
     borderWidth: 1,
@@ -428,8 +424,8 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 999,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: 4,
   },
 });

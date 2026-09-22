@@ -1,9 +1,9 @@
-import { initializeApp, getApps, getApp } from "firebase/app";
-import { initializeFirestore, getFirestore, memoryLocalCache } from "firebase/firestore";
-import { getStorage } from "firebase/storage";
-import * as authModule from "firebase/auth";
-import ReactNativeAsyncStorage from "./safeStorage";
-import { Platform } from "react-native";
+import { initializeApp, getApps, getApp } from 'firebase/app';
+import { initializeFirestore, getFirestore, memoryLocalCache } from 'firebase/firestore';
+import { getStorage } from 'firebase/storage';
+import * as authModule from 'firebase/auth';
+import ReactNativeAsyncStorage from './safeStorage';
+import { Platform } from 'react-native';
 
 const { getAuth, initializeAuth } = authModule;
 const getReactNativePersistence = (authModule as any).getReactNativePersistence;
@@ -13,39 +13,39 @@ declare const window: any;
 // CRITICAL: Firebase JS SDK auth module checks navigator.userAgent to determine
 // whether to use XMLHttpRequest or fetch. Without this, it fails with
 // auth/network-request-failed in Expo React Native environments.
-if (typeof window !== "undefined") {
-  if (!window.navigator) window.navigator = {};
+if (typeof window !== 'undefined') {
+  if (!window.navigator) {window.navigator = {};}
   if (!window.navigator.userAgent) {
-    window.navigator.userAgent = "ReactNative";
+    window.navigator.userAgent = 'ReactNative';
   }
   if (!window.location) {
-    window.location = { href: "http://localhost", origin: "http://localhost", protocol: "http:" };
+    window.location = { href: 'http://localhost', origin: 'http://localhost', protocol: 'http:' };
   }
 }
-if (typeof global !== "undefined") {
-  if (!(global as any).navigator) (global as any).navigator = {};
+if (typeof global !== 'undefined') {
+  if (!(global as any).navigator) {(global as any).navigator = {};}
   if (!(global as any).navigator.userAgent) {
-    (global as any).navigator.userAgent = "ReactNative";
+    (global as any).navigator.userAgent = 'ReactNative';
   }
   if (!(global as any).location) {
-    (global as any).location = { href: "http://localhost", origin: "http://localhost", protocol: "http:" };
+    (global as any).location = { href: 'http://localhost', origin: 'http://localhost', protocol: 'http:' };
   }
 }
 
 // Your Firebase configuration
 const firebaseConfig = {
-  apiKey: "AIzaSyCi5nA-ZtNLgVDM0UIJj7cWrPQhulEPy70",
-  authDomain: "prepassist-v2.firebaseapp.com",
-  databaseURL: "https://prepassist-v2-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "prepassist-v2",
-  storageBucket: "prepassist-v2.firebasestorage.app",
-  messagingSenderId: "848376794933",
-  appId: "1:848376794933:web:6f10da60d65ccdc470067c"
+  apiKey: 'AIzaSyCi5nA-ZtNLgVDM0UIJj7cWrPQhulEPy70',
+  authDomain: 'prepassist-v2.firebaseapp.com',
+  databaseURL: 'https://prepassist-v2-default-rtdb.asia-southeast1.firebasedatabase.app',
+  projectId: 'prepassist-v2',
+  storageBucket: 'prepassist-v2.firebasestorage.app',
+  messagingSenderId: '848376794933',
+  appId: '1:848376794933:web:6f10da60d65ccdc470067c',
 };
 
-import rnfirebase from "@react-native-firebase/app";
+import rnfirebase from '@react-native-firebase/app';
 
-if (Platform.OS !== "web") {
+if (Platform.OS !== 'web') {
   try {
     if (!rnfirebase.apps || !rnfirebase.apps.length) {
       rnfirebase.initializeApp(firebaseConfig).catch(() => {});
@@ -68,8 +68,8 @@ if (!getApps().length) {
 // Initialize Firebase services with high-speed persistent offline local caching
 let dbInstance;
 if (isNewApp) {
-  dbInstance = initializeFirestore(app, { 
-    localCache: memoryLocalCache()
+  dbInstance = initializeFirestore(app, {
+    localCache: memoryLocalCache(),
   });
 } else {
   dbInstance = getFirestore(app);
@@ -86,7 +86,7 @@ if (isNewApp) {
   } else {
     // Statically imported initializeAuth is required for Firebase v10+ in Expo
     authInstance = initializeAuth(app, {
-      persistence: getReactNativePersistence(ReactNativeAsyncStorage)
+      persistence: getReactNativePersistence(ReactNativeAsyncStorage),
     });
   }
 } else {
