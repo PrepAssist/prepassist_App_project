@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import { auth } from './firebase';
 import { API_BASE_URL } from './api';
+import { trackSingularEvent, SingularEvents, SingularAttributes } from '@/services/singular';
 
 import * as reactNativeIap from 'react-native-iap';
 const iapModule: any = reactNativeIap;
@@ -76,6 +77,21 @@ export function setupIAPListeners(onSuccess: (data: { purchase: any; result: any
         if (iapModule.finishTransaction) {
           await iapModule.finishTransaction({ purchase });
         }
+
+        // Track purchase in Singular
+        try {
+          const isSub = IOS_SUB_IDS.includes(purchase.productId);
+          trackSingularEvent(
+            isSub ? SingularEvents.sngSubscribe : SingularEvents.sngEcommercePurchase,
+            {
+              [SingularAttributes.sngAttrContentId]: purchase.productId,
+              [SingularAttributes.sngAttrTransactionId]: purchase.transactionId,
+            }
+          );
+        } catch (sngErr) {
+          console.warn('[Singular] Failed to track IAP event:', sngErr);
+        }
+
         onSuccess({ purchase, result });
       } catch (err) {
         console.error('[IAP] Error processing purchase update:', err);

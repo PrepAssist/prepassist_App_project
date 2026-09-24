@@ -29,6 +29,14 @@ import { auth, db } from '@/lib/firebase';
 
 
 import AsyncStorage from '@/lib/safeStorage';
+import {
+  setSingularCustomUserId,
+  unsetSingularCustomUserId,
+  setSingularUserDetails,
+  clearSingularUserDetails,
+  trackSingularEvent,
+  SingularEvents,
+} from '@/services/singular';
 
 const ensureUserProfile = async (user: User, name?: string, phone?: string) => {
   try {
@@ -45,6 +53,19 @@ const ensureUserProfile = async (user: User, name?: string, phone?: string) => {
         role: 'student',
         createdAt: new Date().toISOString(),
       });
+
+      // Dispatch automated welcome email only for brand new mobile signups
+      if (user.email) {
+        fetch('https://prepassist.in/api/email/welcome', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            to: user.email,
+            userName: name || user.displayName || user.email.split('@')[0] || '',
+            userId: user.uid,
+          }),
+        }).catch((err) => console.warn('[SMTP] Welcome email error on mobile signup:', err));
+      }
     }
   } catch (error) {
     console.error('Failed to ensure user profile:', error);
@@ -85,6 +106,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false); // Instantly unblock app loading state
 
       if (currentUser) {
+        // Synchronize authenticated user with Singular
+        setSingularCustomUserId(currentUser.uid);
+        if (currentUser.email || currentUser.phoneNumber) {
+          setSingularUserDetails(currentUser.email || undefined, currentUser.phoneNumber || undefined);
+        }
+
         // Authenticated user: guarantee onboarding is marked done so they NEVER see onboarding slides
         AsyncStorage.setItem('hasCompletedOnboarding', 'true').catch(() => {});
         unsubscribeProfile = onSnapshot(doc(db, 'users', currentUser.uid), (docSnap: any) => {
@@ -102,6 +129,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           console.error('Failed to sync profile:', error);
         });
       } else {
+        unsetSingularCustomUserId();
+        clearSingularUserDetails();
         setProfile(null);
       }
     });
@@ -152,6 +181,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       await signInWithEmailAndPassword(auth, email, password);
       AsyncStorage.setItem('hasCompletedOnboarding', 'true').catch(() => {});
+      trackSingularEvent(SingularEvents.sngLogin, { method: 'email' });
       return null;
     } catch (err: any) {
       return getFriendlyErrorMessage(err);
@@ -166,6 +196,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await updateProfile(userCredential.user, { displayName: name });
         await ensureUserProfile(userCredential.user, name, phone);
         await sendEmailVerification(userCredential.user);
+        trackSingularEvent(SingularEvents.sngCompleteRegistration, { method: 'email' });
       }
       return null;
     } catch (err: any) {
@@ -180,6 +211,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       AsyncStorage.setItem('hasCompletedOnboarding', 'true').catch(() => {});
       if (userCredential.user) {
         await ensureUserProfile(userCredential.user);
+        trackSingularEvent(SingularEvents.sngLogin, { method: 'google' });
       }
       return null;
     } catch (err: any) {
@@ -202,6 +234,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       if (userCredential.user) {
          await ensureUserProfile(userCredential.user, name);
+         trackSingularEvent(SingularEvents.sngLogin, { method: 'apple' });
       }
       return null;
     } catch (err: any) {
@@ -220,6 +253,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // Ignore error if not signed in with Google
         }
       }
+      unsetSingularCustomUserId();
+      clearSingularUserDetails();
       await firebaseSignOut(auth);
     } catch (err) {
       console.error('Sign out error', err);

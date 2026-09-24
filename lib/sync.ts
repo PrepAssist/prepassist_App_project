@@ -112,14 +112,44 @@ export async function deleteUserEvaluation(evaluationId: string, userId: string)
   }
 }
 
+import {
+  saveUserTestSeries,
+  fetchUserTestSeries,
+  updateTestSeriesStats,
+  deleteUserTestSeries,
+  formatTestSeriesDate,
+  convertSeriesQuestionsToQuizQuestions,
+} from './quiz';
+export type { TestSeriesItem } from './quiz';
+
+export {
+  saveUserTestSeries,
+  fetchUserTestSeries,
+  updateTestSeriesStats,
+  deleteUserTestSeries,
+  formatTestSeriesDate,
+  convertSeriesQuestionsToQuizQuestions,
+};
+
 export async function saveUserQuiz(quiz: QuizAttempt, userId: string): Promise<void> {
   try {
+    const totalQ = quiz.questions?.length || 1;
+    const accuracy = Math.round((quiz.score / totalQ) * 100);
     const payload = {
       ...quiz,
       userId,
+      testSeriesId: quiz.testSeriesId || undefined,
+      correctAnswers: quiz.score,
+      wrongAnswers: totalQ - quiz.score,
+      totalQuestions: totalQ,
+      accuracy,
       timestamp: { seconds: Math.floor(quiz.createdAt / 1000) },
     };
     await setDoc(doc(db, 'quiz_results', quiz.id), payload);
+
+    if (quiz.testSeriesId && userId) {
+      await updateTestSeriesStats(userId, quiz.testSeriesId, quiz.score, accuracy);
+    }
   } catch (error) {
     console.error('Failed to save quiz to Firebase:', error);
   }

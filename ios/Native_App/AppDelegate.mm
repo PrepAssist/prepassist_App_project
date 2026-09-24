@@ -5,6 +5,7 @@
 #import <React/RCTLinkingManager.h>
 #import <Firebase.h>
 #import "ShareIntentModule.h"
+#import <SingularBridge.h>
 
 @implementation AppDelegate
 
@@ -17,6 +18,8 @@
   self.moduleName = @"Native_App";
   self.dependencyProvider = [RCTAppDependencyProvider new];
   self.initialProps = @{};
+
+  [SingularBridge startSessionWithLaunchOptions:launchOptions];
 
   if (launchOptions[UIApplicationLaunchOptionsURLKey]) {
     NSURL *launchUrl = launchOptions[UIApplicationLaunchOptionsURLKey];
@@ -42,6 +45,7 @@ continueUserActivity:(nonnull NSUserActivity *)userActivity
  restorationHandler:(nonnull void (^)(NSArray<id<UIUserActivityRestoring>> * _Nullable))restorationHandler
 {
   [ShareIntentModule handleAppGroupShare];
+  [SingularBridge startSessionWithUserActivity:userActivity];
   return [RCTLinkingManager application:application
                    continueUserActivity:userActivity
                      restorationHandler:restorationHandler];

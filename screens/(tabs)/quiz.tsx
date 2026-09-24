@@ -2,7 +2,7 @@ import Feather from 'react-native-vector-icons/Feather';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
 const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger('impactLight'), notificationAsync: () => ReactNativeHapticFeedback.trigger('notificationSuccess'), selectionAsync: () => ReactNativeHapticFeedback.trigger('selection') };
 import { useNavigation } from '@react-navigation/native';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -31,6 +31,11 @@ import { generateQuiz, pickRandomTopic } from '@/lib/ai';
 import { useAuth } from '@/contexts/AuthContext';
 import { auth, db } from '@/lib/firebase';
 import { doc, updateDoc, increment } from 'firebase/firestore';
+import {
+  fetchUserTestSeries,
+  TestSeriesItem,
+  convertSeriesQuestionsToQuizQuestions,
+} from '@/lib/quiz';
 
 function WeakAreaTeaser({
   quizzes,
@@ -188,6 +193,16 @@ export default function QuizScreen() {
   const [topic, setTopic] = useState('');
   const [count, setCount] = useState(10);
   const [generating, setGenerating] = useState(false);
+  const [testSeriesList, setTestSeriesList] = useState<TestSeriesItem[]>([]);
+
+  // Load test series library
+  useEffect(() => {
+    if (auth.currentUser?.uid) {
+      fetchUserTestSeries(auth.currentUser.uid)
+        .then((list) => setTestSeriesList(list))
+        .catch((e) => console.warn('Failed to load test series in quiz tab:', e));
+    }
+  }, []);
 
   // Quiz-from-vault state
   const [quizDoc, setQuizDoc] = useState<VaultDocument | null>(null);
@@ -450,14 +465,17 @@ export default function QuizScreen() {
           </Card>
         </View>
 
-        {/* PDF upload card */}
+        {/* PDF upload card & Test Series Library */}
         <View style={{ paddingHorizontal: 20, marginTop: 24 }}>
           <SectionHeader
             title="Test Series to quiz"
-            subtitle="Extract MCQs directly from any uploaded paper"
+            subtitle="Extract MCQs directly or re-attempt saved mock exams"
+            action={testSeriesList.length > 0 ? `Library (${testSeriesList.length}) →` : undefined}
+            onActionPress={testSeriesList.length > 0 ? () => navigation.navigate('PdfQuiz' as never, { tab: 'library' }) : undefined}
           />
+
           <Pressable
-            onPress={() => navigation.navigate('PdfQuiz' as never)}
+            onPress={() => navigation.navigate('PdfQuiz' as never, { tab: 'upload' })}
             style={({ pressed }) => ({
               transform: pressed ? [{ scale: 0.99 }] : [],
             })}
@@ -507,7 +525,7 @@ export default function QuizScreen() {
                       letterSpacing: -0.2,
                     }}
                   >
-                    Upload PDF
+                    Upload Test Series PDF
                   </Text>
                   <Text
                     style={{
@@ -516,7 +534,7 @@ export default function QuizScreen() {
                       marginTop: 2,
                     }}
                   >
-                    Previous years · Question banks · Test series
+                    100 Qs UPSC Prelims Mock Exam Session
                   </Text>
                 </View>
                 <View
@@ -543,6 +561,84 @@ export default function QuizScreen() {
               </View>
             </View>
           </Pressable>
+
+          {/* Quick Library Re-attempt Card */}
+          {testSeriesList.length > 0 && (
+            <Pressable
+              onPress={() => navigation.navigate('PdfQuiz' as never, { tab: 'library' })}
+              style={({ pressed }) => ({
+                transform: pressed ? [{ scale: 0.99 }] : [],
+                marginTop: 10,
+              })}
+            >
+              <View
+                style={{
+                  borderRadius: 16,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: colors.secondary + '60',
+                  padding: 14,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                  <View
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 10,
+                      backgroundColor: colors.primary + '15',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Feather name="book-open" size={16} color={colors.primary} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={{
+                        color: colors.foreground,
+                        fontFamily: 'Inter_700Bold',
+                        fontSize: 13,
+                      }}
+                      numberOfLines={1}
+                    >
+                      {testSeriesList[0].title}
+                    </Text>
+                    <Text
+                      style={{
+                        color: colors.mutedForeground,
+                        fontFamily: 'Inter_400Regular',
+                        fontSize: 11,
+                        marginTop: 1,
+                      }}
+                    >
+                      {testSeriesList.length} saved papers · Free Instant Re-attempts
+                    </Text>
+                  </View>
+                </View>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 4,
+                    backgroundColor: colors.primary + '15',
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    borderRadius: 8,
+                  }}
+                >
+                  <Feather name="rotate-ccw" size={12} color={colors.primary} />
+                  <Text style={{ color: colors.primary, fontFamily: 'Inter_700Bold', fontSize: 11 }}>
+                    Re-attempt
+                  </Text>
+                </View>
+              </View>
+            </Pressable>
+          )}
         </View>
 
         {/* Presets */}

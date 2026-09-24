@@ -473,10 +473,10 @@ export default function NotesSystemScreen() {
             <TouchableOpacity
               activeOpacity={0.75}
               onPress={handleCloseViewer}
-              style={[s.readerBackBtn, { backgroundColor: colors.background, borderColor: colors.border }]}
+              style={[s.readerIconBtn, { backgroundColor: colors.background, borderColor: colors.border }]}
+              accessibilityLabel="Back to notes"
             >
-              <Feather name="arrow-left" size={16} color="#D97706" />
-              <Text style={[s.readerBackBtnText, { color: colors.foreground }]}>Catalogue</Text>
+              <Feather name="arrow-left" size={18} color="#D97706" />
             </TouchableOpacity>
 
             <View style={s.readerSubjectBadge}>
@@ -502,53 +502,6 @@ export default function NotesSystemScreen() {
                     <Text style={s.downloadPdfBtnText}>Download PDF</Text>
                   </>
                 )}
-              </TouchableOpacity>
-
-              {/* Font Size Toggle */}
-              <TouchableOpacity
-                activeOpacity={0.75}
-                onPress={handleCycleFontSize}
-                style={[s.readerIconBtn, { backgroundColor: colors.background, borderColor: colors.border }]}
-                accessibilityLabel="Toggle text size"
-              >
-                <Text style={[s.fontSizeBtnText, { color: colors.foreground }]}>
-                  {fontSizeMode === 'sm' ? 'A-' : fontSizeMode === 'lg' ? 'A+' : 'A'}
-                </Text>
-              </TouchableOpacity>
-
-              {tableOfContents.length > 0 && (
-                <TouchableOpacity
-                  activeOpacity={0.75}
-                  onPress={() => {
-                    Haptics.selectionAsync();
-                    setIsTocOpen(!isTocOpen);
-                  }}
-                  style={[s.readerIconBtn, isTocOpen && s.readerIconBtnActive, { backgroundColor: colors.background, borderColor: colors.border }]}
-                  accessibilityLabel="Table of Contents"
-                >
-                  <Feather name="list" size={15} color={isTocOpen ? '#D97706' : colors.foreground} />
-                </TouchableOpacity>
-              )}
-
-              <TouchableOpacity
-                activeOpacity={0.75}
-                onPress={handleShareNote}
-                style={[s.readerIconBtn, { backgroundColor: colors.background, borderColor: colors.border }]}
-                accessibilityLabel="Share note"
-              >
-                <Feather name="share-2" size={15} color={colors.foreground} />
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                activeOpacity={0.75}
-                onPress={() => {
-                  Haptics.impactAsync();
-                  setIsFullscreen(!isFullscreen);
-                }}
-                style={[s.readerIconBtn, { backgroundColor: colors.background, borderColor: colors.border }]}
-                accessibilityLabel="Fullscreen focus mode"
-              >
-                <Feather name={isFullscreen ? 'minimize-2' : 'maximize-2'} size={15} color={colors.foreground} />
               </TouchableOpacity>
             </View>
           </View>
@@ -745,44 +698,7 @@ export default function NotesSystemScreen() {
                 />
               </View>
 
-              {/* Document Specs Summary Box */}
-              <View style={s.specsCard}>
-                <View style={s.specsHeader}>
-                  <Feather name="file-text" size={14} color="#4338CA" />
-                  <Text style={s.specsTitle}>DOCUMENT SPECIFICATIONS</Text>
-                </View>
-                <View style={s.specsRow}>
-                  <Text style={s.specsLabel}>Format</Text>
-                  <Text style={s.specsValue}>Official PrepAssist Study Article</Text>
-                </View>
-                <View style={s.specsRow}>
-                  <Text style={s.specsLabel}>Subject Module</Text>
-                  <Text style={[s.specsValue, { color: '#B45309', fontWeight: '800' }]}>{activeNote.subject}</Text>
-                </View>
-                <View style={s.specsRow}>
-                  <Text style={s.specsLabel}>Reading Length</Text>
-                  <Text style={s.specsValue}>{activeNote.readTimeMinutes || calculateReadTime(activeContent)} Minutes</Text>
-                </View>
-                <View style={s.specsRow}>
-                  <Text style={s.specsLabel}>Published Status</Text>
-                  <Text style={[s.specsValue, { color: '#16A34A', fontWeight: '800' }]}>Verified UPSC Faculty Index</Text>
-                </View>
-                {activeNote.pdfUrl ? (
-                  <TouchableOpacity
-                    activeOpacity={0.75}
-                    onPress={handleOpenOriginalPdf}
-                    style={[s.specsRow, { borderTopWidth: 1, borderTopColor: '#E2E8F0', paddingTop: 6, marginTop: 4 }]}
-                  >
-                    <Text style={s.specsLabel}>Original Source PDF</Text>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                      <Text style={[s.specsValue, { color: '#D97706', fontWeight: '800', maxWidth: 160 }]} numberOfLines={1}>
-                        {activeNote.fileName || 'View PDF'}
-                      </Text>
-                      <Feather name="external-link" size={12} color="#D97706" />
-                    </View>
-                  </TouchableOpacity>
-                ) : null}
-              </View>
+
 
               {/* Helpful Feedback Block */}
               <View style={s.helpfulBox}>

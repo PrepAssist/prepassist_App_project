@@ -19,6 +19,7 @@ LogBox.ignoreLogs([
 import { ErrorBoundary } from './components/ErrorBoundary';
 import RootNavigator from './navigation/RootNavigator';
 import ShareIntentModal from './components/ShareIntentModal';
+import { initSingular, setSingularLinkHandler } from './services/singular';
 
 export const navigationRef = createNavigationContainerRef<any>();
 
@@ -49,6 +50,31 @@ const linking = {
 };
 
 export default function App() {
+  React.useEffect(() => {
+    // Initialize Singular SDK on app startup
+    initSingular(undefined, (params) => {
+      if (params && params.deeplink) {
+        console.log('[App] Handling Singular Deep Link:', params.deeplink);
+        const url = params.deeplink;
+        if (url.includes('raw-notes')) {
+          navigationRef.isReady() && navigationRef.navigate('RawNotes');
+        } else if (url.includes('cloud-vault')) {
+          navigationRef.isReady() && navigationRef.navigate('CloudVault');
+        } else if (url.includes('evaluate-mains')) {
+          navigationRef.isReady() && navigationRef.navigate('EvaluateMains');
+        } else if (url.includes('articles')) {
+          navigationRef.isReady() && navigationRef.navigate('Articles');
+        } else if (url.includes('notes')) {
+          navigationRef.isReady() && navigationRef.navigate('Notes');
+        } else if (url.includes('pdf-quiz')) {
+          navigationRef.isReady() && navigationRef.navigate('PdfQuiz');
+        } else if (url.includes('xray')) {
+          navigationRef.isReady() && navigationRef.navigate('Xray');
+        }
+      }
+    });
+  }, []);
+
   return (
     <SafeAreaProvider style={{ flex: 1 }}>
       <ErrorBoundary>

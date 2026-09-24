@@ -8,6 +8,8 @@ declare module '@env' {
   export const EXPO_PUBLIC_API_URL: string;
   export const EXPO_PUBLIC_WEB_CLIENT_ID: string;
   export const EXPO_PUBLIC_IOS_CLIENT_ID: string;
+  export const EXPO_PUBLIC_SINGULAR_API_KEY: string;
+  export const EXPO_PUBLIC_SINGULAR_API_SECRET: string;
 }
 
 declare namespace NodeJS {
@@ -21,5 +23,7 @@ declare namespace NodeJS {
     EXPO_PUBLIC_API_URL: string;
     EXPO_PUBLIC_WEB_CLIENT_ID: string;
     EXPO_PUBLIC_IOS_CLIENT_ID: string;
+    EXPO_PUBLIC_SINGULAR_API_KEY?: string;
+    EXPO_PUBLIC_SINGULAR_API_SECRET?: string;
   }
 }

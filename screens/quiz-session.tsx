@@ -21,13 +21,8 @@ import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/contexts/AuthContext';
 import { extractUPSCKeywords, recordUserKeywordAttendance } from '@/lib/keywords';
 import safeStorage from '@/lib/safeStorage';
-
-export function stripQuestionPrefix(text: string): string {
-  if (!text) {return '';}
-  return text
-    .replace(/^(?:Question\s*(?:#|\d+|no\.?)*[:.\s-]*|Q\.?\s*\d+[:.\s-]*|\d+[:.)-]\s*)+/i, '')
-    .trim();
-}
+import { updateTestSeriesStats, stripQuestionPrefix } from '@/lib/quiz';
+export { stripQuestionPrefix };
 
 export default function QuizSessionScreen() {
   const { user } = useAuth();
@@ -36,6 +31,7 @@ export default function QuizSessionScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const id = route.params?.id;
+  const testSeriesId = route.params?.testSeriesId;
   const directQuestion = route.params?.directQuestion;
   const resumedSession = route.params?.resumedSession;
   const { quizzes, updateQuiz } = useApp();
@@ -87,6 +83,7 @@ export default function QuizSessionScreen() {
         id: resumedSession.id || 'resumed-quiz',
         topic: resumedSession.topic || 'Resumed Quiz',
         source: (resumedSession.source || 'pdf') as 'topic' | 'pdf',
+        testSeriesId: resumedSession.testSeriesId || testSeriesId,
         questions: (resumedSession.questions || []).map((q: any) => ({
           ...q,
           prompt: stripQuestionPrefix(q.prompt || q.questionText || ''),
@@ -99,7 +96,7 @@ export default function QuizSessionScreen() {
       };
     }
     return directQuiz || quizzes.find((q) => q.id === id);
-  }, [resumedSession, directQuiz, quizzes, id]);
+  }, [resumedSession, directQuiz, quizzes, id, testSeriesId]);
 
   const startedAtRef = useRef(Date.now());
   const [index, setIndex] = useState(resumedSession?.currentIndex ?? 0);
@@ -155,6 +152,7 @@ export default function QuizSessionScreen() {
           id: quiz.id,
           topic: quiz.topic,
           source: quiz.source,
+          testSeriesId: (quiz as any)?.testSeriesId || testSeriesId,
           questions: quiz.questions,
           answers: nextAnswers,
           currentIndex: nextIndex,
@@ -228,12 +226,26 @@ export default function QuizSessionScreen() {
         0,
       );
       const dur = (Date.now() - startedAtRef.current) / 1000;
-      if (!directQuiz && updateQuiz) {updateQuiz(quiz.id, {
-        answers,
-        score,
-        durationSec: dur,
-        completed: true,
-      });}
+      const acc = Math.round((score / total) * 100);
+
+      const targetSeriesId = (quiz as any)?.testSeriesId || testSeriesId;
+
+      if (!directQuiz && updateQuiz) {
+        updateQuiz(quiz.id, {
+          answers,
+          score,
+          durationSec: dur,
+          completed: true,
+          testSeriesId: targetSeriesId,
+        });
+      }
+
+      if (user?.uid && targetSeriesId) {
+        updateTestSeriesStats(user.uid, targetSeriesId, score, acc).catch((err) => {
+          console.warn('Failed to update test series stats:', err);
+        });
+      }
+
       setFinished(true);
       safeStorage.removeItem('prepAssistActiveQuiz').catch(() => {});
       if (Platform.OS !== 'web')
@@ -447,7 +459,35 @@ export default function QuizSessionScreen() {
             })}
           </View>
 
-          <View style={{ paddingBottom: insets.bottom + 16 }}>
+          <View style={{ gap: 12, paddingBottom: insets.bottom + 16 }}>
+            <Pressable
+              onPress={() => {
+                setIndex(0);
+                setSelected(null);
+                setRevealed(false);
+                setAnswers(quiz.questions.map(() => null));
+                setFinished(false);
+                startedAtRef.current = Date.now();
+                if (Platform.OS !== 'web') Haptics.notificationAsync();
+              }}
+              style={({ pressed }) => ({
+                transform: pressed ? [{ scale: 0.98 }] : [],
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+                paddingVertical: 14,
+                borderRadius: 16,
+                borderWidth: 1.5,
+                borderColor: colors.primary,
+                backgroundColor: colors.primary + '12',
+              })}
+            >
+              <Feather name="rotate-ccw" size={16} color={colors.primary} />
+              <Text style={{ color: colors.primary, fontFamily: 'Inter_700Bold', fontSize: 15 }}>
+                Re-attempt Paper (Free)
+              </Text>
+            </Pressable>
             <GradientButton label="Done" icon="check" onPress={exit} />
           </View>
         </ScrollView>

@@ -98,6 +98,8 @@
 	<string>This app requires access to the camera to allow you to capture photos of your handwritten answers for AI Mains evaluation.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>This app requires access to the photo library to allow you to upload images for your profile and to extract text from your photos.</string>
+	<key>NSUserTrackingUsageDescription</key>
+	<string>This identifier will be used to deliver personalized features and measure app engagement and marketing campaigns.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>Fontisto.ttf</string>

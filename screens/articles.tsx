@@ -314,7 +314,6 @@ export default function ArticlesScreen() {
     const key = `${sharedUrl}_${route?.params?.sharedAt || ''}`;
     if (sharedUrl && handledSharedUrlRef.current !== key) {
       handledSharedUrlRef.current = key;
-      const autoEx = route?.params?.autoExtract || route?.params?.autoStart;
       const paramTitle = route?.params?.title;
       navigation.setParams({ sharedUrl: undefined, autoExtract: undefined, autoStart: undefined, sharedAt: undefined, title: undefined });
 
@@ -324,32 +323,18 @@ export default function ArticlesScreen() {
       }
       const existing = savedArticles.find(a => a.url.toLowerCase() === url.toLowerCase());
       if (existing) {
-        setReadingArticle(existing);
-        setIsViewOnly(true);
-        setShowArticleModal(true);
-      } else if (autoEx) {
-        const artId = `art_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        const newArt: SavedArticle = {
-          id: artId,
-          url: url,
-          title: paramTitle || getDomain(url),
-          savedAt: Date.now(),
-          status: 'extracting',
-          extractStatus: 'running',
-          subject: 'General',
-        };
-        addSavedArticle(newArt);
-        setExtractingArticle(newArt);
-        setIsViewOnly(false);
-        setIsExtracting(true);
-        setShowExtractModal(true);
-        performExtraction([artId], [newArt]);
+        Alert.alert('Article Already Saved', `"${existing.title}" is already in your Saved Articles.`);
       } else {
-        setUrlInput(sharedUrl);
-        setShowAddModal(true);
+        addSavedArticle({
+          url: url,
+          title: paramTitle || titleFromUrl(url),
+          subject: 'General',
+        });
+        Haptics.notificationAsync();
+        Alert.alert('Article Saved', 'Webpage link has been added to your Saved Articles. You can open and extract notes anytime!');
       }
     }
-  }, [route?.params?.sharedUrl, route?.params?.sharedAt, route?.params?.autoExtract, route?.params?.autoStart, route?.params?.title, savedArticles, addSavedArticle, performExtraction, navigation]);
+  }, [route?.params?.sharedUrl, route?.params?.sharedAt, route?.params?.title, savedArticles, addSavedArticle, navigation]);
   const insets = useSafeAreaInsets();
   const s = useMemo(() => styles(colors), [colors]);
 

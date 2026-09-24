@@ -3573,6 +3573,31 @@ PODS:
     - ReactCommon/turbomodule/bridging
     - ReactCommon/turbomodule/core
     - Yoga
+  - Singular-React-Native (4.3.1):
+    - DoubleConversion
+    - glog
+    - hermes-engine
+    - RCT-Folly (= 2024.11.18.00)
+    - RCTRequired
+    - RCTTypeSafety
+    - React-Core
+    - React-debug
+    - React-Fabric
+    - React-featureflags
+    - React-graphics
+    - React-ImageManager
+    - React-NativeModulesApple
+    - React-RCTFabric
+    - React-rendererdebug
+    - React-utils
+    - ReactCodegen
+    - ReactCommon/turbomodule/bridging
+    - ReactCommon/turbomodule/core
+    - Singular-SDK (= 12.14.2)
+    - Yoga
+  - Singular-SDK (12.14.2):
+    - Singular-SDK/Main (= 12.14.2)
+  - Singular-SDK/Main (12.14.2)
   - SocketRocket (0.7.1)
   - Yoga (0.0.0)
 
@@ -3673,6 +3698,7 @@ DEPENDENCIES:
   - RNScreens (from `../node_modules/react-native-screens`)
   - RNSVG (from `../node_modules/react-native-svg`)
   - RNVectorIcons (from `../node_modules/react-native-vector-icons`)
+  - Singular-React-Native (from `../node_modules/singular-react-native`)
   - Yoga (from `../node_modules/react-native/ReactCommon/yoga`)
 
 SPEC REPOS:
@@ -3707,6 +3733,7 @@ SPEC REPOS:
     - razorpay-core-pod
     - razorpay-pod
     - RecaptchaInterop
+    - Singular-SDK
     - SocketRocket
 
 EXTERNAL SOURCES:
@@ -3899,6 +3926,8 @@ EXTERNAL SOURCES:
     :path: "../node_modules/react-native-svg"
   RNVectorIcons:
     :path: "../node_modules/react-native-vector-icons"
+  Singular-React-Native:
+    :path: "../node_modules/singular-react-native"
   Yoga:
     :path: "../node_modules/react-native/ReactCommon/yoga"
 
@@ -4027,6 +4056,8 @@ SPEC CHECKSUMS:
   RNScreens: 592dd82e80519b354675e112739de9c5b2bd330c
   RNSVG: 3e108ca151039ab33ab448966f8f50b24d4b00fb
   RNVectorIcons: a36e44cf650380fd1564ecf9d6c3f20ac910f04f
+  Singular-React-Native: 7b825c8aef6ff0cad40cb604f234dddc1e86e0c7
+  Singular-SDK: 058ffce7ee06a98e896b1d725873e133e6731fc2
   SocketRocket: d4aabe649be1e368d1318fdf28a022d714d65748
   Yoga: c34725819ab0a5962e85455b9e56679b306910ee
 

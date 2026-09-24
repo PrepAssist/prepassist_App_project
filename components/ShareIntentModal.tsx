@@ -347,9 +347,9 @@ export default function ShareIntentModal({ navigationRef }: ShareIntentModalProp
       {
         id: 'saved-articles',
         title: 'Saved Articles',
-        subtitle: 'Extract clean article text & generate UPSC revision notes',
+        subtitle: 'Save webpage link to your reading list to read & extract anytime',
         icon: 'book-open',
-        badge: 'Web Extract',
+        badge: 'Reading List',
         color: '#2563EB',
         gradient: ['#3B82F6', '#1D4ED8'],
         routeName: 'Articles',
@@ -360,8 +360,6 @@ export default function ShareIntentModal({ navigationRef }: ShareIntentModalProp
           }
           return {
             sharedUrl: url,
-            autoStart: true,
-            autoExtract: true,
             sharedAt: Date.now(),
           };
         },
@@ -717,9 +715,9 @@ export default function ShareIntentModal({ navigationRef }: ShareIntentModalProp
                 style={[s.singleActionBtn, { backgroundColor: options[0].color }]}
                 onPress={() => handleSelectDestination(options[0])}
               >
-                <Feather name="upload" size={17} color="#FFFFFF" />
+                <Feather name="bookmark" size={17} color="#FFFFFF" />
                 <Text style={s.singleActionBtnText}>
-                  {isLink ? 'Save & Process Article' : 'Process Note'}
+                  {isLink ? 'Save Article' : 'Process Note'}
                 </Text>
               </Pressable>
             </Pressable>

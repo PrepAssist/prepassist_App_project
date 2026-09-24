@@ -64,6 +64,7 @@ export type QuizAttempt = {
   topic: string;
   title?: string;
   source: 'topic' | 'pdf';
+  testSeriesId?: string;
   questions: QuizQuestion[];
   answers: (number | null)[];
   score: number;

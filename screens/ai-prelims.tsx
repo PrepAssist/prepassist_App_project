@@ -212,7 +212,32 @@ export default function AiPrelimsScreen() {
               <Text style={{ color: colors.mutedForeground, marginTop: 4, fontSize: 12 }}>Connecting analytical logic strings dynamically.</Text>
             </View>
           ) : (
-            <GradientButton label="Initiate Creation Sequence" icon="zap" onPress={handleGenerate} />
+            <>
+              <GradientButton label="Initiate Creation Sequence" icon="zap" onPress={handleGenerate} />
+              <TouchableOpacity
+                onPress={() => {
+                  Haptics.impactAsync();
+                  navigation.navigate('PdfQuiz');
+                }}
+                style={{
+                  marginTop: 16,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  paddingVertical: 14,
+                  borderRadius: 16,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: colors.card,
+                }}
+              >
+                <Feather name="upload-cloud" size={16} color={colors.primary} />
+                <Text style={{ color: colors.foreground, fontFamily: 'Inter_600SemiBold', fontSize: 14 }}>
+                  Or Convert Test Series PDF (100 Qs) →
+                </Text>
+              </TouchableOpacity>
+            </>
           )}
         </View>
       </ScrollView>

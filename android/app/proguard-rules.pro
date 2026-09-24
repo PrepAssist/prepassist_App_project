@@ -43,3 +43,9 @@
 -keepattributes *Annotation*
 -keepattributes SourceFile,LineNumberTable
 -keep public class * extends java.lang.Exception
+
+# ── Singular SDK ──────────────────────────────────────────────────────────────
+-keep class com.singular.sdk.** { *; }
+-keep public class com.android.installreferrer.** { *; }
+-keep public class com.google.android.gms.ads.identifier.** { *; }
+-dontwarn com.singular.sdk.**

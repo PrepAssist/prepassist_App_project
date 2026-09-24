@@ -79,6 +79,7 @@ export default function VaultMenuScreen() {
         <SectionHeader title="ADVANCED SUBSYSTEMS" />
         <ListItem icon="pen-tool" title="Mains Answer Bank" subtitle="Descriptive question repository" route="MainsBank" />
         <ListItem icon="edit-3" title="Mains Evaluation" subtitle="AI graded answer analysis" route="EvaluateMains" />
+        <ListItem icon="upload-cloud" title="Test Series to Quiz" subtitle="100 Qs Mock Exams & Re-attempts" route="PdfQuiz" />
         <ListItem icon="globe" title="Current Affairs" subtitle="Daily news extraction" route="CurrentAffairs" />
         <ListItem icon="list" title="Prelims Unlimited Question Bank" subtitle="Comprehensive MCQ arrays" route="QuestionBank" />
         <ListItem icon="hash" title="Syllabus" subtitle="Syllabus coverage & concept matrices" route="Syllabus" />

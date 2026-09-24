@@ -82,8 +82,8 @@ android {
         applicationId "com.prepassist.mobile"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 30
-        versionName "1.1.8"
+        versionCode 29
+        versionName "1.1.7"
         missingDimensionStrategy 'store', 'play'
 
         ndk {
@@ -159,6 +159,10 @@ dependencies {
     }
 
     implementation("com.razorpay:checkout:1.6.41")
+
+    // Singular SDK Dependencies
+    implementation("com.android.installreferrer:installreferrer:2.2")
+    implementation("com.google.android.gms:play-services-appset:16.0.2")
 }
 
 apply plugin: "com.google.gms.google-services"
