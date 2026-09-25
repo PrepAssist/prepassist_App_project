@@ -659,7 +659,10 @@ export default function XRayScreen() {
     }
 
     // Step 1: Pre-process OCR / line-breaks identically to Website (PdfHighlightCanvas.tsx)
-    let md = rawText.replace(/-\s*\n\s*/g, '');
+    let md = rawText.replace(/([^\n\s])\s*#{1,6}\s*/g, '$1\n\n### ');
+    md = md.replace(/(?<!\n)(#{1,6}\s+[^\n]+)/g, '\n\n$1\n\n');
+    md = md.replace(/#{2,}/g, '');
+    md = md.replace(/-\s*\n\s*/g, '');
     md = md.replace(/^[ \t]+/gm, '');
     md = md.replace(/<\/?mark[^>]*>/gi, '');
     md = md.replace(/^--#\s*/gm, '');
