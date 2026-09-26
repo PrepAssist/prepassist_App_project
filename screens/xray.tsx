@@ -39,7 +39,7 @@ const Haptics = {
 
 const CORE_SUBJECTS = ['Polity', 'History', 'Economy', 'Geography', 'Environment', 'Science'];
 
-// UPSC Standard Statutory Dictionary — Synchronized with Website
+// UPSC Standard Statutory Dictionary — Synchronized with FDS & EAU
 const DEFAULT_DICTIONARY: Record<string, string> = {
   'ministry of home affairs': 'The central executive ministry of India responsible for internal security, disaster management policy, and statutory calamity notifications under the DM Act 2005.',
   'lok sabha': "The lower house of India's bicameral Parliament, representing citizens directly and exercising primary authority over money bills and statutory disaster allocations.",
@@ -52,6 +52,13 @@ const DEFAULT_DICTIONARY: Record<string, string> = {
   'national disaster management authority': 'The apex statutory body for disaster management in India, headed by the Prime Minister.',
   'disaster management act': 'Enacted in 2005 to provide institutional mechanisms for drawing up and monitoring implementation of disaster management plans.',
   'sixteenth finance commission': 'Constituted under Article 280 to make recommendations on tax devolution and grants for 2026-2031.',
+  'article 279a': 'Constitutional provision establishing the GST Council with joint Union-State decision-making and weighted voting mechanisms.',
+  'gst council': 'A constitutional body under Article 279A responsible for setting GST rates, exemptions, and dispute resolution mechanisms.',
+  'frbm act': 'Fiscal Responsibility and Budget Management Act 2003 mandating fiscal deficit targets, debt caps, and statutory escape clauses.',
+  'cacp': 'Commission for Agricultural Costs and Prices, a statutory body recommending Minimum Support Prices (MSP) based on A2, A2+FL, and C2 cost metrics.',
+  'msp': 'Minimum Support Price, an agricultural price guarantee announced by the Government of India for 22 mandated crops and FRP for sugarcane.',
+  'campa act': 'Compensatory Afforestation Fund Act 2016 establishing National and State funds with a 90:10 devolution ratio for forest conservation.',
+  'monetary policy committee': 'Statutory committee constituted under Section 45ZB of the RBI Act 1934 to set policy benchmark rates for 4% +/- 2% inflation targeting.',
   'rule of law': 'The legal principle that law should govern a nation, as opposed to arbitrary government decisions (A.V. Dicey).',
   'bicameralism': 'A legislative system comprising two separate assemblies, chambers, or houses (e.g. Lok Sabha and Rajya Sabha in India).',
 };
@@ -61,7 +68,8 @@ const DEFAULT_BLUE_TERMS = [
   'lok sabha', 'rajya sabha', 'sdrf', 'sdmf', 'state disaster response fund',
   'state disaster mitigation fund', 'national disaster management authority',
   'constitution', 'disaster management act', 'sixteenth finance commission',
-  'rule of law', 'bicameralism',
+  'article 279a', 'gst council', 'frbm act', 'cacp', 'msp', 'campa act',
+  'monetary policy committee', 'rule of law', 'bicameralism',
 ];
 
 const STOP_WORDS = new Set(['india', 'about', 'author', 'other', 'former', 'private', 'limited', 'printed', 'edition', 'rights', 'reserved', 'published', 'http', 'telegram', 'targetgovtjobs']);
