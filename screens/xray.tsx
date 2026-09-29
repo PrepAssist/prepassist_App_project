@@ -26,7 +26,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { auth, db } from '@/lib/firebase';
 import { collection, addDoc, serverTimestamp, query, orderBy, onSnapshot, doc, setDoc } from 'firebase/firestore';
 import { xrayProcessFileAPI } from '@/lib/api';
-import { getMarkdownContent } from '@/lib/normalize-content';
+import { getMarkdownContent, trimIncompleteTrailingSentence } from '@/lib/normalize-content';
 import cacheManager from '@/lib/cacheManager';
 import { usePipelineProgress } from '@/hooks/usePipelineProgress';
 import InteractiveMCQCard, { parseRawPrelimsMCQs } from '@/components/InteractiveMCQCard';
@@ -63,14 +63,6 @@ const DEFAULT_DICTIONARY: Record<string, string> = {
   'bicameralism': 'A legislative system comprising two separate assemblies, chambers, or houses (e.g. Lok Sabha and Rajya Sabha in India).',
 };
 
-const DEFAULT_BLUE_TERMS = [
-  'article 280', 'finance commission', 'ministry of home affairs',
-  'lok sabha', 'rajya sabha', 'sdrf', 'sdmf', 'state disaster response fund',
-  'state disaster mitigation fund', 'national disaster management authority',
-  'constitution', 'disaster management act', 'sixteenth finance commission',
-  'article 279a', 'gst council', 'frbm act', 'cacp', 'msp', 'campa act',
-  'monetary policy committee', 'rule of law', 'bicameralism',
-];
 
 const STOP_WORDS = new Set(['india', 'about', 'author', 'other', 'former', 'private', 'limited', 'printed', 'edition', 'rights', 'reserved', 'published', 'http', 'telegram', 'targetgovtjobs']);
 
@@ -90,6 +82,34 @@ function parseSharedFile(file: any): { uri: string; name: string; type: string }
           : 'image/jpeg'
         : 'application/pdf'),
   };
+}
+
+// Reject corporate / spokesperson attribution sentences from yellow highlights
+function isSpokesPerson(t: string): boolean {
+  if (/,\s*(?:CTO|CEO|MD|GM|COO|CFO|Director|VP|President|Founder|Chief Executive|Managing Director)\b/i.test(t)) return true;
+  if (/,\s*(?:he|she)\s+says[.]/i.test(t)) return true;
+  if (/["']\s*,?\s*(?:he|she)\s+says[.,]/i.test(t)) return true;
+  return false;
+}
+
+// Protect author bylines and publication stamps from being marked
+function isBylineBlock(line: string): boolean {
+  const t = line.trim();
+  if (/^(By|Written by|Reported by|Published by|Author:|Source:|Staff Reporter|Special Correspondent|PTI|ANI|Reuters|IANS|AFP|Bloomberg)\b/i.test(t)) return true;
+  if (/^[A-Z][a-z]+ [A-Z][a-z]+$/.test(t) && t.split(' ').length <= 3) return true;
+  if (/Express News Service|Press Trust of India/i.test(t)) return true;
+  return false;
+}
+
+function makeFlexibleSentenceRegex(yh: string): RegExp {
+  const cleanYh = yh.replace(/^[\s*\-•\d+.)]+/, '').trim();
+  const escaped = cleanYh.replace(/[\/\\^$*+?.()|[\]{}]/g, (m) => '\\' + m);
+  const flexible = escaped
+    .replace(/["“”]/g, '["“”]')
+    .replace(/['’‘]/g, "['’‘]")
+    .replace(/[-–—]/g, '[-–—]')
+    .replace(/\s+/g, '[\\s\\n]+');
+  return new RegExp(`(${flexible})`, 'i');
 }
 
 export default function XRayScreen() {
@@ -475,41 +495,101 @@ export default function XRayScreen() {
     return map;
   }, [parsedData]);
 
-  // Clean list of blue statutory terms — 100% Identical Parity with Website
+    // Clean list of blue statutory terms — 100% Identical Parity with Website
   const blueTerms = useMemo<string[]>(() => {
     const combined = new Set<string>();
-    // 1. Include backend blue highlights
+
+    // 1. ONLY use backend-provided blue_highlights — do NOT dump all static dict keys
     if (parsedData?.blue_highlights && Array.isArray(parsedData.blue_highlights)) {
       parsedData.blue_highlights.forEach((t: string) => {
-        if (t && t.trim()) {combined.add(t.trim().toLowerCase());}
+        const lower = (t || '').trim().toLowerCase();
+        if (lower && !STOP_WORDS.has(lower) && lower.length >= 3 && !isBylineBlock(t || '')) {
+          combined.add(lower);
+        }
       });
     }
-    // 2. Include document dictionary words
+    // 2. Backend dictionary words (document-specific)
     if (parsedData?.dictionary && Array.isArray(parsedData.dictionary)) {
       parsedData.dictionary.forEach((d: any) => {
-        if (d.word && d.word.trim()) {combined.add(d.word.trim().toLowerCase());}
+        const lower = (d.word || '').trim().toLowerCase();
+        if (lower && !STOP_WORDS.has(lower) && lower.length >= 3 && !isBylineBlock(d.word || '')) {
+          combined.add(lower);
+        }
       });
     }
-    // 3. Include standard statutory terms (Article 280, Finance Commission, SDRF, etc.)
-    DEFAULT_BLUE_TERMS.forEach(b => combined.add(b.toLowerCase()));
 
-    return Array.from(combined)
-      .filter(term => term && term.length > 2 && term.length < 35 && term.split(' ').length < 4 && !STOP_WORDS.has(term.toLowerCase()))
-      .slice(0, 15);
-  }, [parsedData]);
+    const rawText = parsedData?.extracted_text || parsedData?.plain_text || '';
+    const cleanText = getMarkdownContent(rawText);
+    const textLower = cleanText.toLowerCase();
 
-  // Clean list of yellow key insight sentences
+    const validTerms = Array.from(combined).filter(term =>
+      term && term.length >= 3 && term.length < 50 && !STOP_WORDS.has(term)
+    );
+
+    const appearingTerms = validTerms.filter(term => {
+      const escaped = term.replace(/[-\/\\^$*+?.()|[\]{}]/g, (m) => '\\' + m);
+      return new RegExp(`\\b${escaped}\\b`, 'i').test(textLower);
+    });
+
+    // Fallback: harvest uppercase acronyms from text if fewer than 5 blues
+    if (appearingTerms.length < 5 && cleanText) {
+      const seenFallback = new Set(appearingTerms.map(t => t.toLowerCase()));
+      const acronymMatches = cleanText.match(/\b[A-Z]{2,6}\b/g) || [];
+      for (const acr of acronymMatches) {
+        if (appearingTerms.length >= 15) break;
+        const lower = acr.toLowerCase();
+        if (!STOP_WORDS.has(lower) && !seenFallback.has(lower) && lower.length >= 2) {
+          if (!dictionaryMap.has(lower)) {
+            dictionaryMap.set(lower, `UPSC Concept: ${acr} is a key institutional/statutory entity relevant to this document.`);
+          }
+          seenFallback.add(lower);
+          appearingTerms.push(lower);
+        }
+      }
+    }
+
+    appearingTerms.sort((a, b) => b.length - a.length);
+    return appearingTerms.slice(0, 25);
+  }, [parsedData, dictionaryMap]);
+
+  // Clean list of yellow key insight sentences (Filter spokesperson and byline quotes)
   const yellowSentences = useMemo<string[]>(() => {
+    const chosen = new Set<string>();
+
     if (parsedData?.yellow_highlights && Array.isArray(parsedData.yellow_highlights)) {
-      return parsedData.yellow_highlights.map((s: string) => s.trim()).filter(Boolean);
+      parsedData.yellow_highlights.forEach((s: string) => {
+        const t = (s || '').trim();
+        if (
+          t.length >= 25 &&
+          !t.startsWith('#') &&
+          !(t === t.toUpperCase() && t.length < 120) &&
+          !/transcribed into markdown|text from (?:the )?image/i.test(t) &&
+          !isSpokesPerson(t) &&
+          !isBylineBlock(t)
+        ) {
+          chosen.add(t);
+        }
+      });
     }
     if (parsedData?.sentences && Array.isArray(parsedData.sentences)) {
-      return parsedData.sentences
-        .filter((s: any) => s.is_key_insight || s.type === 'yellow')
-        .map((s: any) => s.text.trim())
-        .filter(Boolean);
+      parsedData.sentences.forEach((sObj: any) => {
+        if (sObj.is_key_insight || sObj.type === 'yellow') {
+          const t = (sObj.text || '').trim();
+          if (
+            t.length >= 25 &&
+            !t.startsWith('#') &&
+            !(t === t.toUpperCase() && t.length < 120) &&
+            !/transcribed into markdown|text from (?:the )?image/i.test(t) &&
+            !isSpokesPerson(t) &&
+            !isBylineBlock(t)
+          ) {
+            chosen.add(t);
+          }
+        }
+      });
     }
-    return [];
+
+    return Array.from(chosen);
   }, [parsedData]);
 
   // Helper to open Sentence X-Ray Modal
@@ -636,10 +716,10 @@ export default function XRayScreen() {
 
   // Helper: Clean and format the active target sentence quote banner
   const renderCleanTargetSentence = (text: string): React.ReactNode => {
-    if (!text) {return 'Selected Academic Sentence';}
+    if (!text || typeof text !== 'string') {return 'Selected Academic Sentence';}
 
     const cleaned = text
-      .replace(/^[\s*\-•]+/, '')
+      .replace(/^[\s*\-•"']+|["'\s]+$/g, '')
       .replace(/\s*\*\s*\*\*/g, '  —  **')
       .replace(/\s*\*\s+/g, '  •  ');
 
@@ -667,7 +747,8 @@ export default function XRayScreen() {
     }
 
     // Step 1: Pre-process OCR / line-breaks identically to Website (PdfHighlightCanvas.tsx)
-    let md = rawText.replace(/([^\n\s])\s*#{1,6}\s*/g, '$1\n\n### ');
+    const cleanText = trimIncompleteTrailingSentence(rawText);
+    let md = cleanText.replace(/([^\n\s])\s*#{1,6}\s*/g, '$1\n\n### ');
     md = md.replace(/(?<!\n)(#{1,6}\s+[^\n]+)/g, '\n\n$1\n\n');
     md = md.replace(/#{2,}/g, '');
     md = md.replace(/-\s*\n\s*/g, '');
@@ -675,19 +756,50 @@ export default function XRayScreen() {
     md = md.replace(/<\/?mark[^>]*>/gi, '');
     md = md.replace(/^--#\s*/gm, '');
 
-    // Step 2: Inject Yellow Insight Tags using activeYellows (Identical to Website)
-    yellowSentences.forEach((yh, idx) => {
+    // Step 2: Inject Yellow Insight Tags using makeFlexibleSentenceRegex
+    const injectedYellows: string[] = [];
+    yellowSentences.forEach((yh) => {
       if (!yh || yh.trim().length < 5) {return;}
-      const escapedYh = yh.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
-      const flexibleYh = escapedYh.replace(/\s+/g, '\\s+');
       try {
-        const regex = new RegExp(`(${flexibleYh})`, 'i');
-        md = md.replace(regex, `<<<YELLOW_START_${idx}>>>$1<<<YELLOW_END>>>`);
+        const regex = makeFlexibleSentenceRegex(yh);
+        if (regex.test(md)) {
+          md = md.replace(regex, `<<<YELLOW_START_${injectedYellows.length}>>>$1<<<YELLOW_END>>>`);
+          injectedYellows.push(yh);
+        }
       } catch {}
     });
 
-    // Step 2b: Handle multiline yellow tags matching Website rehype-raw behavior
-    md = md.replace(/(<<<YELLOW_START_\d+>>>)([\s\S]*?)(<<<YELLOW_END>>>)/g, (full, start, content, end) => {
+    // Step 2b: Fallback if fewer than 5 yellow highlights matched
+    if (injectedYellows.length < 5) {
+      const candidates = cleanText
+        .split(/(?<=[.!?])\s+|\n\n+/)
+        .map((s: string) => s.replace(/^[\s*\-•\d+.)]+/, '').trim())
+        .filter((s: string) =>
+          s.length >= 20 &&
+          s.length <= 400 &&
+          !s.startsWith('#') &&
+          !s.startsWith('|') &&
+          !(s === s.toUpperCase() && s.length < 120) &&
+          !(s.length < 90 && !/[.!?]["'”’\)]*$/.test(s)) &&
+          /[a-z]/.test(s) &&
+          !isSpokesPerson(s) &&
+          !isBylineBlock(s)
+        );
+      for (const cand of candidates) {
+        if (injectedYellows.length >= 5) break;
+        if (injectedYellows.includes(cand)) continue;
+        try {
+          const regex = makeFlexibleSentenceRegex(cand);
+          if (regex.test(md)) {
+            md = md.replace(regex, `<<<YELLOW_START_${injectedYellows.length}>>>$1<<<YELLOW_END>>>`);
+            injectedYellows.push(cand);
+          }
+        } catch {}
+      }
+    }
+
+    // Step 2c: Handle multiline yellow tags matching Website rehype-raw behavior
+    md = md.replace(/(<<<YELLOW_START_\d+>>>)([\s\S]*?)(<<<YELLOW_END>>>)/g, (full: string, start: string, content: string, end: string) => {
       if (!content.includes('\n')) {return full;}
       const lines = content.split('\n');
       if (lines.length > 1 && /^[\s*•\-]/.test(lines[1])) {
@@ -702,11 +814,13 @@ export default function XRayScreen() {
     const escapedBlue = sortedBlue.map((t) => t.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'));
     const blueRegex = escapedBlue.length > 0 ? new RegExp(`\\b(${escapedBlue.join('|')})\\b`, 'gi') : null;
     const seenBlue = new Set<string>();
+    const maxBlueAllowed = Math.max(5, injectedYellows.length);
 
-    const markedParts = parts.map((part) => {
+    const markedParts = parts.map((part: string) => {
       if (part.startsWith('<<<YELLOW_START_')) {return part;} // protected yellow block!
       if (!blueRegex) {return part;}
-      return part.replace(blueRegex, (match) => {
+      return part.replace(blueRegex, (match: string) => {
+        if (seenBlue.size >= maxBlueAllowed) return match;
         const lower = match.toLowerCase();
         let alreadySeen = false;
         for (const seen of seenBlue) {
@@ -742,11 +856,11 @@ export default function XRayScreen() {
                   inner = inner.replace(/^[\s*•\-]+/, '');
                 }
 
-                const targetYh = yellowSentences[yhIdx] || inner;
+                const targetYh = injectedYellows[yhIdx] || yellowSentences[yhIdx] || inner;
                 const sentObj = parsedData.sentences?.find(
                   (s: any) =>
                     s.text &&
-                    (s.text.includes(targetYh) ||
+                    (s.text === targetYh || s.text.includes(targetYh) ||
                       targetYh.includes(s.text) ||
                       s.text.includes(inner) ||
                       inner.includes(s.text))
@@ -781,7 +895,7 @@ export default function XRayScreen() {
             if (seg.includes('<<<BLUE_START_')) {
               const match = seg.match(/<<<BLUE_START_([^>]+)>>>([\s\S]*?)<<<BLUE_END>>>/);
               if (match) {
-                const term = decodeURIComponent(match[1]);
+                let term = match[1]; try { term = decodeURIComponent(match[1]); } catch { term = match[1]; }
                 const inner = match[2];
                 return (
                   <Text
@@ -812,7 +926,7 @@ export default function XRayScreen() {
     // Step 5: Render Lines & Blocks
     const rawLines = markedDoc.split('\n');
 
-    return rawLines.map((line, lIdx) => {
+    return rawLines.map((line: string, lIdx: number) => {
       const trimmed = line.trim();
       if (!trimmed) {
         return <View key={lIdx} style={{ height: 6 }} />;
