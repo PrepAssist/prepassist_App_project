@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet, Dimensions, Image } from 'react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet, Dimensions, Image, Platform } from 'react-native';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useColors } from '../hooks/useColors';
@@ -107,13 +107,15 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   title: {
-    fontFamily: 'Inter_800ExtraBold',
+    fontFamily: Platform.select({ ios: 'Helvetica Neue', android: 'sans-serif-medium', default: 'System' }),
     fontSize: 18,
-    letterSpacing: -0.5,
+    fontWeight: '700',
+    letterSpacing: -0.4,
   },
   seeAll: {
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: 14,
+    fontFamily: Platform.select({ ios: 'Helvetica Neue', android: 'sans-serif', default: 'System' }),
+    fontSize: 13.5,
+    fontWeight: '600',
   },
   scrollContent: {
     paddingHorizontal: 20,

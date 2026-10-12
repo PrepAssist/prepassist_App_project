@@ -1,9 +1,13 @@
 import Feather from 'react-native-vector-icons/Feather';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
-const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger('impactLight'), notificationAsync: () => ReactNativeHapticFeedback.trigger('notificationSuccess'), selectionAsync: () => ReactNativeHapticFeedback.trigger('selection') };
+const Haptics = {
+  impactAsync: () => ReactNativeHapticFeedback.trigger('impactLight'),
+  notificationAsync: () => ReactNativeHapticFeedback.trigger('notificationSuccess'),
+  selectionAsync: () => ReactNativeHapticFeedback.trigger('selection'),
+};
 
 import Clipboard from '@react-native-clipboard/clipboard';
-import React, { useEffect, useMemo, useState, useCallback } from 'react';
+import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -22,6 +26,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import LinearGradient from 'react-native-linear-gradient';
+import { BlurView } from '@react-native-community/blur';
 import Markdown from 'react-native-markdown-display';
 import { getMarkdownContent } from '@/lib/normalize-content';
 
@@ -34,6 +40,16 @@ import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { notesExtractUrl } from '@/lib/ai';
+
+const FONTS = {
+  heading: Platform.OS === 'ios' ? 'Georgia' : 'serif',
+  title: Platform.select({
+    ios: 'System',
+    android: 'sans-serif-medium',
+    default: 'System',
+  }),
+  ui: Platform.OS === 'ios' ? 'System' : 'sans-serif',
+};
 
 function getDomain(url: string): string {
   try {
@@ -61,6 +77,37 @@ function titleFromUrl(url: string): string {
   } catch {
     return url.slice(0, 60);
   }
+}
+
+function getDisplayTitle(title: string, url: string): string {
+  const domain = getDomain(url);
+  const cleanTitle = (title || '').trim();
+  if (
+    !cleanTitle ||
+    cleanTitle.toLowerCase() === domain.toLowerCase() ||
+    cleanTitle.toLowerCase() === ('www.' + domain).toLowerCase() ||
+    cleanTitle.startsWith('http://') ||
+    cleanTitle.startsWith('https://')
+  ) {
+    try {
+      const u = new URL(url);
+      const segments = u.pathname.replace(/\/$/, '').split('/').filter(Boolean);
+      let slug = segments.pop() ?? '';
+      if (/^(article\d+|\d+)$/i.test(slug.replace(/\.\w+$/, '')) && segments.length > 0) {
+        slug = segments.pop() ?? slug;
+      }
+      const readable = slug.replace(/[-_]/g, ' ').replace(/\.\w+$/, '').trim();
+      if (readable && readable.length > 3) {
+        return readable.charAt(0).toUpperCase() + readable.slice(1);
+      }
+    } catch {}
+
+    const parts = domain.split('.');
+    const brand = parts.length > 2 && parts[0] === 'link' ? parts[1] : parts[0];
+    const brandName = brand.charAt(0).toUpperCase() + brand.slice(1);
+    return `${brandName} Research Article`;
+  }
+  return cleanTitle;
 }
 
 function formatDate(ts: number): string {
@@ -137,12 +184,8 @@ export default function ArticlesScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
 
-  const [_readingArticle, setReadingArticle] = useState<SavedArticle | null>(null);
-  const [_showArticleModal, setShowArticleModal] = useState(false);
-  const [_extractingArticle, setExtractingArticle] = useState<SavedArticle | null>(null);
-
   const { user, loading: authLoading } = useAuth();
-  const handledSharedUrlRef = React.useRef<string | null>(null);
+  const handledSharedUrlRef = useRef<string | null>(null);
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [urlInput, setUrlInput] = useState('');
@@ -157,6 +200,28 @@ export default function ArticlesScreen() {
   const [extractedContent, setExtractedContent] = useState<string | null>(null);
   const [extractDone, setExtractDone] = useState(false);
   const [isViewOnly, setIsViewOnly] = useState(false);
+
+  const [multiSelect, setMultiSelect] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+
+  const displayArticles = savedArticles;
+
+  // Dedicated security / status popup state
+  const [securityPopup, setSecurityPopup] = useState<{
+    visible: boolean;
+    type: 'FIREWALL' | 'INVALID_URL' | 'TOO_SHORT';
+    title: string;
+    articleTitle: string;
+    url: string;
+    message: string;
+  }>({
+    visible: false,
+    type: 'FIREWALL',
+    title: '',
+    articleTitle: '',
+    url: '',
+    message: '',
+  });
 
   const closeExtractModal = useCallback(() => {
     setShowExtractModal(false);
@@ -275,7 +340,7 @@ export default function ArticlesScreen() {
       setExtractError('Please enter a note title.');
       return;
     }
-    if (!extractedContent) {return;}
+    if (!extractedContent) { return; }
 
     setIsSavingNote(true);
     try {
@@ -300,15 +365,14 @@ export default function ArticlesScreen() {
       setTimeout(() => {
         closeExtractModal();
       }, 1500);
-    } catch (err) {
+    } catch {
       setExtractError('Failed to save note.');
     } finally {
       setIsSavingNote(false);
     }
   };
 
-  // Auth guard is placed below state declarations (line ~217)
-  // so isExtracting and isSavingNote are in scope.
+  // Deep-link / Shared URL receiver
   useEffect(() => {
     const sharedUrl = route?.params?.sharedUrl;
     const key = `${sharedUrl}_${route?.params?.sharedAt || ''}`;
@@ -335,6 +399,7 @@ export default function ArticlesScreen() {
       }
     }
   }, [route?.params?.sharedUrl, route?.params?.sharedAt, route?.params?.title, savedArticles, addSavedArticle, navigation]);
+
   const insets = useSafeAreaInsets();
   const s = useMemo(() => styles(colors), [colors]);
 
@@ -347,12 +412,7 @@ export default function ArticlesScreen() {
     [optionalSubject, customSubjects],
   );
 
-  const [multiSelect, setMultiSelect] = useState(false);
-  const [selected, setSelected] = useState<string[]>([]);
-
-
-
-  // Strict Authentication Guard — skip redirect while article is extracting or saving
+  // Strict Authentication Guard
   useEffect(() => {
     if (!authLoading && !user && !isExtracting && !isSavingNote) {
       navigation.reset({
@@ -362,24 +422,8 @@ export default function ArticlesScreen() {
     }
   }, [user, authLoading, navigation, isExtracting, isSavingNote]);
 
-  // Dedicated security / status popup state
-  const [securityPopup, setSecurityPopup] = useState<{
-    visible: boolean;
-    type: 'FIREWALL' | 'INVALID_URL' | 'TOO_SHORT';
-    title: string;
-    articleTitle: string;
-    url: string;
-    message: string;
-  }>({
-    visible: false,
-    type: 'FIREWALL',
-    title: '',
-    articleTitle: '',
-    url: '',
-    message: '',
-  });
-
   function toggleSelect(id: string) {
+    Haptics.selectionAsync();
     setSelected((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
     );
@@ -402,7 +446,7 @@ export default function ArticlesScreen() {
 
   function handleAddUrl() {
     let url = urlInput.trim();
-    if (!url) {return;}
+    if (!url) { return; }
 
     if (!url.startsWith('http')) {
       url = 'https://' + url;
@@ -416,11 +460,10 @@ export default function ArticlesScreen() {
     setUrlInput('');
     setShowAddModal(false);
     Haptics.notificationAsync();
-
   }
 
   function openExtractModal(ids: string[], viewOnly = false) {
-    const first = savedArticles.find((a) => ids[0] === a.id);
+    const first = displayArticles.find((a) => ids[0] === a.id);
     setExtractIds(ids);
     setNoteTitle(first ? first.title : '');
     setExtractSubject('None');
@@ -429,10 +472,8 @@ export default function ArticlesScreen() {
     setExtractedContent(null);
     setIsViewOnly(viewOnly);
     setShowExtractModal(true);
-    performExtraction(ids);
+    performExtraction(ids, displayArticles);
   }
-
-
 
   function renderArticle({ item }: { item: SavedArticle }) {
     const isSelected = selected.includes(item.id);
@@ -440,15 +481,15 @@ export default function ArticlesScreen() {
     const isExtracted = contentVal.isValid && !!item.extractedAt;
     const isFirewallBlocked = !contentVal.isValid && !!item.content && contentVal.reason === 'FIREWALL';
     const isTooShort = !contentVal.isValid && !!item.content && contentVal.reason === 'TOO_SHORT';
+    const displayTitle = getDisplayTitle(item.title, item.url);
 
     return (
       <TouchableOpacity
         style={[
           s.articleCard,
-          { borderColor: isSelected ? colors.primary : colors.border },
-          isSelected && { backgroundColor: colors.primary + '0D' },
+          isSelected && s.articleCardSelected,
         ]}
-        activeOpacity={0.75}
+        activeOpacity={0.82}
         onPress={() => {
           if (multiSelect) {
             toggleSelect(item.id);
@@ -471,194 +512,405 @@ export default function ArticlesScreen() {
         }}
         onLongPress={() => handleLongPress(item)}
       >
-        {multiSelect && (
-          <View
-            style={[
-              s.checkbox,
-              isSelected && { backgroundColor: colors.primary, borderColor: colors.primary },
-            ]}
-          >
-            {isSelected && <Feather name="check" size={12} color="#fff" />}
-          </View>
-        )}
-
-        <Image
-          source={{ uri: getFaviconUrl(item.url) }}
-          style={s.favicon}
+        {/* Frosted Glass Layer */}
+        <BlurView
+          style={StyleSheet.absoluteFill}
+          blurType="light"
+          blurAmount={25}
+          reducedTransparencyFallbackColor="#FFFFFF"
+        />
+        <LinearGradient
+          colors={
+            isSelected
+              ? ['rgba(224, 242, 254, 0.90)', 'rgba(255, 255, 255, 0.92)']
+              : ['rgba(255, 255, 255, 0.92)', 'rgba(240, 249, 255, 0.70)']
+          }
+          style={StyleSheet.absoluteFill}
+        />
+        {/* Specular Top Rim */}
+        <LinearGradient
+          colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.25)']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={s.specularSheen}
         />
 
-        <View style={s.articleInfo}>
-          <Text style={[s.articleTitle, { color: colors.foreground }]} numberOfLines={2}>
-            {item.title}
-          </Text>
-          <Text style={[s.articleMeta, { color: colors.mutedForeground }]}>
-            {getDomain(item.url)} · {formatDate(item.savedAt)}
-          </Text>
-        </View>
-
-        <View style={s.articleRight}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
-            <TouchableOpacity onPress={() => removeSavedArticle(item.id)} style={{ padding: 4 }}>
-              <Feather name="trash-2" size={14} color="#EF4444" />
-            </TouchableOpacity>
-            {isExtracted ? (
-              <View style={[s.statusBadge, { backgroundColor: '#10B98120' }]}>
-                <Feather name="check-circle" size={11} color="#10B981" />
-                <Text style={[s.statusText, { color: '#10B981' }]}>Extracted</Text>
-              </View>
-            ) : isFirewallBlocked ? (
-              <View style={[s.statusBadge, { backgroundColor: '#EF444420' }]}>
-                <Feather name="shield" size={11} color="#EF4444" />
-                <Text style={[s.statusText, { color: '#EF4444' }]}>Firewall</Text>
-              </View>
-            ) : isTooShort ? (
-              <View style={[s.statusBadge, { backgroundColor: '#F59E0B20' }]}>
-                <Feather name="alert-triangle" size={11} color="#F59E0B" />
-                <Text style={[s.statusText, { color: '#F59E0B' }]}>Protected</Text>
-              </View>
-            ) : (
-              <View style={[s.statusBadge, { backgroundColor: colors.primary + '18' }]}>
-                <Feather name="clock" size={11} color={colors.primary} />
-                <Text style={[s.statusText, { color: colors.primary }]}>New</Text>
+        {/* ─── CARD TOP STRIP (Favicon + Domain/Date on Left | Status Badge + Trash on Right) ─── */}
+        <View style={s.cardTopStrip}>
+          <View style={s.cardMetaLeft}>
+            {multiSelect && (
+              <View style={[s.checkbox, isSelected && s.checkboxSelected]}>
+                {isSelected && <Feather name="check" size={11} color="#FFFFFF" />}
               </View>
             )}
+
+            <View style={s.faviconWrapper}>
+              <Image
+                source={{ uri: getFaviconUrl(item.url) }}
+                style={s.favicon}
+              />
+            </View>
+
+            <View style={s.domainMetaBox}>
+              <View style={s.domainRow}>
+                <Feather name="globe" size={10} color="#0284C7" />
+                <Text style={s.domainText} numberOfLines={1}>
+                  {getDomain(item.url)}
+                </Text>
+              </View>
+              <Text style={s.dateText}>{formatDate(item.savedAt)}</Text>
+            </View>
           </View>
-          {!multiSelect && !isExtracted && (
+
+          <View style={s.cardMetaRight}>
+            {isExtracted ? (
+              <Text style={[s.statusText, { color: '#059669' }]}>Extracted</Text>
+            ) : isFirewallBlocked ? (
+              <Text style={[s.statusText, { color: '#DC2626' }]}>Firewall</Text>
+            ) : isTooShort ? (
+              <Text style={[s.statusText, { color: '#D97706' }]}>Restricted</Text>
+            ) : (
+              <Text style={[s.statusText, { color: '#0284C7' }]}>Saved</Text>
+            )}
+
             <TouchableOpacity
-              style={[s.extractBtn, { borderColor: isFirewallBlocked || isTooShort ? colors.border : colors.primary }]}
+              onPress={() => handleLongPress(item)}
+              style={s.trashActionBtn}
+              hitSlop={8}
+            >
+              <Feather name="trash-2" size={14} color="#EF4444" />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* ─── ARTICLE HEADLINE (Full Width) ─── */}
+        <Text style={s.articleTitle} numberOfLines={2}>
+          {displayTitle}
+        </Text>
+
+        {/* ─── BOTTOM ACTION STRIP (when not extracted or retry needed) ─── */}
+        {!multiSelect && !isExtracted && (
+          <View style={s.cardFooterStrip}>
+            <TouchableOpacity
+              style={s.extractBtn}
+              activeOpacity={0.8}
               onPress={() => openExtractModal([item.id])}
             >
-              <Text style={[s.extractBtnText, { color: isFirewallBlocked || isTooShort ? colors.mutedForeground : colors.primary }]}>
-                {isFirewallBlocked || isTooShort ? 'Retry' : 'Extract'}
+              <LinearGradient
+                colors={
+                  isFirewallBlocked || isTooShort
+                    ? ['#F1F5F9', '#E2E8F0']
+                    : ['#0284C7', '#0369A1']
+                }
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+              <LinearGradient
+                colors={['rgba(255, 255, 255, 0.65)', 'rgba(255, 255, 255, 0.1)']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1 }}
+              />
+              <Text
+                style={[
+                  s.extractBtnText,
+                  { color: isFirewallBlocked || isTooShort ? '#64748B' : '#FFFFFF' },
+                ]}
+              >
+                {isFirewallBlocked || isTooShort ? 'Retry Extraction' : 'Extract & Summarize Note'}
               </Text>
+              <Feather
+                name={isFirewallBlocked || isTooShort ? 'refresh-cw' : 'arrow-right'}
+                size={12}
+                color={isFirewallBlocked || isTooShort ? '#64748B' : '#FFFFFF'}
+              />
             </TouchableOpacity>
-          )}
-        </View>
+          </View>
+        )}
       </TouchableOpacity>
     );
   }
 
   return (
-    <View style={[s.root, { backgroundColor: colors.background, paddingTop: insets.top }]}>
-
-      {/* Header */}
-      <View style={s.header}>
-        <TouchableOpacity
-          onPress={() => {
-            if (navigation?.canGoBack && navigation.canGoBack()) {
-              navigation.goBack();
-            } else {
-              navigation.navigate('Tabs');
-            }
-          }}
-          style={[s.backBtn, { backgroundColor: colors.card }]}
-        >
-          <Feather name="arrow-left" size={20} color={colors.foreground} />
-        </TouchableOpacity>
-        <View>
-          <Text style={[s.headerTitle, { color: colors.foreground }]}>Saved Articles</Text>
-          <Text style={[s.headerSub, { color: colors.mutedForeground }]}>
-            {savedArticles.length} article{savedArticles.length !== 1 ? 's' : ''} saved
-          </Text>
-        </View>
-        {savedArticles.length > 0 && (
-          <TouchableOpacity
-            style={[s.selectBtn, { borderColor: colors.border }]}
-            onPress={() => {
-              setMultiSelect((v) => !v);
-              setSelected([]);
-            }}
-          >
-            <Text style={[s.selectBtnText, { color: multiSelect ? colors.primary : colors.mutedForeground }]}>
-              {multiSelect ? 'Cancel' : 'Select'}
-            </Text>
-          </TouchableOpacity>
-        )}
+    <View style={s.root}>
+      {/* ─── LUMINOUS ETHEREAL BACKGROUND CANVAS ─── */}
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        <LinearGradient
+          colors={['#FFFFFF', '#F0F9FF', '#E0F2FE', '#BAE6FD', '#F0F9FF']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0.6, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+        {/* Soft Ambient Refraction Orbs */}
+        <View style={{ position: 'absolute', top: -50, right: -40, width: 380, height: 380, borderRadius: 190, backgroundColor: '#38BDF8', opacity: 0.22 }} />
+        <View style={{ position: 'absolute', top: 280, left: -60, width: 340, height: 340, borderRadius: 170, backgroundColor: '#60A5FA', opacity: 0.18 }} />
+        <View style={{ position: 'absolute', top: 620, right: -50, width: 340, height: 340, borderRadius: 170, backgroundColor: '#38BDF8', opacity: 0.16 }} />
+        <View style={{ position: 'absolute', bottom: -40, left: -40, width: 360, height: 360, borderRadius: 180, backgroundColor: '#0284C7', opacity: 0.14 }} />
+        <BlurView
+          style={StyleSheet.absoluteFill}
+          blurType="light"
+          blurAmount={Platform.OS === 'ios' ? 30 : 20}
+          reducedTransparencyFallbackColor="#FFFFFF"
+        />
       </View>
 
-      {/* Share hint banner */}
-      {savedArticles.length === 0 && (
-        <View style={[s.hintBanner, { backgroundColor: colors.primary + '12', borderColor: colors.primary + '30' }]}>
-          <Feather name="share-2" size={16} color={colors.primary} />
-          <Text style={[s.hintText, { color: colors.primary }]}>
-            {Platform.OS === 'android'
-              ? "Share any webpage to PrepAssist using your browser's Share button — it'll appear here instantly."
-              : 'Tap + to paste a URL, or use the Share sheet → Copy Link → paste it here. iOS Share Extension coming soon.'}
+      <SafeAreaView style={{ flex: 1 }} edges={['top', 'left', 'right']}>
+        {/* ─── TOP BAR ─── */}
+        <View style={s.topBar}>
+          {/* Frosted Circular Back Button */}
+          <TouchableOpacity
+            onPress={() => {
+              if (navigation?.canGoBack && navigation.canGoBack()) {
+                navigation.goBack();
+              } else {
+                navigation.navigate('Tabs');
+              }
+            }}
+            style={s.backBtn}
+            activeOpacity={0.8}
+            hitSlop={8}
+          >
+            <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={16} reducedTransparencyFallbackColor="#FFFFFF" />
+            <LinearGradient
+              colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.25)']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={s.specularSheen}
+            />
+            <Feather name="arrow-left" size={19} color="#0F172A" />
+          </TouchableOpacity>
+
+          <View style={s.topRightActions}>
+            {/* Live Count Status Pill */}
+            <View style={s.statusPill}>
+              <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={16} reducedTransparencyFallbackColor="#FFFFFF" />
+              <LinearGradient
+                colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.25)']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={s.specularSheen}
+              />
+              <Feather name="bookmark" size={12} color="#0284C7" />
+              <Text style={s.statusPillText}>
+                {displayArticles.length} {displayArticles.length === 1 ? 'Article' : 'Articles'}
+              </Text>
+            </View>
+
+            {/* Frosted Multi-Select Toggle */}
+            {displayArticles.length > 0 && (
+              <TouchableOpacity
+                style={[s.selectToggleBtn, multiSelect && s.selectToggleBtnActive]}
+                activeOpacity={0.8}
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  setMultiSelect((v) => !v);
+                  setSelected([]);
+                }}
+              >
+                <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={16} reducedTransparencyFallbackColor="#FFFFFF" />
+                <LinearGradient
+                  colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.25)']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={s.specularSheen}
+                />
+                <Feather
+                  name={multiSelect ? 'x' : 'check-square'}
+                  size={13}
+                  color={multiSelect ? '#DC2626' : '#0284C7'}
+                />
+                <Text style={[s.selectToggleText, multiSelect && { color: '#DC2626' }]}>
+                  {multiSelect ? 'Cancel' : 'Select'}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+
+        {/* ─── HERO HEADER ─── */}
+        <View style={s.heroSection}>
+          <Text style={s.heroTitle}>Saved Articles</Text>
+          <Text style={s.heroSubtitle}>
+            Offline reading cache & AI study note synthesizer
           </Text>
         </View>
-      )}
 
-      {/* List */}
-      <FlatList
-        data={savedArticles}
-        keyExtractor={(a) => a.id}
-        renderItem={renderArticle}
-        initialNumToRender={8}
-        maxToRenderPerBatch={8}
-        windowSize={5}
-        removeClippedSubviews={Platform.OS === 'android'}
-        contentContainerStyle={
-          savedArticles.length === 0 ? s.emptyContainer : s.listContent
-        }
-        ListEmptyComponent={
-          <View style={s.emptyInner}>
-            <View style={[s.emptyIcon, { backgroundColor: colors.primary + '15' }]}>
-              <Feather name="bookmark" size={36} color={colors.primary} />
+        {/* ─── SHARE HINT BANNER (when empty or new) ─── */}
+        {displayArticles.length === 0 && (
+          <View style={s.hintBanner}>
+            <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={25} reducedTransparencyFallbackColor="#FFFFFF" />
+            <LinearGradient
+              colors={['rgba(255, 255, 255, 0.92)', 'rgba(240, 249, 255, 0.75)']}
+              style={StyleSheet.absoluteFill}
+            />
+            <LinearGradient
+              colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.25)']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={s.specularSheen}
+            />
+            <View style={s.hintIconRow}>
+              <Feather name="share-2" size={18} color="#0284C7" />
+              <View style={{ flex: 1 }}>
+                <Text style={s.hintTitle}>Instant Webpage Ingestion</Text>
+                <Text style={s.hintText}>
+                  {Platform.OS === 'android'
+                    ? "Share any webpage directly to PrepAssist using your browser's Share sheet — articles appear here instantly for AI extraction."
+                    : 'Tap + below to paste any URL, or share links from Safari to extract clean, ad-free UPSC notes.'}
+                </Text>
+              </View>
             </View>
-            <Text style={[s.emptyTitle, { color: colors.foreground }]}>No saved articles yet</Text>
-            <Text style={[s.emptyBody, { color: colors.mutedForeground }]}>
-              Articles you save from other apps will appear here. Tap + to add a URL manually.
-            </Text>
           </View>
-        }
-      />
+        )}
 
-      {/* Multi-select bottom bar */}
-      {multiSelect && selected.length > 0 && (
-        <View style={[s.multiBar, { backgroundColor: colors.background, borderTopColor: colors.border }]}>
+        {/* ─── ARTICLES LIST ─── */}
+        <FlatList
+          data={displayArticles}
+          keyExtractor={(a) => a.id}
+          renderItem={renderArticle}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={5}
+          removeClippedSubviews={Platform.OS === 'android'}
+          contentContainerStyle={
+            displayArticles.length === 0 ? s.emptyContainer : s.listContent
+          }
+          ListEmptyComponent={
+            <View style={s.emptyInner}>
+              <View style={s.emptyIconFloat}>
+                <Feather name="bookmark" size={44} color="#0284C7" />
+              </View>
+              <Text style={s.emptyTitle}>No Saved Articles Yet</Text>
+              <Text style={s.emptyBody}>
+                Articles you save from Safari, Chrome, or other news apps will appear here. Tap the button below to add your first link.
+              </Text>
+              <TouchableOpacity
+                style={s.emptyAddBtn}
+                activeOpacity={0.85}
+                onPress={() => {
+                  setUrlInput('');
+                  setShowAddModal(true);
+                }}
+              >
+                <LinearGradient
+                  colors={['#0284C7', '#0369A1']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <LinearGradient
+                  colors={['rgba(255, 255, 255, 0.8)', 'rgba(255, 255, 255, 0.1)']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1.5 }}
+                />
+                <Feather name="plus" size={16} color="#FFFFFF" />
+                <Text style={s.emptyAddBtnText}>Add Webpage Link</Text>
+              </TouchableOpacity>
+            </View>
+          }
+        />
+
+        {/* ─── MULTI-SELECT BOTTOM ACTION BAR ─── */}
+        {multiSelect && selected.length > 0 && (
+          <View style={[s.multiBar, { paddingBottom: Math.max(insets.bottom, 16) + 12 }]}>
+            <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={30} reducedTransparencyFallbackColor="#FFFFFF" />
+            <LinearGradient
+              colors={['rgba(255, 255, 255, 0.95)', 'rgba(240, 249, 255, 0.90)']}
+              style={StyleSheet.absoluteFill}
+            />
+            <LinearGradient
+              colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.25)']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={s.specularSheen}
+            />
+
+            <TouchableOpacity
+              style={s.multiBarBtn}
+              activeOpacity={0.85}
+              onPress={() => openExtractModal(selected)}
+            >
+              <LinearGradient
+                colors={['#0284C7', '#0369A1']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+              <LinearGradient
+                colors={['rgba(255, 255, 255, 0.8)', 'rgba(255, 255, 255, 0.1)']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1.5 }}
+              />
+              <Feather name="download" size={16} color="#FFFFFF" />
+              <Text style={s.multiBarBtnText}>
+                Extract & Merge {selected.length} Article{selected.length > 1 ? 's' : ''}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* ─── LUXURY FLOATING ACTION BUTTON ─── */}
+        {!multiSelect && (
           <TouchableOpacity
-            style={[s.multiBarBtn, { backgroundColor: colors.primary }]}
-            onPress={() => openExtractModal(selected)}
+            style={s.fab}
+            onPress={() => {
+              setUrlInput('');
+              setShowAddModal(true);
+            }}
+            activeOpacity={0.88}
           >
-            <Feather name="download" size={16} color="#fff" />
-            <Text style={s.multiBarBtnText}>
-              Extract {selected.length} Article{selected.length > 1 ? 's' : ''}
-            </Text>
+            <LinearGradient
+              colors={['#0284C7', '#0369A1']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+            {/* Specular Highlight */}
+            <LinearGradient
+              colors={['rgba(255, 255, 255, 0.8)', 'rgba(255, 255, 255, 0.1)']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1.5 }}
+            />
+            <Feather name="plus" size={26} color="#FFFFFF" />
           </TouchableOpacity>
-        </View>
-      )}
+        )}
+      </SafeAreaView>
 
-      {/* FAB */}
-      <TouchableOpacity
-        style={[s.fab, { backgroundColor: colors.primary }]}
-        onPress={() => {
-          setUrlInput('');
-          setShowAddModal(true);
-        }}
-        activeOpacity={0.85}
-      >
-        <Feather name="plus" size={26} color="#fff" />
-      </TouchableOpacity>
-
-      {/* ── Add URL Overlay (Fix for iOS Paste Bug) ── */}
+      {/* ─── ADD URL MODAL (Frosted Glass Sheet) ─── */}
       <Modal visible={showAddModal} transparent animationType="fade" onRequestClose={() => setShowAddModal(false)}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' }}
+          style={s.sheetBackdrop}
         >
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowAddModal(false)} />
-          <View style={[s.sheet, { backgroundColor: colors.background, paddingBottom: Platform.OS === 'ios' ? insets.bottom + 20 : 36 }]}>
-            <View style={[s.sheetHandle, { backgroundColor: colors.border }]} />
-            <Text style={[s.sheetTitle, { color: colors.foreground }]}>Add Article URL</Text>
-            <Text style={[s.sheetSub, { color: colors.mutedForeground }]}>
-              Paste a link to any article, news page, or blog post.
+          <View style={[s.sheet, { paddingBottom: Platform.OS === 'ios' ? insets.bottom + 20 : 36 }]}>
+            <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={30} reducedTransparencyFallbackColor="#FFFFFF" />
+            <LinearGradient
+              colors={['rgba(255, 255, 255, 0.98)', 'rgba(240, 249, 255, 0.95)']}
+              style={StyleSheet.absoluteFill}
+            />
+            <LinearGradient
+              colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.25)']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={s.specularSheen}
+            />
+
+            <View style={s.sheetHandle} />
+            <Text style={s.sheetTitle}>Add Article URL</Text>
+            <Text style={s.sheetSub}>
+              Paste a link to any editorial, news piece, or analysis. Our AI will scrape the body and synthesize study notes.
             </Text>
 
-            <View style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
+            <View style={s.urlInputRow}>
               <TextInput
-                style={[s.urlInput, { flex: 1, marginBottom: 0, color: colors.foreground, borderColor: colors.border, backgroundColor: colors.muted }]}
-                placeholder="https://..."
-                placeholderTextColor={colors.mutedForeground}
+                style={s.urlInput}
+                placeholder="https://thehindu.com/opinion/..."
+                placeholderTextColor="#94A3B8"
                 value={urlInput}
                 onChangeText={setUrlInput}
                 autoCapitalize="none"
@@ -669,7 +921,8 @@ export default function ArticlesScreen() {
                 autoFocus
               />
               <TouchableOpacity
-                style={{ justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, backgroundColor: colors.primary, borderRadius: 12, shadowColor: colors.primary, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.3, shadowRadius: 4, elevation: 4 }}
+                style={s.pasteBtn}
+                activeOpacity={0.8}
                 onPress={async () => {
                   try {
                     const text = await Clipboard.getString();
@@ -677,29 +930,52 @@ export default function ArticlesScreen() {
                       setUrlInput(text);
                       Haptics.notificationAsync();
                     } else {
-                      Alert.alert('Clipboard Empty', "No text found in clipboard. If you are using the Simulator, press Cmd+V or check 'Automatically Sync Pasteboard' in the Edit menu.");
+                      Alert.alert('Clipboard Empty', "No text found in clipboard. Copy an article URL first.");
                     }
-                  } catch (e) {
+                  } catch {
                     Alert.alert('Paste Error', 'Failed to access clipboard.');
                   }
                 }}
               >
-                <Feather name="clipboard" size={24} color="#fff" />
-                <Text style={{ color: '#fff', fontSize: 10, fontWeight: 'bold', marginTop: 4 }}>PASTE</Text>
+                <LinearGradient
+                  colors={['#0284C7', '#0369A1']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <Feather name="clipboard" size={18} color="#FFFFFF" />
+                <Text style={s.pasteBtnText}>PASTE</Text>
               </TouchableOpacity>
             </View>
 
             <View style={s.sheetRow}>
               <TouchableOpacity
-                style={[s.sheetCancelBtn, { borderColor: colors.border }]}
+                style={s.sheetCancelBtn}
+                activeOpacity={0.8}
                 onPress={() => setShowAddModal(false)}
               >
-                <Text style={[s.sheetCancelText, { color: colors.mutedForeground }]}>Cancel</Text>
+                <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={16} reducedTransparencyFallbackColor="#FFFFFF" />
+                <Text style={s.sheetCancelText}>Cancel</Text>
               </TouchableOpacity>
+
               <TouchableOpacity
-                style={[s.sheetSaveBtn, { backgroundColor: colors.primary }]}
+                style={s.sheetSaveBtn}
+                activeOpacity={0.85}
                 onPress={handleAddUrl}
               >
+                <LinearGradient
+                  colors={['#0284C7', '#0369A1']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <LinearGradient
+                  colors={['rgba(255, 255, 255, 0.8)', 'rgba(255, 255, 255, 0.1)']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1.5 }}
+                />
+                <Feather name="check" size={16} color="#FFFFFF" />
                 <Text style={s.sheetSaveText}>Save Article</Text>
               </TouchableOpacity>
             </View>
@@ -707,200 +983,333 @@ export default function ArticlesScreen() {
         </KeyboardAvoidingView>
       </Modal>
 
-      {/* ── Extract Modal ── */}
+      {/* ─── EXTRACT & SAVE AS NOTE FULLSCREEN MODAL ─── */}
       <Modal
         visible={showExtractModal}
         transparent={false}
         animationType="slide"
         onRequestClose={closeExtractModal}
       >
-        <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top']}>
-          <View style={{ flex: 1, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 20, backgroundColor: colors.background }}>
-            {/* Custom handle for full screen modal to allow swiping down or just visual indicator */}
-            <View style={[s.sheetHandle, { backgroundColor: colors.border }]} />
+        <View style={s.modalRoot}>
+          {/* Luminous Ambient Canvas for Modal */}
+          <View style={StyleSheet.absoluteFill} pointerEvents="none">
+            <LinearGradient
+              colors={['#FFFFFF', '#F0F9FF', '#E0F2FE', '#BAE6FD', '#F0F9FF']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 0.6, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+            <View style={{ position: 'absolute', top: -40, right: -40, width: 360, height: 360, borderRadius: 180, backgroundColor: '#38BDF8', opacity: 0.20 }} />
+            <View style={{ position: 'absolute', bottom: -40, left: -40, width: 340, height: 340, borderRadius: 170, backgroundColor: '#0284C7', opacity: 0.16 }} />
+            <BlurView
+              style={StyleSheet.absoluteFill}
+              blurType="light"
+              blurAmount={Platform.OS === 'ios' ? 30 : 20}
+              reducedTransparencyFallbackColor="#FFFFFF"
+            />
+          </View>
 
-            {extractDone ? (
-              <View style={s.successState}>
-                <View style={[s.successIcon, { backgroundColor: '#10B98120' }]}>
-                  <Feather name="check-circle" size={40} color="#10B981" />
-                </View>
-                <Text style={[s.successTitle, { color: colors.foreground }]}>
-                  {extractSubject === 'None' ? 'Article Extracted!' : 'Saved to Notes!'}
+          <SafeAreaView style={{ flex: 1 }} edges={['top', 'left', 'right', 'bottom']}>
+            {/* Modal Top Bar */}
+            <View style={[s.modalHeader, { paddingTop: Math.max(insets.top, 16) + 4 }]}>
+              <TouchableOpacity
+                onPress={closeExtractModal}
+                style={s.backBtn}
+                activeOpacity={0.8}
+                hitSlop={8}
+              >
+                <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={16} reducedTransparencyFallbackColor="#FFFFFF" />
+                <LinearGradient
+                  colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.25)']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={s.specularSheen}
+                />
+                <Feather name="x" size={19} color="#0F172A" />
+              </TouchableOpacity>
+
+              <View style={s.modalTitleWrap}>
+                <Text style={s.modalTitleText}>
+                  {isViewOnly ? 'Extracted Article' : 'Extract & Save as Note'}
                 </Text>
-                <Text style={[s.successBody, { color: colors.mutedForeground }]}>
-                  {extractSubject === 'None'
-                    ? 'The article content has been scraped successfully and can now be read offline.'
-                    : <>The extracted content has been saved under <Text style={{ color: colors.primary }}>{extractSubject}</Text>.</>
-                  }
+                <Text style={s.modalSubText}>
+                  {extractIds.length === 1
+                    ? 'AI Webpage Ingestion'
+                    : `Merged Content (${extractIds.length} Articles)`}
                 </Text>
-                <TouchableOpacity
-                  style={[s.sheetSaveBtn, { backgroundColor: colors.primary, marginTop: 20 }]}
-                  onPress={closeExtractModal}
-                >
-                  <Text style={s.sheetSaveText}>Done</Text>
-                </TouchableOpacity>
               </View>
-            ) : (
-              <>
-                {isViewOnly ? (
-                  <Text style={[s.sheetTitle, { color: colors.foreground, marginBottom: 16 }]}>Extracted Content</Text>
-                ) : (
-                  <>
-                    <Text style={[s.sheetTitle, { color: colors.foreground }]}>Extract & Save as Note</Text>
-                    <Text style={[s.sheetSub, { color: colors.mutedForeground }]}>
-                      {extractIds.length === 1
-                        ? 'The article content will be scraped and saved as a note.'
-                        : `Content from ${extractIds.length} articles will be merged into one note.`}
-                    </Text>
 
-                    {/* Article previews */}
-                    <View style={[s.articlePreviewList, { borderColor: colors.border }]}>
+              <View style={{ width: 38 }} />
+            </View>
+
+            <View style={s.modalBody}>
+              {extractDone ? (
+                <View style={s.successCard}>
+                  <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={25} reducedTransparencyFallbackColor="#FFFFFF" />
+                  <LinearGradient
+                    colors={['rgba(255, 255, 255, 0.92)', 'rgba(240, 249, 255, 0.85)']}
+                    style={StyleSheet.absoluteFill}
+                  />
+                  <LinearGradient
+                    colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.25)']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={s.specularSheen}
+                  />
+                  {/* Floating Outline Icon — NO circular box */}
+                  <View style={s.floatingSuccessIcon}>
+                    <Feather name="check-circle" size={48} color="#059669" />
+                  </View>
+                  <Text style={s.successTitle}>
+                    {extractSubject === 'None' ? 'Article Extracted!' : 'Saved to Notes Tracker!'}
+                  </Text>
+                  <Text style={s.successBody}>
+                    {extractSubject === 'None'
+                      ? 'The article content has been scraped successfully and can now be read offline.'
+                      : `The extracted content has been indexed under ${extractSubject}. It is now available in your Notes Tracker and Query Database.`
+                    }
+                  </Text>
+                  <TouchableOpacity
+                    style={s.successDoneBtn}
+                    activeOpacity={0.85}
+                    onPress={closeExtractModal}
+                  >
+                    <LinearGradient
+                      colors={['#0284C7', '#0369A1']}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={StyleSheet.absoluteFill}
+                    />
+                    <Text style={s.sheetSaveText}>Done</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <>
+                  {/* Article Previews List */}
+                  {extractIds.length > 0 && !extractedContent && (
+                    <View style={s.articlePreviewCard}>
+                      <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={20} reducedTransparencyFallbackColor="#FFFFFF" />
+                      <LinearGradient
+                        colors={['rgba(255, 255, 255, 0.85)', 'rgba(240, 249, 255, 0.65)']}
+                        style={StyleSheet.absoluteFill}
+                      />
+                      <LinearGradient
+                        colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.25)']}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={s.specularSheen}
+                      />
                       {extractIds.slice(0, 3).map((id) => {
-                        const a = savedArticles.find((x) => x.id === id);
-                        if (!a) {return null;}
+                        const a = displayArticles.find((x) => x.id === id);
+                        if (!a) { return null; }
                         return (
                           <View key={id} style={s.articlePreviewRow}>
                             <Image
                               source={{ uri: getFaviconUrl(a.url) }}
                               style={s.previewFavicon}
-
                             />
-                            <Text
-                              style={[s.previewTitle, { color: colors.foreground }]}
-                              numberOfLines={1}
-                            >
+                            <Text style={s.previewTitle} numberOfLines={1}>
                               {a.title}
                             </Text>
-                            {a.extractedAt && (
-                              <Feather name="check-circle" size={13} color="#10B981" style={{ marginLeft: 4 }} />
-                            )}
+                            {a.extractedAt ? (
+                              <Feather name="check-circle" size={13} color="#059669" style={{ marginLeft: 6 }} />
+                            ) : null}
                           </View>
                         );
                       })}
                       {extractIds.length > 3 && (
-                        <Text style={[s.previewMore, { color: colors.mutedForeground }]}>
-                          +{extractIds.length - 3} more
+                        <Text style={s.previewMore}>
+                          +{extractIds.length - 3} more articles
                         </Text>
                       )}
                     </View>
-                  </>
-                )}
+                  )}
 
-                {isExtracting ? (
-                  <View style={s.loadingBox}>
-                    <ActivityIndicator size="large" color={colors.primary} />
-                    <Text style={[s.loadingText, { color: colors.foreground }]}>Scraping Resource...</Text>
-                    <Text style={[s.loadingSubtext, { color: colors.mutedForeground }]}>
-                      Neural language models are parsing the HTML DOM and transforming unstructured data strictly into Markdown...
-                    </Text>
-                  </View>
-                ) : extractError ? (
-                  <Text style={s.errorText}>{extractError}</Text>
-                ) : extractedContent ? (
-                  <>
-                    <View style={{ flex: 1, marginVertical: 12 }}>
-                      <ScrollView
-                        style={[s.extractedContentBox, { backgroundColor: colors.muted, borderColor: colors.border }]}
-                        contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
-                      >
-                        <Markdown
-                          style={{
-                            body: { color: colors.foreground, fontSize: 14, lineHeight: 22 },
-                            heading1: { marginTop: 0, lineHeight: 40 },
-                            heading2: { marginTop: 0, lineHeight: 34 },
-                            heading3: { marginTop: 0, lineHeight: 28 },
-                          }}
-                        >
-                          {getMarkdownContent(extractedContent)}
-                        </Markdown>
-                      </ScrollView>
+                  {/* Extraction State */}
+                  {isExtracting ? (
+                    <View style={s.loadingCard}>
+                      <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={25} reducedTransparencyFallbackColor="#FFFFFF" />
+                      <LinearGradient
+                        colors={['rgba(255, 255, 255, 0.92)', 'rgba(240, 249, 255, 0.80)']}
+                        style={StyleSheet.absoluteFill}
+                      />
+                      <LinearGradient
+                        colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.25)']}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={s.specularSheen}
+                      />
+                      <ActivityIndicator size="large" color="#0284C7" />
+                      <Text style={s.loadingTitle}>Scraping & Synthesizing...</Text>
+                      <Text style={s.loadingSubtext}>
+                        Neural parsers are traversing the article DOM tree, stripping ads and banners, and converting text strictly into clean Markdown.
+                      </Text>
                     </View>
+                  ) : extractError ? (
+                    <View style={s.errorCard}>
+                      <Feather name="alert-circle" size={24} color="#EF4444" />
+                      <Text style={s.errorText}>{extractError}</Text>
+                    </View>
+                  ) : extractedContent ? (
+                    <View style={s.contentFlexWrapper}>
+                      <View style={s.extractedScrollWrapper}>
+                        <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={25} reducedTransparencyFallbackColor="#FFFFFF" />
+                        <LinearGradient
+                          colors={['rgba(255, 255, 255, 0.92)', 'rgba(240, 249, 255, 0.75)']}
+                          style={StyleSheet.absoluteFill}
+                        />
+                        <LinearGradient
+                          colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.25)']}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 1, y: 0 }}
+                          style={s.specularSheen}
+                        />
 
-                    {extractDone ? (
-                      <View style={s.successBox}>
-                        <Feather name="check-circle" size={20} color="#10B981" />
-                        <Text style={s.successText}>Embedded to Notes Vault Successfully!</Text>
-                      </View>
-                    ) : (
-                      <View style={[s.saveForm, { borderTopColor: colors.border }]}>
-                        {extractSubject !== 'None' && (
-                          <>
-                            <Text style={[s.fieldLabel, { color: colors.mutedForeground }]}>Note Title</Text>
-                            <TextInput
-                              style={[s.urlInput, { color: colors.foreground, borderColor: colors.border, backgroundColor: colors.background }]}
-                              placeholder="Enter note title…"
-                              placeholderTextColor={colors.mutedForeground}
-                              value={noteTitle}
-                              onChangeText={setNoteTitle}
-                            />
-                          </>
-                        )}
-
-                        <Text style={[s.fieldLabel, { color: colors.mutedForeground }]}>Save under Subject</Text>
                         <ScrollView
-                          horizontal
-                          showsHorizontalScrollIndicator={false}
-                          style={s.subjectScroll}
-                          contentContainerStyle={s.subjectRow}
+                          style={s.extractedScrollView}
+                          contentContainerStyle={{ padding: 18, paddingBottom: 36 }}
+                          showsVerticalScrollIndicator={true}
                         >
-                          {['None', ...allSubjects].map((subj) => {
-                            const active = extractSubject === subj;
-                            return (
-                              <TouchableOpacity
-                                key={subj}
-                                style={[
-                                  s.subjectPill,
-                                  { borderColor: active ? colors.primary : colors.border },
-                                  active && { backgroundColor: colors.primary },
-                                ]}
-                                onPress={() => setExtractSubject(subj)}
-                              >
-                                <Text
-                                  style={[
-                                    s.subjectPillText,
-                                    { color: active ? '#fff' : colors.mutedForeground },
-                                  ]}
-                                >
-                                  {subj}
-                                </Text>
-                              </TouchableOpacity>
-                            );
-                          })}
+                          <Markdown
+                            style={{
+                              body: { color: '#0F172A', fontSize: 14.5, lineHeight: 23, fontFamily: FONTS.ui },
+                              heading1: { fontFamily: FONTS.title, color: '#0F172A', marginTop: 14, marginBottom: 8, fontSize: 20, fontWeight: '700', letterSpacing: -0.3 },
+                              heading2: { fontFamily: FONTS.title, color: '#0F172A', marginTop: 12, marginBottom: 6, fontSize: 17, fontWeight: '700', letterSpacing: -0.2 },
+                              heading3: { fontFamily: FONTS.title, color: '#0F172A', marginTop: 10, marginBottom: 4, fontSize: 15, fontWeight: '600', letterSpacing: -0.1 },
+                              paragraph: { marginBottom: 12, color: '#334155' },
+                              blockquote: { backgroundColor: 'rgba(2, 132, 199, 0.08)', borderLeftColor: '#0284C7', borderLeftWidth: 3, paddingHorizontal: 12, paddingVertical: 6, marginVertical: 8, borderRadius: 4 },
+                              code_block: { backgroundColor: 'rgba(15, 23, 42, 0.06)', borderRadius: 8, padding: 10 },
+                            }}
+                          >
+                            {getMarkdownContent(extractedContent)}
+                          </Markdown>
                         </ScrollView>
                       </View>
-                    )}
-                  </>
-                ) : null}
 
-                <View style={s.sheetRow}>
-                  <TouchableOpacity
-                    style={[s.sheetCancelBtn, { borderColor: colors.border }]}
-                    onPress={closeExtractModal}
-                    disabled={isExtracting || isSavingNote}
-                  >
-                    <Text style={[s.sheetCancelText, { color: colors.mutedForeground }]}>Close</Text>
-                  </TouchableOpacity>
-                  {extractedContent && !extractDone && (
-                    <TouchableOpacity
-                      style={[s.sheetSaveBtn, { backgroundColor: colors.primary, opacity: isSavingNote ? 0.7 : 1 }]}
-                      onPress={saveExtractedNote}
-                      disabled={isSavingNote}
-                    >
-                      {isSavingNote ? (
-                        <ActivityIndicator color="#fff" size="small" />
-                      ) : (
-                        <Text style={s.sheetSaveText}>{extractSubject === 'None' ? 'Mark as Extracted' : 'Save to Notes Tracker'}</Text>
+                      {!isViewOnly && (
+                        <View style={s.saveConfigCard}>
+                          <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={20} reducedTransparencyFallbackColor="#FFFFFF" />
+                          <LinearGradient
+                            colors={['rgba(255, 255, 255, 0.92)', 'rgba(240, 249, 255, 0.85)']}
+                            style={StyleSheet.absoluteFill}
+                          />
+                          <LinearGradient
+                            colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.25)']}
+                            start={{ x: 0, y: 0 }}
+                            end={{ x: 1, y: 0 }}
+                            style={s.specularSheen}
+                          />
+
+                          {extractSubject !== 'None' && (
+                            <View style={{ marginBottom: 10 }}>
+                              <Text style={s.fieldLabel}>NOTE TITLE</Text>
+                              <TextInput
+                                style={s.noteTitleInput}
+                                placeholder="Enter note title…"
+                                placeholderTextColor="#94A3B8"
+                                value={noteTitle}
+                                onChangeText={setNoteTitle}
+                              />
+                            </View>
+                          )}
+
+                          <Text style={s.fieldLabel}>SAVE UNDER SUBJECT</Text>
+                          <ScrollView
+                            horizontal
+                            showsHorizontalScrollIndicator={false}
+                            contentContainerStyle={s.subjectRow}
+                          >
+                            {['None', ...allSubjects].map((subj) => {
+                              const active = extractSubject === subj;
+                              return (
+                                <TouchableOpacity
+                                  key={subj}
+                                  style={[s.subjectPill, active && s.subjectPillActive]}
+                                  activeOpacity={0.8}
+                                  onPress={() => {
+                                    Haptics.selectionAsync();
+                                    setExtractSubject(subj);
+                                  }}
+                                >
+                                  {active && (
+                                    <LinearGradient
+                                      colors={['#0284C7', '#0369A1']}
+                                      start={{ x: 0, y: 0 }}
+                                      end={{ x: 1, y: 1 }}
+                                      style={StyleSheet.absoluteFill}
+                                    />
+                                  )}
+                                  <Text
+                                    style={[
+                                      s.subjectPillText,
+                                      active && s.subjectPillTextActive,
+                                    ]}
+                                  >
+                                    {subj}
+                                  </Text>
+                                </TouchableOpacity>
+                              );
+                            })}
+                          </ScrollView>
+                        </View>
                       )}
+                    </View>
+                  ) : null}
+
+                  {/* Bottom Action Buttons */}
+                  <View style={s.modalBottomRow}>
+                    <TouchableOpacity
+                      style={s.sheetCancelBtn}
+                      activeOpacity={0.8}
+                      onPress={closeExtractModal}
+                      disabled={isExtracting || isSavingNote}
+                    >
+                      <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={16} reducedTransparencyFallbackColor="#FFFFFF" />
+                      <Text style={s.sheetCancelText}>
+                        {isViewOnly ? 'Done' : 'Close'}
+                      </Text>
                     </TouchableOpacity>
-                  )}
-                </View>
-              </>
-            )}
-          </View>
-        </SafeAreaView>
+
+                    {extractedContent && !extractDone && !isViewOnly && (
+                      <TouchableOpacity
+                        style={s.sheetSaveBtn}
+                        activeOpacity={0.85}
+                        onPress={saveExtractedNote}
+                        disabled={isSavingNote}
+                      >
+                        <LinearGradient
+                          colors={['#0284C7', '#0369A1']}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 1, y: 1 }}
+                          style={StyleSheet.absoluteFill}
+                        />
+                        <LinearGradient
+                          colors={['rgba(255, 255, 255, 0.8)', 'rgba(255, 255, 255, 0.1)']}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 1, y: 0 }}
+                          style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1.5 }}
+                        />
+                        {isSavingNote ? (
+                          <ActivityIndicator color="#FFFFFF" size="small" />
+                        ) : (
+                          <>
+                            <Feather name="bookmark" size={15} color="#FFFFFF" />
+                            <Text style={s.sheetSaveText}>
+                              {extractSubject === 'None' ? 'Mark Extracted' : 'Save to Tracker'}
+                            </Text>
+                          </>
+                        )}
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </>
+              )}
+            </View>
+          </SafeAreaView>
+        </View>
       </Modal>
 
-      {/* ── Firewall & Security Alert Popup ── */}
+      {/* ─── FIREWALL & SECURITY ALERT POPUP (Frosted Glass Card) ─── */}
       <Modal
         visible={securityPopup.visible}
         transparent={true}
@@ -908,20 +1317,25 @@ export default function ArticlesScreen() {
         onRequestClose={() => setSecurityPopup((prev) => ({ ...prev, visible: false }))}
       >
         <View style={s.securityModalBackdrop}>
-          <View style={[s.securityModalCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View
-              style={[
-                s.securityIconCircle,
-                {
-                  backgroundColor:
-                    securityPopup.type === 'FIREWALL'
-                      ? 'rgba(239, 68, 68, 0.12)'
-                      : securityPopup.type === 'INVALID_URL'
-                      ? 'rgba(244, 63, 94, 0.12)'
-                      : 'rgba(245, 158, 11, 0.12)',
-                },
-              ]}
-            >
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setSecurityPopup((prev) => ({ ...prev, visible: false }))}
+          />
+          <View style={s.securityModalCard}>
+            <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={30} reducedTransparencyFallbackColor="#FFFFFF" />
+            <LinearGradient
+              colors={['rgba(255, 255, 255, 0.98)', 'rgba(240, 249, 255, 0.95)']}
+              style={StyleSheet.absoluteFill}
+            />
+            <LinearGradient
+              colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.25)']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={s.specularSheen}
+            />
+
+            {/* Floating Outline Icon — NO box or circular background */}
+            <View style={s.floatingSecurityIcon}>
               <Feather
                 name={
                   securityPopup.type === 'FIREWALL'
@@ -930,7 +1344,7 @@ export default function ArticlesScreen() {
                     ? 'slash'
                     : 'alert-triangle'
                 }
-                size={34}
+                size={38}
                 color={
                   securityPopup.type === 'FIREWALL'
                     ? '#EF4444'
@@ -941,39 +1355,40 @@ export default function ArticlesScreen() {
               />
             </View>
 
-            <Text style={[s.securityModalTitle, { color: colors.foreground }]}>
+            <Text style={s.securityModalTitle}>
               {securityPopup.title}
             </Text>
 
             {securityPopup.url ? (
-              <View style={[s.securityDomainBadge, { backgroundColor: colors.muted, borderColor: colors.border }]}>
-                <Feather name="globe" size={12} color={colors.mutedForeground} />
-                <Text style={[s.securityDomainText, { color: colors.mutedForeground }]} numberOfLines={1}>
+              <View style={s.securityDomainBadge}>
+                <Feather name="globe" size={12} color="#0284C7" />
+                <Text style={s.securityDomainText} numberOfLines={1}>
                   {getDomain(securityPopup.url)}
                 </Text>
               </View>
             ) : null}
 
-            <Text style={[s.securityModalMessage, { color: colors.mutedForeground }]}>
+            <Text style={s.securityModalMessage}>
               {securityPopup.message}
             </Text>
 
-            <View style={[s.securityTipBox, { backgroundColor: colors.background, borderColor: colors.border }]}>
-              <Feather name="info" size={14} color={colors.primary} style={{ marginTop: 2 }} />
-              <Text style={[s.securityTipText, { color: colors.foreground }]}>
+            <View style={s.securityTipBox}>
+              <Feather name="info" size={15} color="#0284C7" style={{ marginTop: 2 }} />
+              <Text style={s.securityTipText}>
                 {securityPopup.title.includes('404')
                   ? 'The website domain is active, but the article path returned 404 Not Found. Make sure you are sharing the full article URL.'
                   : securityPopup.type === 'INVALID_URL'
                   ? 'Make sure you paste a link to an actual article or blog post, not an image or media link.'
                   : securityPopup.type === 'TOO_SHORT'
-                  ? 'Incomplete snippets under 500 characters are hidden for quality. You can open and read the original article directly.'
+                  ? 'Incomplete snippets under 500 characters are hidden for quality. You can open and read the original article directly in your browser.'
                   : 'You can open and read the original article directly in your browser.'}
               </Text>
             </View>
 
             <View style={s.securityActions}>
               <TouchableOpacity
-                style={[s.securityPrimaryBtn, { backgroundColor: colors.primary }]}
+                style={s.securityPrimaryBtn}
+                activeOpacity={0.85}
                 onPress={() => {
                   const targetUrl = securityPopup.url;
                   setSecurityPopup((prev) => ({ ...prev, visible: false }));
@@ -982,15 +1397,29 @@ export default function ArticlesScreen() {
                   }
                 }}
               >
-                <Feather name="external-link" size={16} color="#fff" />
+                <LinearGradient
+                  colors={['#0284C7', '#0369A1']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <LinearGradient
+                  colors={['rgba(255, 255, 255, 0.8)', 'rgba(255, 255, 255, 0.1)']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1.5 }}
+                />
+                <Feather name="external-link" size={15} color="#FFFFFF" />
                 <Text style={s.securityPrimaryBtnText}>Open in Browser</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[s.securitySecondaryBtn, { borderColor: colors.border }]}
+                style={s.securitySecondaryBtn}
+                activeOpacity={0.8}
                 onPress={() => setSecurityPopup((prev) => ({ ...prev, visible: false }))}
               >
-                <Text style={[s.securitySecondaryBtnText, { color: colors.mutedForeground }]}>Dismiss</Text>
+                <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={16} reducedTransparencyFallbackColor="#FFFFFF" />
+                <Text style={s.securitySecondaryBtnText}>Dismiss</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -1002,155 +1431,366 @@ export default function ArticlesScreen() {
 
 function styles(_colors: ReturnType<typeof useColors>) {
   return StyleSheet.create({
-    root: { flex: 1 },
-    backBtn: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
-  header: {
+    root: {
+      flex: 1,
+      backgroundColor: '#FFFFFF',
+    },
+    specularSheen: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      height: 1.5,
+    },
+    topBar: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: 20,
       paddingTop: 8,
-      paddingBottom: 12,
+      paddingBottom: 6,
     },
-    headerTitle: {
-      fontSize: 24,
-      },
-    headerSub: {
-      fontSize: 13,
-      marginTop: 2,
+    backBtn: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1.2,
+      borderColor: 'rgba(255, 255, 255, 0.85)',
+      overflow: 'hidden',
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.08,
+      shadowRadius: 6,
+      elevation: 2,
     },
-    selectBtn: {
-      borderWidth: 1,
+    topRightActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    statusPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
       borderRadius: 20,
-      paddingHorizontal: 14,
-      paddingVertical: 6,
+      borderWidth: 1.2,
+      borderColor: 'rgba(255, 255, 255, 0.85)',
+      overflow: 'hidden',
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.06,
+      shadowRadius: 6,
+      elevation: 2,
     },
-    selectBtnText: {
+    statusPillText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: '#0284C7',
+      fontFamily: FONTS.ui,
+    },
+    selectToggleBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 13,
+      paddingVertical: 7,
+      borderRadius: 20,
+      borderWidth: 1.2,
+      borderColor: 'rgba(255, 255, 255, 0.85)',
+      overflow: 'hidden',
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.06,
+      shadowRadius: 6,
+      elevation: 2,
+    },
+    selectToggleBtnActive: {
+      borderColor: 'rgba(239, 68, 68, 0.4)',
+    },
+    selectToggleText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: '#0284C7',
+      fontFamily: FONTS.ui,
+    },
+    heroSection: {
+      paddingHorizontal: 20,
+      paddingTop: 10,
+      paddingBottom: 14,
+    },
+    heroTitle: {
+      fontSize: 28,
+      fontWeight: '700',
+      color: '#0F172A',
+      fontFamily: FONTS.heading,
+      letterSpacing: -0.5,
+    },
+    heroSubtitle: {
       fontSize: 13,
-      },
+      color: '#64748B',
+      marginTop: 4,
+      fontFamily: FONTS.ui,
+    },
     hintBanner: {
+      marginHorizontal: 18,
+      marginBottom: 12,
+      padding: 14,
+      borderRadius: 18,
+      borderWidth: 1.2,
+      borderColor: 'rgba(255, 255, 255, 0.85)',
+      overflow: 'hidden',
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.06,
+      shadowRadius: 10,
+      elevation: 2,
+    },
+    hintIconRow: {
       flexDirection: 'row',
       alignItems: 'flex-start',
-      gap: 10,
-      marginHorizontal: 16,
-      marginBottom: 10,
-      padding: 12,
-      borderRadius: 10,
-      borderWidth: 1,
+      gap: 12,
+    },
+    hintTitle: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: '#0F172A',
+      fontFamily: FONTS.heading,
+      marginBottom: 2,
     },
     hintText: {
-      flex: 1,
-      fontSize: 13,
-      lineHeight: 19,
+      fontSize: 12.5,
+      lineHeight: 18,
+      color: '#475569',
+      fontFamily: FONTS.ui,
     },
     listContent: {
-      paddingHorizontal: 16,
+      paddingHorizontal: 18,
       paddingBottom: 120,
-      gap: 10,
+      gap: 12,
     },
     emptyContainer: {
       flex: 1,
       justifyContent: 'center',
       alignItems: 'center',
       paddingHorizontal: 32,
+      paddingTop: 40,
     },
-    emptyInner: { alignItems: 'center' },
-    emptyIcon: {
-      width: 80,
-      height: 80,
-      borderRadius: 40,
+    emptyInner: {
       alignItems: 'center',
-      justifyContent: 'center',
+      width: '100%',
+      maxWidth: 320,
+    },
+    emptyIconFloat: {
       marginBottom: 16,
     },
     emptyTitle: {
-      fontSize: 18,
+      fontSize: 20,
+      fontWeight: '700',
+      color: '#0F172A',
+      fontFamily: FONTS.heading,
       marginBottom: 8,
       textAlign: 'center',
     },
     emptyBody: {
-      fontSize: 14,
+      fontSize: 13.5,
       textAlign: 'center',
-      lineHeight: 21,
+      lineHeight: 20,
+      color: '#64748B',
+      fontFamily: FONTS.ui,
+      marginBottom: 22,
     },
-    articleCard: {
+    emptyAddBtn: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 12,
-      borderRadius: 14,
-      borderWidth: 1,
-      padding: 12,
+      gap: 8,
+      paddingHorizontal: 20,
+      paddingVertical: 12,
+      borderRadius: 22,
+      overflow: 'hidden',
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.25,
+      shadowRadius: 10,
+      elevation: 4,
+    },
+    emptyAddBtnText: {
+      color: '#FFFFFF',
+      fontSize: 14,
+      fontWeight: '600',
+      fontFamily: FONTS.ui,
+    },
+    articleCard: {
+      borderRadius: 20,
+      borderWidth: 1.2,
+      borderColor: 'rgba(255, 255, 255, 0.85)',
+      padding: 14,
+      overflow: 'hidden',
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.08,
+      shadowRadius: 12,
+      elevation: 3,
+    },
+    articleCardSelected: {
+      borderColor: '#0284C7',
+    },
+    cardTopStrip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 9,
+    },
+    cardMetaLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      flex: 1,
+      marginRight: 10,
     },
     checkbox: {
-      width: 22,
-      height: 22,
-      borderRadius: 11,
-      borderWidth: 2,
-      borderColor: '#CBD5E1',
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      borderWidth: 1.8,
+      borderColor: '#94A3B8',
       alignItems: 'center',
       justifyContent: 'center',
+      backgroundColor: 'rgba(255, 255, 255, 0.8)',
+    },
+    checkboxSelected: {
+      backgroundColor: '#0284C7',
+      borderColor: '#0284C7',
+    },
+    faviconWrapper: {
+      width: 32,
+      height: 32,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.9)',
+      backgroundColor: 'rgba(255, 255, 255, 0.85)',
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.05,
+      shadowRadius: 3,
     },
     favicon: {
-      width: 36,
-      height: 36,
-      borderRadius: 8,
-      backgroundColor: '#E2E8F0',
+      width: 20,
+      height: 20,
+      borderRadius: 5,
     },
-    articleInfo: {
+    domainMetaBox: {
       flex: 1,
+    },
+    domainRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
       gap: 4,
     },
-    articleTitle: {
-      fontSize: 14,
-      lineHeight: 20,
-    },
-    articleMeta: {
+    domainText: {
       fontSize: 12,
-      },
-    articleRight: {
-      alignItems: 'flex-end',
+      fontWeight: '600',
+      color: '#0284C7',
+      fontFamily: FONTS.ui,
+      maxWidth: 135,
+    },
+    dateText: {
+      fontSize: 11,
+      color: '#64748B',
+      fontFamily: FONTS.ui,
+      marginTop: 1,
+    },
+    cardMetaRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
       gap: 8,
     },
     statusBadge: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
-      borderRadius: 20,
-      paddingHorizontal: 8,
-      paddingVertical: 3,
     },
     statusText: {
-      fontSize: 11,
-      },
+      fontSize: 11.5,
+      fontWeight: '600',
+      fontFamily: FONTS.ui,
+    },
+    trashActionBtn: {
+      padding: 4,
+    },
+    articleTitle: {
+      fontSize: 15.5,
+      lineHeight: 22,
+      color: '#0F172A',
+      fontWeight: '700',
+      fontFamily: FONTS.title,
+      letterSpacing: -0.25,
+    },
+    cardFooterStrip: {
+      marginTop: 10,
+      paddingTop: 8,
+      borderTopWidth: 1,
+      borderTopColor: 'rgba(2, 132, 199, 0.08)',
+    },
     extractBtn: {
-      borderWidth: 1,
-      borderRadius: 20,
-      paddingHorizontal: 12,
-      paddingVertical: 5,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      borderRadius: 12,
+      paddingVertical: 8,
+      paddingHorizontal: 14,
+      overflow: 'hidden',
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.16,
+      shadowRadius: 4,
+      elevation: 2,
     },
     extractBtnText: {
       fontSize: 12,
-      },
+      fontWeight: '700',
+      fontFamily: FONTS.ui,
+    },
     multiBar: {
       position: 'absolute',
       bottom: 0,
       left: 0,
       right: 0,
       padding: 16,
-      paddingBottom: 32,
-      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopWidth: 1.2,
+      borderColor: 'rgba(255, 255, 255, 0.85)',
+      overflow: 'hidden',
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: -4 },
+      shadowOpacity: 0.08,
+      shadowRadius: 16,
+      elevation: 8,
     },
     multiBarBtn: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: 8,
-      borderRadius: 14,
+      borderRadius: 16,
       paddingVertical: 14,
+      overflow: 'hidden',
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.25,
+      shadowRadius: 10,
+      elevation: 4,
     },
     multiBarBtnText: {
-      fontSize: 15,
-      color: '#fff',
+      fontSize: 14.5,
+      fontWeight: '700',
+      color: '#FFFFFF',
+      fontFamily: FONTS.ui,
     },
     fab: {
       position: 'absolute',
@@ -1161,128 +1801,177 @@ function styles(_colors: ReturnType<typeof useColors>) {
       borderRadius: 28,
       alignItems: 'center',
       justifyContent: 'center',
-      shadowColor: '#4F39F6',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.3,
-      shadowRadius: 8,
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.35,
+      shadowRadius: 16,
       elevation: 8,
+      overflow: 'hidden',
     },
-    backdrop: {
+    sheetBackdrop: {
       flex: 1,
-      backgroundColor: 'rgba(0,0,0,0.4)',
+      justifyContent: 'flex-end',
+      backgroundColor: 'rgba(15, 23, 42, 0.45)',
     },
     sheet: {
-      borderTopLeftRadius: 24,
-      borderTopRightRadius: 24,
-      padding: 20,
-      paddingBottom: 36,
-    },
-    extractSheet: {
-      maxHeight: '88%',
+      borderTopLeftRadius: 28,
+      borderTopRightRadius: 28,
+      borderTopWidth: 1.2,
+      borderColor: 'rgba(255, 255, 255, 0.85)',
+      padding: 22,
+      overflow: 'hidden',
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: -8 },
+      shadowOpacity: 0.12,
+      shadowRadius: 24,
+      elevation: 10,
     },
     sheetHandle: {
-      width: 36,
-      height: 4,
-      borderRadius: 2,
+      width: 40,
+      height: 4.5,
+      borderRadius: 3,
+      backgroundColor: 'rgba(148, 163, 184, 0.5)',
       alignSelf: 'center',
       marginBottom: 16,
     },
     sheetTitle: {
-      fontSize: 18,
+      fontSize: 20,
+      fontWeight: '700',
+      color: '#0F172A',
+      fontFamily: FONTS.heading,
       marginBottom: 6,
     },
     sheetSub: {
-      fontSize: 14,
-      lineHeight: 20,
-      marginBottom: 16,
+      fontSize: 13.5,
+      lineHeight: 19,
+      color: '#64748B',
+      fontFamily: FONTS.ui,
+      marginBottom: 18,
+    },
+    urlInputRow: {
+      flexDirection: 'row',
+      gap: 10,
+      marginBottom: 18,
     },
     urlInput: {
-      borderWidth: 1,
-      borderRadius: 12,
-      padding: 13,
-      fontSize: 15,
-      marginBottom: 16,
+      flex: 1,
+      borderWidth: 1.2,
+      borderColor: 'rgba(255, 255, 255, 0.9)',
+      borderRadius: 14,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      fontSize: 14.5,
+      color: '#0F172A',
+      backgroundColor: 'rgba(255, 255, 255, 0.85)',
+      fontFamily: FONTS.ui,
+    },
+    pasteBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingHorizontal: 16,
+      borderRadius: 14,
+      overflow: 'hidden',
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.22,
+      shadowRadius: 6,
+      elevation: 3,
+    },
+    pasteBtnText: {
+      color: '#FFFFFF',
+      fontSize: 11,
+      fontWeight: '800',
+      letterSpacing: 0.5,
+      fontFamily: FONTS.ui,
     },
     sheetRow: {
       flexDirection: 'row',
-      gap: 10,
+      gap: 12,
     },
     sheetCancelBtn: {
       flex: 1,
-      borderWidth: 1,
-      borderRadius: 12,
+      borderWidth: 1.2,
+      borderColor: 'rgba(255, 255, 255, 0.85)',
+      borderRadius: 14,
       paddingVertical: 13,
       alignItems: 'center',
+      justifyContent: 'center',
+      overflow: 'hidden',
     },
     sheetCancelText: {
-      fontSize: 15,
-      },
+      fontSize: 14.5,
+      fontWeight: '600',
+      color: '#64748B',
+      fontFamily: FONTS.ui,
+    },
     sheetSaveBtn: {
       flex: 2,
-      borderRadius: 12,
+      borderRadius: 14,
       paddingVertical: 13,
       alignItems: 'center',
       justifyContent: 'center',
       flexDirection: 'row',
-      gap: 6,
+      gap: 8,
+      overflow: 'hidden',
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.25,
+      shadowRadius: 10,
+      elevation: 4,
     },
     sheetSaveText: {
-      fontSize: 15,
-      color: '#fff',
+      fontSize: 14.5,
+      fontWeight: '700',
+      color: '#FFFFFF',
+      fontFamily: FONTS.ui,
     },
-    articlePreviewList: {
-      borderWidth: 1,
-      borderRadius: 12,
-      padding: 12,
-      marginBottom: 14,
-      gap: 8,
-    },
-    loadingBox: {
-      padding: 24,
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 12,
-      minHeight: 180,
-    },
-    loadingText: {
-      fontSize: 16,
-      },
-    loadingSubtext: {
-      fontSize: 13,
-      textAlign: 'center',
-      lineHeight: 20,
-    },
-    extractedContentBox: {
+    modalRoot: {
       flex: 1,
-      borderWidth: 1,
-      borderRadius: 12,
-      padding: 16,
-      marginBottom: 16,
+      backgroundColor: '#FFFFFF',
     },
-    extractedText: {
-      fontSize: 14,
-      lineHeight: 24,
-    },
-    successBox: {
+    modalHeader: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 20,
+      paddingTop: 8,
+      paddingBottom: 10,
+    },
+    modalTitleWrap: {
+      flex: 1,
+      alignItems: 'center',
+    },
+    modalTitleText: {
+      fontSize: 18,
+      fontWeight: '700',
+      color: '#0F172A',
+      fontFamily: FONTS.heading,
+    },
+    modalSubText: {
+      fontSize: 11.5,
+      color: '#64748B',
+      fontFamily: FONTS.ui,
+      marginTop: 2,
+    },
+    modalBody: {
+      flex: 1,
+      paddingHorizontal: 18,
+      paddingBottom: 16,
+    },
+    articlePreviewCard: {
+      borderRadius: 16,
+      borderWidth: 1.2,
+      borderColor: 'rgba(255, 255, 255, 0.85)',
+      padding: 12,
+      marginBottom: 12,
       gap: 8,
-      padding: 16,
-      backgroundColor: '#ECFDF5',
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: '#A7F3D0',
-      marginBottom: 16,
-    },
-    successText: {
-      fontSize: 14,
-      color: '#065F46',
-    },
-    saveForm: {
-      paddingTop: 16,
-      borderTopWidth: 1,
-      marginBottom: 16,
+      overflow: 'hidden',
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.05,
+      shadowRadius: 6,
     },
     articlePreviewRow: {
       flexDirection: 'row',
@@ -1290,65 +1979,191 @@ function styles(_colors: ReturnType<typeof useColors>) {
       gap: 8,
     },
     previewFavicon: {
-      width: 20,
-      height: 20,
+      width: 18,
+      height: 18,
       borderRadius: 4,
-      backgroundColor: '#E2E8F0',
     },
     previewTitle: {
       flex: 1,
-      fontSize: 13,
-      },
+      fontSize: 12.5,
+      color: '#0F172A',
+      fontWeight: '500',
+      fontFamily: FONTS.ui,
+    },
     previewMore: {
-      fontSize: 12,
-      paddingTop: 4,
+      fontSize: 11.5,
+      color: '#64748B',
+      fontFamily: FONTS.ui,
+      paddingTop: 2,
+    },
+    loadingCard: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: 24,
+      borderRadius: 22,
+      borderWidth: 1.2,
+      borderColor: 'rgba(255, 255, 255, 0.85)',
+      overflow: 'hidden',
+      gap: 12,
+      marginVertical: 10,
+    },
+    loadingTitle: {
+      fontSize: 18,
+      fontWeight: '700',
+      color: '#0F172A',
+      fontFamily: FONTS.heading,
+    },
+    loadingSubtext: {
+      fontSize: 13,
+      textAlign: 'center',
+      lineHeight: 19,
+      color: '#64748B',
+      fontFamily: FONTS.ui,
+      maxWidth: 280,
+    },
+    errorCard: {
+      padding: 18,
+      borderRadius: 16,
+      backgroundColor: 'rgba(239, 68, 68, 0.08)',
+      borderWidth: 1,
+      borderColor: 'rgba(239, 68, 68, 0.25)',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      marginVertical: 12,
+    },
+    errorText: {
+      flex: 1,
+      fontSize: 13,
+      color: '#DC2626',
+      lineHeight: 18,
+      fontFamily: FONTS.ui,
+    },
+    contentFlexWrapper: {
+      flex: 1,
+      gap: 10,
+    },
+    extractedScrollWrapper: {
+      flex: 1,
+      borderRadius: 20,
+      borderWidth: 1.2,
+      borderColor: 'rgba(255, 255, 255, 0.85)',
+      overflow: 'hidden',
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.06,
+      shadowRadius: 10,
+    },
+    extractedScrollView: {
+      flex: 1,
+    },
+    saveConfigCard: {
+      borderRadius: 18,
+      borderWidth: 1.2,
+      borderColor: 'rgba(255, 255, 255, 0.85)',
+      padding: 14,
+      overflow: 'hidden',
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.05,
+      shadowRadius: 6,
     },
     fieldLabel: {
-      fontSize: 12,
-      textTransform: 'uppercase',
-      letterSpacing: 0.5,
-      marginBottom: 8,
+      fontSize: 11,
+      fontWeight: '700',
+      color: '#64748B',
+      letterSpacing: 0.6,
+      fontFamily: FONTS.ui,
+      marginBottom: 6,
     },
-    subjectScroll: { marginBottom: 16 },
-    subjectRow: { gap: 8, paddingVertical: 2 },
+    noteTitleInput: {
+      borderWidth: 1.2,
+      borderColor: 'rgba(255, 255, 255, 0.9)',
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+      fontSize: 13.5,
+      color: '#0F172A',
+      backgroundColor: 'rgba(255, 255, 255, 0.85)',
+      fontFamily: FONTS.ui,
+    },
+    subjectRow: {
+      flexDirection: 'row',
+      gap: 8,
+      paddingVertical: 2,
+    },
     subjectPill: {
-      borderWidth: 1,
-      borderRadius: 20,
-      paddingHorizontal: 14,
-      paddingVertical: 7,
+      borderWidth: 1.2,
+      borderColor: 'rgba(255, 255, 255, 0.85)',
+      borderRadius: 18,
+      paddingHorizontal: 13,
+      paddingVertical: 6,
+      backgroundColor: 'rgba(255, 255, 255, 0.7)',
+      overflow: 'hidden',
+    },
+    subjectPillActive: {
+      borderColor: '#0284C7',
     },
     subjectPillText: {
-      fontSize: 13,
-      },
-    errorText: {
-      color: '#EF4444',
-      fontSize: 13,
-      marginBottom: 12,
+      fontSize: 12,
+      fontWeight: '600',
+      color: '#64748B',
+      fontFamily: FONTS.ui,
     },
-    successState: {
-      alignItems: 'center',
-      paddingVertical: 20,
+    subjectPillTextActive: {
+      color: '#FFFFFF',
     },
-    successIcon: {
-      width: 80,
-      height: 80,
-      borderRadius: 40,
-      alignItems: 'center',
+    modalBottomRow: {
+      flexDirection: 'row',
+      gap: 12,
+      paddingTop: 10,
+    },
+    successCard: {
+      flex: 1,
       justifyContent: 'center',
+      alignItems: 'center',
+      padding: 28,
+      borderRadius: 24,
+      borderWidth: 1.2,
+      borderColor: 'rgba(255, 255, 255, 0.85)',
+      overflow: 'hidden',
+      marginVertical: 20,
+    },
+    floatingSuccessIcon: {
       marginBottom: 16,
     },
     successTitle: {
-      fontSize: 20,
+      fontSize: 22,
+      fontWeight: '700',
+      color: '#0F172A',
+      fontFamily: FONTS.heading,
       marginBottom: 8,
+      textAlign: 'center',
     },
     successBody: {
       fontSize: 14,
-      textAlign: 'center',
       lineHeight: 21,
+      color: '#64748B',
+      fontFamily: FONTS.ui,
+      textAlign: 'center',
+      maxWidth: 300,
+      marginBottom: 24,
+    },
+    successDoneBtn: {
+      paddingHorizontal: 36,
+      paddingVertical: 13,
+      borderRadius: 18,
+      overflow: 'hidden',
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.25,
+      shadowRadius: 10,
+      elevation: 4,
     },
     securityModalBackdrop: {
       flex: 1,
-      backgroundColor: 'rgba(0,0,0,0.65)',
+      backgroundColor: 'rgba(15, 23, 42, 0.55)',
       justifyContent: 'center',
       alignItems: 'center',
       padding: 24,
@@ -1356,27 +2171,26 @@ function styles(_colors: ReturnType<typeof useColors>) {
     securityModalCard: {
       width: '100%',
       maxWidth: 360,
-      borderRadius: 24,
+      borderRadius: 26,
+      borderWidth: 1.2,
+      borderColor: 'rgba(255, 255, 255, 0.85)',
       padding: 24,
       alignItems: 'center',
-      borderWidth: 1,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.25,
-      shadowRadius: 16,
+      overflow: 'hidden',
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 12 },
+      shadowOpacity: 0.20,
+      shadowRadius: 24,
       elevation: 12,
     },
-    securityIconCircle: {
-      width: 68,
-      height: 68,
-      borderRadius: 34,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginBottom: 16,
+    floatingSecurityIcon: {
+      marginBottom: 14,
     },
     securityModalTitle: {
-      fontSize: 18,
+      fontSize: 19,
       fontWeight: '700',
+      color: '#0F172A',
+      fontFamily: FONTS.heading,
       textAlign: 'center',
       marginBottom: 8,
     },
@@ -1384,29 +2198,37 @@ function styles(_colors: ReturnType<typeof useColors>) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
-      paddingHorizontal: 10,
+      paddingHorizontal: 11,
       paddingVertical: 4,
-      borderRadius: 20,
+      borderRadius: 14,
+      backgroundColor: 'rgba(2, 132, 199, 0.08)',
       borderWidth: 1,
-      marginBottom: 14,
+      borderColor: 'rgba(2, 132, 199, 0.18)',
+      marginBottom: 12,
     },
     securityDomainText: {
-      fontSize: 12,
-      fontWeight: '500',
+      fontSize: 11.5,
+      fontWeight: '600',
+      color: '#0284C7',
+      fontFamily: FONTS.ui,
     },
     securityModalMessage: {
       fontSize: 13,
-      lineHeight: 20,
+      lineHeight: 19,
+      color: '#475569',
+      fontFamily: FONTS.ui,
       textAlign: 'center',
       marginBottom: 16,
     },
     securityTipBox: {
       flexDirection: 'row',
       alignItems: 'flex-start',
-      gap: 8,
+      gap: 9,
       padding: 12,
-      borderRadius: 12,
-      borderWidth: 1,
+      borderRadius: 14,
+      borderWidth: 1.2,
+      borderColor: 'rgba(255, 255, 255, 0.85)',
+      backgroundColor: 'rgba(255, 255, 255, 0.75)',
       marginBottom: 20,
       width: '100%',
     },
@@ -1414,6 +2236,8 @@ function styles(_colors: ReturnType<typeof useColors>) {
       flex: 1,
       fontSize: 12,
       lineHeight: 17,
+      color: '#334155',
+      fontFamily: FONTS.ui,
     },
     securityActions: {
       width: '100%',
@@ -1424,24 +2248,35 @@ function styles(_colors: ReturnType<typeof useColors>) {
       alignItems: 'center',
       justifyContent: 'center',
       gap: 8,
-      borderRadius: 14,
+      borderRadius: 15,
       paddingVertical: 13,
+      overflow: 'hidden',
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.25,
+      shadowRadius: 10,
+      elevation: 4,
     },
     securityPrimaryBtnText: {
-      color: '#fff',
-      fontSize: 15,
-      fontWeight: '600',
+      color: '#FFFFFF',
+      fontSize: 14.5,
+      fontWeight: '700',
+      fontFamily: FONTS.ui,
     },
     securitySecondaryBtn: {
       alignItems: 'center',
       justifyContent: 'center',
-      borderRadius: 14,
+      borderRadius: 15,
       paddingVertical: 11,
-      borderWidth: 1,
+      borderWidth: 1.2,
+      borderColor: 'rgba(255, 255, 255, 0.85)',
+      overflow: 'hidden',
     },
     securitySecondaryBtnText: {
-      fontSize: 14,
-      fontWeight: '500',
+      fontSize: 13.5,
+      fontWeight: '600',
+      color: '#64748B',
+      fontFamily: FONTS.ui,
     },
   });
 }

@@ -163,6 +163,43 @@ export async function deleteUserQuiz(quizId: string): Promise<void> {
   }
 }
 
+function sanitizeTrackerUpdates(data: any): { updatesList: any[]; hasUpdates: boolean } {
+  const rawList = Array.isArray(data.updatesList) ? data.updatesList : [];
+  if (rawList.length === 0) return { updatesList: [], hasUpdates: false };
+
+  const isMerged = !!(data.isMerged || data.lastMergedTimestamp || (data.mergedSources && data.mergedSources.length > 0));
+  const ignoredSet = new Set(Array.isArray(data.ignoredUpdateIds) ? data.ignoredUpdateIds : []);
+  const lastIgnored = typeof data.lastIgnoredTimestamp === 'number' ? data.lastIgnoredTimestamp : 0;
+  const lastMerged = typeof data.lastMergedTimestamp === 'number' ? data.lastMergedTimestamp : 0;
+  const cutoffTime = Math.max(lastIgnored, lastMerged);
+
+  const filtered = rawList.filter((u: any) => {
+    // 1. If note is merged, strictly never accept raw/vault notes
+    if (isMerged) {
+      const isVault = u.type === 'vault' ||
+        (u.source || '').toLowerCase().includes('raw notes') ||
+        (u.source || '').toLowerCase().includes('user upload') ||
+        (u.source || '').toLowerCase().includes('vault') ||
+        (u.title || '').toLowerCase().includes('[personal vault]') ||
+        (u.title || '').includes('[Vault Data]');
+      if (isVault) return false;
+    }
+    // 2. If update was previously ignored
+    if (u.id && ignoredSet.has(u.id)) return false;
+    // 3. If update is older than cutoff timestamp (lastIgnored or lastMerged)
+    if (cutoffTime > 0 && u.date) {
+      const uTime = new Date(u.date).getTime();
+      if (!isNaN(uTime) && uTime <= cutoffTime) return false;
+    }
+    return true;
+  }).slice(0, 50);
+
+  return {
+    updatesList: filtered,
+    hasUpdates: filtered.length > 0,
+  };
+}
+
 export async function fetchUserNotes(userId: string): Promise<TrackerNote[]> {
   try {
     const q = query(collection(db, 'cloud_notes'), where('userId', '==', userId));
@@ -172,23 +209,34 @@ export async function fetchUserNotes(userId: string): Promise<TrackerNote[]> {
       const data = docSnap.data();
       if (data.isStaged) {return;} // Ignore Staged (Raw) Notes
 
+      let content = data.content || '';
+      if (typeof content === 'string' && content.length > 900000) {content = content.substring(0, 900000);}
+
+      const { updatesList, hasUpdates } = sanitizeTrackerUpdates(data);
+
       existing.push({
         id: docSnap.id,
         title: data.title || 'Untitled',
-        content: data.content || '',
+        content,
         subject: data.subject || 'Uncategorized',
         tags: data.tags || [],
-        isStarred: data.is_starred || false,
+        isStarred: data.isStarred ?? data.is_starred ?? false,
         imageUri: data.fileUrl || undefined,
+        fileUrl: data.fileUrl || undefined,
+        sourceUrl: data.sourceUrl || undefined,
+        type: data.type || undefined,
         createdAt: data.createdAt || Date.now(),
         cloudId: docSnap.id,
         isStaged: data.isStaged || false,
-        hasUpdates: data.hasUpdates || false,
-        updatesList: data.updatesList || [],
+        hasUpdates,
+        updatesList,
         ignoredUpdateIds: data.ignoredUpdateIds || [],
         mergedSources: data.mergedSources || [],
         isExtracting: data.isExtracting || false,
         jobId: data.jobId || undefined,
+        isMerged: data.isMerged || false,
+        lastMergedTimestamp: data.lastMergedTimestamp,
+        lastIgnoredTimestamp: data.lastIgnoredTimestamp,
       });
     });
     return existing.sort((a, b) => b.createdAt - a.createdAt);
@@ -206,7 +254,9 @@ export function subscribeUserNotes(userId: string, callback: (notes: TrackerNote
       const data = docSnap.data();
       if (data.isStaged) {return;} // Ignore Staged (Raw) Notes
       let content = data.content || '';
-      if (typeof content === 'string' && content.length > 50000) {content = content.substring(0, 50000);}
+      if (typeof content === 'string' && content.length > 900000) {content = content.substring(0, 900000);}
+
+      const { updatesList, hasUpdates } = sanitizeTrackerUpdates(data);
 
       existing.push({
         id: docSnap.id,
@@ -214,17 +264,23 @@ export function subscribeUserNotes(userId: string, callback: (notes: TrackerNote
         content,
         subject: data.subject || 'Uncategorized',
         tags: data.tags || [],
-        isStarred: data.is_starred || false,
+        isStarred: data.isStarred ?? data.is_starred ?? false,
         imageUri: data.fileUrl || undefined,
+        fileUrl: data.fileUrl || undefined,
+        sourceUrl: data.sourceUrl || undefined,
+        type: data.type || undefined,
         createdAt: data.createdAt || Date.now(),
         cloudId: docSnap.id,
         isStaged: data.isStaged || false,
-        hasUpdates: data.hasUpdates || false,
-        updatesList: data.updatesList || [],
+        hasUpdates,
+        updatesList,
         ignoredUpdateIds: data.ignoredUpdateIds || [],
         mergedSources: data.mergedSources || [],
         isExtracting: data.isExtracting || false,
         jobId: data.jobId || undefined,
+        isMerged: data.isMerged || false,
+        lastMergedTimestamp: data.lastMergedTimestamp,
+        lastIgnoredTimestamp: data.lastIgnoredTimestamp,
       });
     });
     callback(existing.sort((a, b) => b.createdAt - a.createdAt));

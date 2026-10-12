@@ -1,5 +1,6 @@
 import Feather from 'react-native-vector-icons/Feather';
 import LinearGradient from 'react-native-linear-gradient';
+import { BlurView } from '@react-native-community/blur';
 import DocumentPicker, { types } from 'react-native-document-picker';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -12,6 +13,7 @@ import {
   Alert,
   Image,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -21,6 +23,8 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  Share,
+  StatusBar,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -41,9 +45,9 @@ import {
   notesExtractUrl,
   notesGenerate,
 } from '@/lib/ai';
-import { saveCloudNote as saveCloudVaultNote, formatBytes } from '@/lib/cloud_notes';
+import { saveCloudNote as saveCloudVaultNote, formatBytes, bulkDeleteCloudNotes, bulkUpdateCloudNotes } from '@/lib/cloud_notes';
 import { auth, db } from '@/lib/firebase';
-import { calculateStorageLimit } from '@/lib/credits';
+import { calculateStorageLimit, deductCredit, formatPdfSplitCredits } from '@/lib/credits';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import ExtractionLoader from '@/components/ExtractionLoader';
 import StepExtractionCard from '@/components/StepExtractionCard';
@@ -57,94 +61,122 @@ function buildMarkdownStyles(colors: {
 }) {
   return {
     body: {
-      color: '#1e293b',
-      fontSize: 15,
-      lineHeight: 24,
-      fontFamily: 'Inter_400Regular',
+      color: '#334155',
+      fontSize: 15.5,
+      lineHeight: 25,
+      fontFamily: FONTS.ui,
+      letterSpacing: -0.1,
     },
     heading1: {
-      fontSize: 20,
-      fontFamily: 'Inter_700Bold',
-      color: '#1e293b',
-      marginTop: 16,
-      marginBottom: 6,
+      fontSize: 21,
+      fontFamily: FONTS.heading,
+      fontWeight: '800' as const,
+      color: '#0F172A',
+      marginTop: 22,
+      marginBottom: 8,
+      letterSpacing: -0.4,
     },
     heading2: {
-      fontSize: 17,
-      fontFamily: 'Inter_700Bold',
-      color: '#1e293b',
+      fontSize: 18,
+      fontFamily: FONTS.heading,
+      fontWeight: '700' as const,
+      color: '#0F172A',
+      marginTop: 18,
+      marginBottom: 6,
+      letterSpacing: -0.3,
+    },
+    heading3: {
+      fontSize: 16,
+      fontFamily: FONTS.heading,
+      fontWeight: '700' as const,
+      color: '#0F172A',
       marginTop: 14,
       marginBottom: 4,
     },
-    heading3: {
-      fontSize: 15,
-      fontFamily: 'Inter_600SemiBold',
-      color: '#1e293b',
-      marginTop: 12,
-      marginBottom: 3,
-    },
     strong: {
-      fontFamily: 'Inter_700Bold',
-      color: '#1e293b',
+      fontFamily: FONTS.heading,
+      fontWeight: '700' as const,
+      color: '#0F172A',
     },
     em: {
-      fontFamily: 'Inter_400Regular',
       fontStyle: 'italic' as const,
+      color: '#475569',
     },
-    bullet_list: { marginBottom: 6 },
-    ordered_list: { marginBottom: 6 },
-    bullet_list_item: { marginBottom: 2 },
-    ordered_list_item: { marginBottom: 2 },
+    bullet_list: {
+      marginTop: 4,
+      marginBottom: 12,
+    },
+    ordered_list: {
+      marginTop: 4,
+      marginBottom: 12,
+    },
+    bullet_list_item: {
+      marginBottom: 6,
+    },
+    ordered_list_item: {
+      marginBottom: 6,
+    },
     list_item: {
       flexDirection: 'row' as const,
       alignItems: 'flex-start' as const,
+      marginBottom: 6,
     },
     bullet_list_icon: {
-      color: '#4f46e5',
-      fontSize: 15,
-      marginRight: 6,
-      marginTop: 2,
+      color: '#0284C7',
+      fontSize: 16,
+      marginRight: 8,
+      marginTop: 1,
+      lineHeight: 24,
     },
     code_inline: {
-      backgroundColor: colors.muted,
-      color: '#4f46e5',
-      borderRadius: 4,
-      paddingHorizontal: 5,
-      fontFamily: 'Inter_500Medium',
+      backgroundColor: 'rgba(2, 132, 199, 0.08)',
+      color: '#0284C7',
+      borderRadius: 5,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
       fontSize: 13,
+      fontWeight: '600' as const,
     },
     fence: {
-      backgroundColor: colors.muted,
-      borderRadius: 8,
-      padding: 12,
-      marginVertical: 8,
+      backgroundColor: '#0F172A',
+      borderRadius: 12,
+      padding: 14,
+      marginVertical: 10,
     },
     code_block: {
-      backgroundColor: colors.muted,
-      borderRadius: 8,
-      padding: 12,
-      fontFamily: 'Inter_400Regular',
+      backgroundColor: '#0F172A',
+      borderRadius: 12,
+      padding: 14,
+      fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
       fontSize: 13,
-      color: '#1e293b',
+      color: '#F8FAFC',
     },
     blockquote: {
-      borderLeftWidth: 3,
-      borderLeftColor: '#4f46e5',
-      paddingLeft: 12,
-      marginLeft: 0,
-      color: colors.mutedForeground,
+      borderLeftWidth: 3.5,
+      borderLeftColor: '#0284C7',
+      backgroundColor: 'rgba(240, 249, 255, 0.65)',
+      borderRadius: 8,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      marginVertical: 10,
+      color: '#0F172A',
     },
     hr: {
-      backgroundColor: '#e2e8f0',
+      backgroundColor: 'rgba(226, 232, 240, 0.70)',
       height: 1,
-      marginVertical: 12,
+      marginVertical: 16,
     },
-    paragraph: { marginBottom: 8 },
-    link: { color: '#4f46e5' },
-    table: { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 6 },
+    paragraph: {
+      marginTop: 0,
+      marginBottom: 10,
+    },
+    link: { color: '#0284C7', textDecorationLine: 'underline' as const },
+    table: { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 8 },
     th: {
-      backgroundColor: colors.muted,
-      fontFamily: 'Inter_700Bold',
+      backgroundColor: 'rgba(240, 249, 255, 0.70)',
+      fontFamily: FONTS.heading,
+      fontWeight: '700' as const,
       padding: 8,
     },
     td: { padding: 8, borderTopWidth: 1, borderTopColor: '#e2e8f0' },
@@ -160,6 +192,81 @@ const SUBJECT_ACCENT: Record<string, string> = {
   'Art & Culture': '#EC4899',
   'Science & Tech': '#8B5CF6',
 };
+
+const SUBJECT_BLUE_GRADIENTS: Record<string, string[]> = {
+  Polity: [
+    'rgba(255, 255, 255, 0.95)',
+    'rgba(255, 255, 255, 0.85)',
+    'rgba(224, 242, 254, 0.70)',
+    'rgba(147, 197, 253, 0.75)',
+    'rgba(96, 165, 250, 0.70)',
+  ],
+  History: [
+    'rgba(255, 255, 255, 0.95)',
+    'rgba(255, 255, 255, 0.85)',
+    'rgba(224, 242, 254, 0.70)',
+    'rgba(125, 211, 252, 0.75)',
+    'rgba(56, 189, 248, 0.70)',
+  ],
+  Geography: [
+    'rgba(255, 255, 255, 0.95)',
+    'rgba(255, 255, 255, 0.85)',
+    'rgba(207, 250, 254, 0.70)',
+    'rgba(103, 232, 249, 0.75)',
+    'rgba(34, 211, 238, 0.65)',
+  ],
+  Economy: [
+    'rgba(255, 255, 255, 0.95)',
+    'rgba(255, 255, 255, 0.85)',
+    'rgba(224, 242, 254, 0.70)',
+    'rgba(147, 197, 253, 0.80)',
+    'rgba(59, 130, 246, 0.65)',
+  ],
+  Environment: [
+    'rgba(255, 255, 255, 0.95)',
+    'rgba(255, 255, 255, 0.85)',
+    'rgba(204, 251, 241, 0.70)',
+    'rgba(94, 234, 212, 0.75)',
+    'rgba(45, 212, 191, 0.65)',
+  ],
+  'Art & Culture': [
+    'rgba(255, 255, 255, 0.95)',
+    'rgba(255, 255, 255, 0.85)',
+    'rgba(224, 231, 255, 0.70)',
+    'rgba(165, 180, 252, 0.75)',
+    'rgba(129, 140, 248, 0.65)',
+  ],
+  'Science & Tech': [
+    'rgba(255, 255, 255, 0.95)',
+    'rgba(255, 255, 255, 0.85)',
+    'rgba(224, 242, 254, 0.70)',
+    'rgba(125, 211, 252, 0.75)',
+    'rgba(56, 189, 248, 0.70)',
+  ],
+};
+
+function getSubjectBlueGradient(subject: string): string[] {
+  return (
+    SUBJECT_BLUE_GRADIENTS[subject] || [
+      'rgba(255, 255, 255, 0.95)',
+      'rgba(255, 255, 255, 0.85)',
+      'rgba(224, 242, 254, 0.70)',
+      'rgba(147, 197, 253, 0.75)',
+      'rgba(96, 165, 250, 0.70)',
+    ]
+  );
+}
+
+function getReaderBlueGradient(subject: string): string[] {
+  const base = getSubjectBlueGradient(subject);
+  return [
+    'rgba(255, 255, 255, 0.82)',
+    'rgba(240, 249, 255, 0.72)',
+    base[2] || 'rgba(224, 242, 254, 0.70)',
+    base[3] || 'rgba(147, 197, 253, 0.65)',
+    base[4] || 'rgba(96, 165, 250, 0.55)',
+  ];
+}
 
 function subjectColor(subject: string): string {
   return (
@@ -399,24 +506,46 @@ export default function NotesScreen() {
     const map: Record<string, NoteUpdate[]> = {};
     for (const note of trackerNotes) {
       if (note.hasUpdates && note.updatesList && note.updatesList.length > 0) {
+        const isMerged = !!(note.isMerged || note.lastMergedTimestamp || (note.mergedSources && note.mergedSources.length > 0));
         const ignoredSet = new Set(note.ignoredUpdateIds || []);
+        const lastIgnored = typeof note.lastIgnoredTimestamp === 'number' ? note.lastIgnoredTimestamp : 0;
+        const lastMerged = typeof note.lastMergedTimestamp === 'number' ? note.lastMergedTimestamp : 0;
+        const cutoffTime = Math.max(lastIgnored, lastMerged);
 
         note.updatesList.forEach((u: any) => {
-          if (!ignoredSet.has(u.id)) {
-            if (!map[note.id]) {map[note.id] = [];}
-            map[note.id].push({
-              id: u.id,
-              note_id: note.id,
-              title: u.title || 'Update',
-              source: u.source || 'Global Vault',
-              date: u.date || new Date().toISOString(),
-              excerpt: u.excerpt || '',
-              content: u.content || '',
-              imageUrl: u.imageUrl || undefined,
-              status: 'pending',
-              created_at: new Date().toISOString(),
-            });
+          // 1. If note is merged, strictly NEVER accept raw/vault notes
+          if (isMerged) {
+            const isVault = u.type === 'vault' ||
+              (u.source || '').toLowerCase().includes('raw notes') ||
+              (u.source || '').toLowerCase().includes('user upload') ||
+              (u.source || '').toLowerCase().includes('vault') ||
+              (u.title || '').toLowerCase().includes('[personal vault]') ||
+              (u.title || '').includes('[Vault Data]');
+            if (isVault) return;
           }
+
+          // 2. If update was previously ignored
+          if (u.id && ignoredSet.has(u.id)) return;
+
+          // 3. If update is older than cutoff timestamp (lastIgnored or lastMerged)
+          if (cutoffTime > 0 && u.date) {
+            const uTime = new Date(u.date).getTime();
+            if (!isNaN(uTime) && uTime <= cutoffTime) return;
+          }
+
+          if (!map[note.id]) {map[note.id] = [];}
+          map[note.id].push({
+            id: u.id,
+            note_id: note.id,
+            title: u.title || 'Update',
+            source: u.source || 'Global Vault',
+            date: u.date || new Date().toISOString(),
+            excerpt: u.excerpt || '',
+            content: u.content || '',
+            imageUrl: u.imageUrl || undefined,
+            status: 'pending',
+            created_at: new Date().toISOString(),
+          });
         });
       }
     }
@@ -428,7 +557,15 @@ export default function NotesScreen() {
   // Staged notes are now natively vectorized and mapped to Core Notes via the /api/rag/sync backend pipeline
   // matching the prepassist-web-v2 architecture precisely.
 
-  const [activeSubject, setActiveSubject] = useState<string | null>(null);
+  const initialParamSubject = (route?.params as any)?.subject || (route?.params as any)?.activeSubject || null;
+  const [activeSubject, setActiveSubject] = useState<string | null>(initialParamSubject);
+
+  useEffect(() => {
+    const paramSubject = (route?.params as any)?.subject || (route?.params as any)?.activeSubject;
+    if (paramSubject) {
+      setActiveSubject(paramSubject);
+    }
+  }, [route?.params]);
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOption, setSortOption] = useState<SortOption>('newest');
 
@@ -436,9 +573,19 @@ export default function NotesScreen() {
   const [showViewModal, setShowViewModal] = useState(false);
   const [showOptionalModal, setShowOptionalModal] = useState(false);
   const [showCustomModal, setShowCustomModal] = useState(false);
+  const [selectedNotes, setSelectedNotes] = useState<string[]>([]);
+  const [isBulkProcessing, setIsBulkProcessing] = useState(false);
+  const [showPdfSplitModal, setShowPdfSplitModal] = useState(false);
+  const [pdfSplitFile, setPdfSplitFile] = useState<{ uri: string; name: string; size: number; mimeType?: string } | null>(null);
 
   const [viewingNote, setViewingNote] = useState<TrackerNote | null>(null);
   const [isEditing, setIsEditing] = useState(false);
+
+  // Parity with Website: Ingestion Alert Preferences & Insufficient Credits State
+  const [alertPdfEnabled, setAlertPdfEnabled] = useState(true);
+  const [alertDailyEnabled, setAlertDailyEnabled] = useState(true);
+  const [alertVisionEnabled, setAlertVisionEnabled] = useState(true);
+  const [showInsufficientCreditsModal, setShowInsufficientCreditsModal] = useState(false);
 
   const [addTitle, setAddTitle] = useState('');
   const [addContent, setAddContent] = useState('');
@@ -451,6 +598,7 @@ export default function NotesScreen() {
       setAddSubject(normalizeSubject(activeSubject));
     }
   }, [activeSubject]);
+
 
   type AddMode = 'type' | 'camera' | 'url' | 'pdf' | 'generate';
   const [addMode, setAddMode] = useState<AddMode>('type');
@@ -522,6 +670,11 @@ export default function NotesScreen() {
   const [showUpdatesModal, setShowUpdatesModal] = useState(false);
   const [updatesModalNote, setUpdatesModalNote] = useState<TrackerNote | null>(null);
   const [updatesLoading, setUpdatesLoading] = useState(false);
+  const [expandedViewingUpdates, setExpandedViewingUpdates] = useState<Record<string, boolean>>({});
+  const [mergeSuccessData, setMergeSuccessData] = useState<{
+    noteTitle: string;
+    mergedItems: { title: string; source: string; date: string }[];
+  } | null>(null);
 
   const searchInputRef = useRef<TextInput>(null);
 
@@ -529,14 +682,9 @@ export default function NotesScreen() {
     const sorted = [...notes];
     if (sortOption === 'newest') {sorted.sort((a, b) => b.createdAt - a.createdAt);}
     else if (sortOption === 'az') {sorted.sort((a, b) => a.title.localeCompare(b.title));}
-    else if (sortOption === 'starred')
-      {sorted.sort((a, b) =>
-        a.isStarred === b.isStarred
-          ? b.createdAt - a.createdAt
-          : b.isStarred
-            ? 1
-            : -1,
-      );}
+    else if (sortOption === 'starred') {
+      sorted.sort((a, b) => (Number(b.isStarred) - Number(a.isStarred)) || (b.createdAt - a.createdAt));
+    }
     return sorted;
   }, [sortOption]);
 
@@ -610,13 +758,17 @@ export default function NotesScreen() {
 
   const saveEdit = () => {
     if (!viewingNote) {return;}
+    let trimmedContent = editContent;
+    if (trimmedContent.length > 900000) {
+      trimmedContent = trimmedContent.substring(0, 900000);
+    }
     const tags = editTags
       .split(',')
       .map((t) => t.trim())
       .filter(Boolean);
     const patch = {
       title: editTitle.trim() || viewingNote.title,
-      content: editContent,
+      content: trimmedContent,
       tags,
     };
     updateTrackerNote(viewingNote.id, patch);
@@ -652,6 +804,74 @@ export default function NotesScreen() {
     ]);
   };
 
+  const toggleNoteSelection = (noteId: string) => {
+    Haptics.selectionAsync();
+    setSelectedNotes((prev) =>
+      prev.includes(noteId) ? prev.filter((id) => id !== noteId) : [...prev, noteId]
+    );
+  };
+
+  const handleBulkAction = async (action: 'delete' | 'disable' | 'star') => {
+    if (selectedNotes.length === 0) return;
+    setIsBulkProcessing(true);
+    try {
+      if (action === 'delete') {
+        Alert.alert(
+          'Delete Notes',
+          `Are you sure you want to permanently delete ${selectedNotes.length} selected note(s)?`,
+          [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Delete',
+              style: 'destructive',
+              onPress: async () => {
+                const idsToDelete = [...selectedNotes];
+                setSelectedNotes([]);
+                if (user?.uid) {
+                  try {
+                    await bulkDeleteCloudNotes(user.uid, idsToDelete);
+                  } catch (e) {
+                    console.error('Bulk cloud delete failed:', e);
+                  }
+                }
+                idsToDelete.forEach((id) => removeTrackerNote(id));
+                Haptics.notificationAsync();
+              },
+            },
+          ]
+        );
+      } else if (action === 'disable') {
+        const idsToUpdate = [...selectedNotes];
+        setSelectedNotes([]);
+        if (user?.uid) {
+          try {
+            await bulkUpdateCloudNotes(user.uid, idsToUpdate, { disableUpdates: true } as any);
+          } catch (e) {
+            console.error('Bulk cloud update failed:', e);
+          }
+        }
+        idsToUpdate.forEach((id) => updateTrackerNote(id, { disableUpdates: true } as any));
+        Haptics.notificationAsync();
+      } else if (action === 'star') {
+        const idsToUpdate = [...selectedNotes];
+        setSelectedNotes([]);
+        if (user?.uid) {
+          try {
+            await bulkUpdateCloudNotes(user.uid, idsToUpdate, { isStarred: true });
+          } catch (e) {
+            console.error('Bulk cloud update failed:', e);
+          }
+        }
+        idsToUpdate.forEach((id) => updateTrackerNote(id, { isStarred: true }));
+        Haptics.notificationAsync();
+      }
+    } catch (e) {
+      Alert.alert('Error', 'Bulk action failed.');
+    } finally {
+      setIsBulkProcessing(false);
+    }
+  };
+
   // ── Note Updates handlers ─────────────────────────────────────────────
   const openUpdatesModal = (note: TrackerNote) => {
     setUpdatesModalNote(note);
@@ -663,14 +883,38 @@ export default function NotesScreen() {
     : [];
 
   const handleMergeAllUpdates = async (note: TrackerNote) => {
+    if (!user) {
+      Alert.alert('Authentication Required', 'Please log in to merge notes.');
+      return;
+    }
+    try {
+      await deductCredit(user.uid, 0.5, 'Notes RAG Pipeline Merging');
+    } catch (creditErr: any) {
+      if (creditErr.message === 'INSUFFICIENT_CREDITS' || (profile && profile.credits < 0.5)) {
+        setShowInsufficientCreditsModal(true);
+        return;
+      }
+      Alert.alert('Credit Deduction Failed', creditErr?.message || 'Could not deduct AI credits.');
+      return;
+    }
+
     setUpdatesLoading(true);
     try {
-      const updatesToMerge = pendingUpdatesForModal.map(u => ({
-        id: u.id.replace('fb_', ''),
+      const targetUpdates = (noteUpdatesMap[note.id] && noteUpdatesMap[note.id].length > 0)
+        ? noteUpdatesMap[note.id]
+        : (note.id === updatesModalNote?.id ? pendingUpdatesForModal : (note.updatesList || []));
+
+      if (!targetUpdates || targetUpdates.length === 0) {
+        Alert.alert('No Updates', 'There are no pending updates to merge for this note.');
+        return;
+      }
+
+      const updatesToMerge = targetUpdates.map((u: any) => ({
+        id: (u.id || '').replace('fb_', ''),
         title: u.title,
-        content: u.content,
+        content: u.content || u.excerpt || '',
         source: u.source,
-        date: u.created_at,
+        date: u.created_at || u.date || new Date().toISOString(),
       }));
 
       const result = await aiMergeNotesAPI(note.content, updatesToMerge);
@@ -680,10 +924,9 @@ export default function NotesScreen() {
       mergedText = mergedText.replace(/^```[a-z]*\n/i, '').replace(/\n```$/, '').trim();
 
       // mergedText is already HTML (returned by the Python Extractor via markdown.markdown())
-      // Do NOT run getHtmlFromMarkdown() here — it would escape the HTML tags and destroy the content
       const finalHtml = mergedText;
 
-      const mergedItems = updatesToMerge.map(u => ({
+      const mergedItems = updatesToMerge.map((u: any) => ({
         title: u.title,
         source: u.source,
         date: u.date,
@@ -697,10 +940,19 @@ export default function NotesScreen() {
 
       const now = Date.now();
 
-      updateTrackerNote(note.id, { content: finalHtml, lastSyncedAt: now, mergedSources: allMergedSources, hasUpdates: false, updatesList: [] });
+      // Invariants: isMerged: true, lastMergedTimestamp: now, updatesList: []
+      updateTrackerNote(note.id, {
+        content: finalHtml,
+        lastSyncedAt: now,
+        mergedSources: allMergedSources,
+        hasUpdates: false,
+        updatesList: [],
+        isMerged: true,
+        lastMergedTimestamp: now,
+      });
 
       if (user) {
-        const incomingIds = pendingUpdatesForModal.map(u => u.id).filter(Boolean);
+        const incomingIds = targetUpdates.map((u: any) => u.id).filter(Boolean);
         const newIgnored = Array.from(new Set([...(note.ignoredUpdateIds || []), ...incomingIds]));
         updateCloudNote(note.id, {
           content: finalHtml,
@@ -708,14 +960,36 @@ export default function NotesScreen() {
           hasUpdates: false,
           updatesList: [],
           ignoredUpdateIds: newIgnored,
+          isMerged: true,
+          lastMergedTimestamp: now,
         });
       }
 
       setNoteUpdatesMap(prev => ({ ...prev, [note.id]: [] }));
       setShowUpdatesModal(false);
-    } catch (e) {
+      if (viewingNote && viewingNote.id === note.id) {
+        setViewingNote(prev => prev ? {
+          ...prev,
+          content: finalHtml,
+          mergedSources: allMergedSources,
+          hasUpdates: false,
+          updatesList: [],
+          isMerged: true,
+          lastMergedTimestamp: now,
+        } : null);
+      }
+      Haptics.notificationAsync();
+      setMergeSuccessData({
+        noteTitle: note.title || 'Untitled Note',
+        mergedItems: updatesToMerge.map((u: any) => ({
+          title: u.title,
+          source: u.source,
+          date: u.date,
+        })),
+      });
+    } catch (e: any) {
       console.warn('Merge All Failed:', e);
-      Alert.alert('Merge Failed', 'Could not process AI merge. Please try again.');
+      Alert.alert('Merge Failed', e?.message || 'Could not process AI merge. Please try again.');
     } finally {
       setUpdatesLoading(false);
     }
@@ -724,20 +998,40 @@ export default function NotesScreen() {
   const handleIgnoreAllUpdates = async (note: TrackerNote) => {
     setUpdatesLoading(true);
     try {
-      const incomingIds = pendingUpdatesForModal.map(u => u.id);
+      const targetUpdates = (noteUpdatesMap[note.id] && noteUpdatesMap[note.id].length > 0)
+        ? noteUpdatesMap[note.id]
+        : (note.id === updatesModalNote?.id ? pendingUpdatesForModal : (note.updatesList || []));
+      const incomingIds = targetUpdates.map((u: any) => u.id).filter(Boolean);
       const newIgnored = Array.from(new Set([...(note.ignoredUpdateIds || []), ...incomingIds]));
+      const now = Date.now();
 
-      updateTrackerNote(note.id, { hasUpdates: false, updatesList: [] });
+      updateTrackerNote(note.id, {
+        hasUpdates: false,
+        updatesList: [],
+        ignoredUpdateIds: newIgnored,
+        lastIgnoredTimestamp: now,
+      });
       if (user) {
         updateCloudNote(note.id, {
           hasUpdates: false,
           updatesList: [],
           ignoredUpdateIds: newIgnored,
+          lastIgnoredTimestamp: now,
         });
       }
 
       setNoteUpdatesMap(prev => ({ ...prev, [note.id]: [] }));
       setShowUpdatesModal(false);
+      if (viewingNote && viewingNote.id === note.id) {
+        setViewingNote(prev => prev ? {
+          ...prev,
+          hasUpdates: false,
+          updatesList: [],
+          ignoredUpdateIds: newIgnored,
+          lastIgnoredTimestamp: now,
+        } : null);
+      }
+      Haptics.notificationAsync();
     } catch (e) {
       console.warn('Ignore All Failed:', e);
     } finally {
@@ -769,7 +1063,16 @@ export default function NotesScreen() {
     const hasUpdates = remainingUpdates.length > 0;
 
     const now = Date.now();
-    updateTrackerNote(note.id, { content: merged, lastSyncedAt: now, mergedSources: allMergedSources, hasUpdates, updatesList: remainingUpdates });
+    updateTrackerNote(note.id, {
+      content: merged,
+      lastSyncedAt: now,
+      mergedSources: allMergedSources,
+      hasUpdates,
+      updatesList: remainingUpdates,
+      ignoredUpdateIds: newIgnored,
+      isMerged: true,
+      lastMergedTimestamp: now,
+    });
 
     if (user) {
       updateCloudNote(note.id, {
@@ -778,6 +1081,8 @@ export default function NotesScreen() {
         hasUpdates,
         updatesList: remainingUpdates,
         ignoredUpdateIds: newIgnored,
+        isMerged: true,
+        lastMergedTimestamp: now,
       });
     }
 
@@ -786,6 +1091,27 @@ export default function NotesScreen() {
     });
     setUpdatesLoading(false);
     if (!hasUpdates) {setShowUpdatesModal(false);}
+    if (viewingNote && viewingNote.id === note.id) {
+      setViewingNote(prev => prev ? {
+        ...prev,
+        content: merged,
+        mergedSources: allMergedSources,
+        hasUpdates,
+        updatesList: remainingUpdates,
+        ignoredUpdateIds: newIgnored,
+        isMerged: true,
+        lastMergedTimestamp: now,
+      } : null);
+    }
+    Haptics.notificationAsync();
+    setMergeSuccessData({
+      noteTitle: note.title || 'Untitled Note',
+      mergedItems: [{
+        title: update.title,
+        source: update.source,
+        date: update.date || update.created_at,
+      }],
+    });
   };
 
   const handleIgnoreUpdate = async (update: NoteUpdate, note: TrackerNote) => {
@@ -796,13 +1122,20 @@ export default function NotesScreen() {
     const remainingUpdates = pendingUpdatesForModal.filter(u => u.id !== update.id);
     const hasUpdates = remainingUpdates.length > 0;
 
-    updateTrackerNote(note.id, { hasUpdates, updatesList: remainingUpdates });
+    const now = Date.now();
+    updateTrackerNote(note.id, {
+      hasUpdates,
+      updatesList: remainingUpdates,
+      ignoredUpdateIds: newIgnored,
+      lastIgnoredTimestamp: now,
+    });
 
     if (user) {
       updateCloudNote(note.id, {
         hasUpdates,
         updatesList: remainingUpdates,
         ignoredUpdateIds: newIgnored,
+        lastIgnoredTimestamp: now,
       });
     }
 
@@ -811,6 +1144,33 @@ export default function NotesScreen() {
     });
     setUpdatesLoading(false);
     if (!hasUpdates) {setShowUpdatesModal(false);}
+    if (viewingNote && viewingNote.id === note.id) {
+      setViewingNote(prev => prev ? {
+        ...prev,
+        hasUpdates,
+        updatesList: remainingUpdates,
+        ignoredUpdateIds: newIgnored,
+        lastIgnoredTimestamp: now,
+      } : null);
+    }
+  };
+
+  const checkAndDeductOcrCredits = async (): Promise<boolean> => {
+    if (!user) {
+      Alert.alert('Authentication Required', 'Please log in to use Vision OCR.');
+      return false;
+    }
+    try {
+      await deductCredit(user.uid, 2, 'Vision Camera OCR');
+      return true;
+    } catch (creditErr: any) {
+      if (creditErr.message === 'INSUFFICIENT_CREDITS' || (profile && profile.credits < 2)) {
+        setShowInsufficientCreditsModal(true);
+        return false;
+      }
+      Alert.alert('Credit Deduction Failed', creditErr?.message || 'Could not deduct AI credits.');
+      return false;
+    }
   };
 
   const pickImage = async () => {
@@ -821,6 +1181,7 @@ export default function NotesScreen() {
       maxHeight: 1600,
     });
     if (res.didCancel || !res.assets || !res.assets[0]) {return;}
+    if (!(await checkAndDeductOcrCredits())) {return;}
     const asset = res.assets[0];
     setAddMode('camera');
     setAddImage(asset.uri || null);
@@ -872,6 +1233,7 @@ export default function NotesScreen() {
       maxHeight: 1600,
     });
     if (res.didCancel || !res.assets || !res.assets[0]) {return;}
+    if (!(await checkAndDeductOcrCredits())) {return;}
     const asset = res.assets[0];
     setAddMode('camera');
     setAddImage(asset.uri || null);
@@ -920,6 +1282,7 @@ export default function NotesScreen() {
   const captureForOcr = async () => {
     const res = await ImagePicker.launchCamera({ quality: 0.8, mediaType: 'photo', maxWidth: 1600, maxHeight: 1600 });
     if (res.didCancel || !res.assets || !res.assets[0]) {return;}
+    if (!(await checkAndDeductOcrCredits())) {return;}
     const asset = res.assets[0];
     setAddMode('camera');
     setAddImage(asset.uri || null);
@@ -971,6 +1334,7 @@ export default function NotesScreen() {
       maxHeight: 1600,
     });
     if (res.didCancel || !res.assets || !res.assets[0]) {return;}
+    if (!(await checkAndDeductOcrCredits())) {return;}
     const asset = res.assets[0];
     setAddMode('camera');
     setAddImage(asset.uri || null);
@@ -1019,6 +1383,21 @@ export default function NotesScreen() {
       Alert.alert('Invalid URL', 'Please enter a valid URL starting with http or https.');
       return;
     }
+    if (!user) {
+      Alert.alert('Authentication Required', 'Please log in to extract web URLs.');
+      return;
+    }
+    try {
+      await deductCredit(user.uid, 1, 'URL Scrape');
+    } catch (creditErr: any) {
+      if (creditErr.message === 'INSUFFICIENT_CREDITS' || (profile && profile.credits < 1)) {
+        setShowInsufficientCreditsModal(true);
+        return;
+      }
+      Alert.alert('Credit Deduction Failed', creditErr?.message || 'Could not deduct AI credits.');
+      return;
+    }
+
     try {
       const jobId = `job_${Date.now()}_${Math.random().toString(36).substring(7)}`;
       const noteId = `temp_${Date.now()}`;
@@ -1063,6 +1442,22 @@ export default function NotesScreen() {
     // 100 MB Limit check natively in mobile app
     if (asset.size && asset.size > 100 * 1024 * 1024) {
       Alert.alert('File Too Large', 'Please select a document smaller than 100 MB.');
+      return;
+    }
+
+    if (!user) {
+      Alert.alert('Authentication Required', 'Please log in to extract documents.');
+      return;
+    }
+
+    try {
+      await deductCredit(user.uid, 3, 'CloudVault Insight Extract');
+    } catch (creditErr: any) {
+      if (creditErr.message === 'INSUFFICIENT_CREDITS' || (profile && profile.credits < 3)) {
+        setShowInsufficientCreditsModal(true);
+        return;
+      }
+      Alert.alert('Credit Deduction Failed', creditErr?.message || 'Could not deduct AI credits.');
       return;
     }
 
@@ -1139,6 +1534,21 @@ export default function NotesScreen() {
     const isImage = (sharedFile.mimeType?.startsWith('image/') ?? false) || /\.(jpg|jpeg|png|webp|heic|heif|bmp)$/i.test(sharedFile.name || '');
 
     if (isImage) {
+      if (!user) {
+        Alert.alert('Authentication Required', 'Please log in to extract handwritten notes.');
+        return;
+      }
+      try {
+        await deductCredit(user.uid, 2, 'Vision Camera OCR');
+      } catch (creditErr: any) {
+        if (creditErr.message === 'INSUFFICIENT_CREDITS' || (profile && profile.credits < 2)) {
+          setShowInsufficientCreditsModal(true);
+          return;
+        }
+        Alert.alert('Credit Deduction Failed', creditErr?.message || 'Could not deduct AI credits.');
+        return;
+      }
+
       setAddMode('camera');
       setAddImage(sharedFile.uri);
       const cleanTitle = cleanRawFilenameToTitle(sharedFile.name || 'Handwritten Note');
@@ -1205,13 +1615,28 @@ export default function NotesScreen() {
         return;
       }
 
+      const activeUser = user || auth.currentUser;
+      if (!activeUser) {
+        Alert.alert('Authentication Required', 'Please log in to extract documents.');
+        return;
+      }
+
+      try {
+        await deductCredit(activeUser.uid, 3, 'CloudVault Insight Extract');
+      } catch (creditErr: any) {
+        if (creditErr.message === 'INSUFFICIENT_CREDITS' || (profile && profile.credits < 3)) {
+          setShowInsufficientCreditsModal(true);
+          return;
+        }
+        Alert.alert('Credit Deduction Failed', creditErr?.message || 'Could not deduct AI credits.');
+        return;
+      }
+
       if (!addTitle.trim() || addTitle === 'Untitled' || addTitle.includes('_')) {
         setAddTitle(cleanRawFilenameToTitle(asset.name));
       }
 
       try {
-        const activeUser = user || auth.currentUser;
-        if (!activeUser) {throw new Error('User not authenticated. Please log in.');}
 
         const storageLimitBytes = calculateStorageLimit(profile);
         const incomingSize = asset.size || 0;
@@ -1343,7 +1768,7 @@ export default function NotesScreen() {
       const activeUser = user || auth.currentUser;
       if (activeUser) {
         cloudSyncPromises.push(
-          createCloudNote(notePayload).catch((cloudErr) => {
+          createCloudNote({ ...notePayload, id: finalId }).catch((cloudErr) => {
             console.warn('Cloud sync error for split note:', cloudErr);
           })
         );
@@ -1405,28 +1830,53 @@ export default function NotesScreen() {
     try {
       const activeUser = user || auth.currentUser;
       if (!activeUser) {throw new Error('User not authenticated. Please log in.');}
-      const jobId = `split_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-      setExtractingFileName(asset.name);
-      setExtractingProgressValue(5);
-      setExtractingProgress('Uploading to AI Engine...');
-      setIsExtractingMulti(true);
-
-      const jobRef = doc(db, 'extraction_jobs', jobId);
-      const unsubProgress = onSnapshot(jobRef, (snap) => {
-        if (!snap.exists()) {return;}
-        const data = snap.data();
-        if (typeof data?.progress === 'number') {
-          setExtractingProgressValue(data.progress);
-        }
-        if (typeof data?.status === 'string') {
-          setExtractingProgress(data.status);
-        }
-      });
 
       const splitCacheKey = `pdf_split_cache_${activeUser.uid}_${asset.name}_${asset.size}`;
       let data = await cacheManager.get<any>(splitCacheKey);
 
       if (!data) {
+        const creditInfo = formatPdfSplitCredits(asset.size || 0);
+        try {
+          await deductCredit(activeUser.uid, creditInfo.credits, `AI Multi-Subject PDF Split (${creditInfo.sizeText})`);
+        } catch (creditErr: any) {
+          if (creditErr.message === 'INSUFFICIENT_CREDITS' || (profile && profile.credits < creditInfo.credits)) {
+            setShowInsufficientCreditsModal(true);
+            return;
+          }
+          Alert.alert('Credit Deduction Failed', creditErr?.message || 'Could not deduct AI credits.');
+          return;
+        }
+
+        const jobId = `split_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+        setExtractingFileName(asset.name);
+        setExtractingProgressValue(5);
+        setExtractingProgress('Uploading to AI Engine...');
+        setIsExtractingMulti(true);
+
+        let resolveFirestoreJob: ((val: any) => void) | null = null;
+        let rejectFirestoreJob: ((err: any) => void) | null = null;
+        const firestorePromise = new Promise<any>((resolve, reject) => {
+          resolveFirestoreJob = resolve;
+          rejectFirestoreJob = reject;
+        });
+
+        const jobRef = doc(db, 'extraction_jobs', jobId);
+        const unsubProgress = onSnapshot(jobRef, (snap) => {
+          if (!snap.exists()) {return;}
+          const sData = snap.data();
+          if (typeof sData?.progress === 'number') {
+            setExtractingProgressValue(sData.progress);
+          }
+          if (typeof sData?.status === 'string') {
+            setExtractingProgress(sData.status);
+          }
+          if (sData?.state === 'Completed' && (sData?.chunks || sData?.splits)) {
+            if (resolveFirestoreJob) {resolveFirestoreJob(sData);}
+          } else if (sData?.state === 'Failed') {
+            if (rejectFirestoreJob) {rejectFirestoreJob(new Error(sData?.status || 'AI extraction failed on server.'));}
+          }
+        });
+
         const safeUri = await prepareFileForUpload(asset.uri, asset.name);
         const formData = new FormData();
         formData.append('pdf', {
@@ -1446,40 +1896,46 @@ export default function NotesScreen() {
         const headers: Record<string, string> = {};
         if (token) {headers.Authorization = `Bearer ${token}`;}
 
-        let response: Response;
-        try {
-          response = await fetch(`${apiUrl}/api/extract/advanced/pdf-split`, {
-            method: 'POST',
-            headers,
-            body: formData,
-            signal: controller.signal,
-          });
-        } catch (fetchErr: any) {
-          if (fetchErr.name === 'AbortError' || fetchErr.message?.includes('aborted')) {
-            throw new Error('The extraction took too long and timed out. Please try a smaller PDF.');
+        const httpPromise = fetch(`${apiUrl}/api/extract/advanced/pdf-split`, {
+          method: 'POST',
+          headers,
+          body: formData,
+          signal: controller.signal,
+        }).then(async (response) => {
+          const resText = await response.text();
+          if (!response.ok) {
+            let errMsg = 'AI PDF Extraction failed.';
+            try {
+              const errData = JSON.parse(resText);
+              errMsg = errData.detail || errMsg;
+            } catch {
+              errMsg = `${errMsg} ${resText.slice(0, 150)}`;
+            }
+            throw new Error(errMsg);
           }
-          throw fetchErr;
+          try {
+            return JSON.parse(resText);
+          } catch {
+            throw new Error(`JSON Parse error: ${resText.slice(0, 150)}`);
+          }
+        });
+
+        try {
+          data = await Promise.race([httpPromise, firestorePromise]);
+        } catch (raceErr: any) {
+          if (controller.signal.aborted) {
+            throw raceErr;
+          }
+          console.warn('[Notes Tracker Mobile] HTTP connection dropped. Awaiting persistent Firestore channel...', raceErr);
+          setExtractingProgress('Reconnecting... waiting for completion via cloud channel...');
+          const fsFallbackResult = await Promise.race([
+            firestorePromise,
+            new Promise((_, reject) => setTimeout(() => reject(new Error('Extraction timed out after connection drop.')), 300_000)),
+          ]);
+          data = fsFallbackResult;
         } finally {
           clearTimeout(timeoutId);
           unsubProgress();
-        }
-
-        const resText = await response.text();
-        if (!response.ok) {
-          let errMsg = 'AI PDF Extraction failed.';
-          try {
-            const errData = JSON.parse(resText);
-            errMsg = errData.detail || errMsg;
-          } catch {
-            errMsg = `${errMsg} ${resText.slice(0, 150)}`;
-          }
-          throw new Error(errMsg);
-        }
-
-        try {
-          data = JSON.parse(resText);
-        } catch {
-          throw new Error(`JSON Parse error: ${resText.slice(0, 150)}`);
         }
 
         if (data && ((data.chunks && Object.keys(data.chunks).length > 0) || (data.splits && data.splits.length > 0))) {
@@ -1498,7 +1954,29 @@ export default function NotesScreen() {
       setExtractingProgress('');
       setExtractingProgressValue(0);
     }
-  }, [addTitle, user, allSubjects.core, allSubjects.optional, processAndSaveSplits]);
+  }, [addTitle, user, allSubjects.core, allSubjects.optional, processAndSaveSplits, profile, navigation]);
+
+  const handlePickSplitPdf = async () => {
+    try {
+      const res = await DocumentPicker.pick({
+        type: [types.pdf],
+        copyTo: 'cachesDirectory',
+      });
+      if (res && res.length > 0) {
+        const file = res[0];
+        setPdfSplitFile({
+          uri: file.fileCopyUri || file.uri,
+          name: file.name || 'document.pdf',
+          size: file.size || 0,
+          mimeType: file.type || 'application/pdf',
+        });
+      }
+    } catch (err) {
+      if (!DocumentPicker.isCancel(err)) {
+        Alert.alert('Error', 'Failed to pick PDF document.');
+      }
+    }
+  };
 
   useEffect(() => {
     if (route?.params?.sharedFile) {
@@ -1584,6 +2062,18 @@ export default function NotesScreen() {
       let data = await cacheManager.get<any>(splitCacheKey);
 
       if (!data) {
+        const creditInfo = formatPdfSplitCredits(asset.size || 0);
+        try {
+          await deductCredit(user.uid, creditInfo.credits, `AI Multi-Subject PDF Split (${creditInfo.sizeText})`);
+        } catch (creditErr: any) {
+          if (creditErr.message === 'INSUFFICIENT_CREDITS' || (profile && profile.credits < creditInfo.credits)) {
+            setShowInsufficientCreditsModal(true);
+            return;
+          }
+          Alert.alert('Credit Deduction Failed', creditErr?.message || 'Could not deduct AI credits.');
+          return;
+        }
+
         const safeUri = await prepareFileForUpload(asset.uri, asset.name);
         const formData = new FormData();
         formData.append('pdf', {
@@ -1608,40 +2098,70 @@ export default function NotesScreen() {
           headers.Authorization = `Bearer ${token}`;
         }
 
-        let response: Response;
-        try {
-          response = await fetch(`${apiUrl}/api/extract/advanced/pdf-split`, {
-            method: 'POST',
-            headers,
-            body: formData,
-            signal: controller.signal,
-          });
-        } catch (fetchErr: any) {
-          if (fetchErr.name === 'AbortError' || fetchErr.message?.includes('aborted')) {
-            throw new Error('The extraction took too long and timed out. Please try a smaller PDF.');
+        let resolveFirestoreJob: ((val: any) => void) | null = null;
+        let rejectFirestoreJob: ((err: any) => void) | null = null;
+        const firestorePromise = new Promise<any>((resolve, reject) => {
+          resolveFirestoreJob = resolve;
+          rejectFirestoreJob = reject;
+        });
+
+        // Update the progress listener to also resolve the completion payload
+        const unsubSplitProgress = onSnapshot(jobRef, (snap) => {
+          if (!snap.exists()) {return;}
+          const sData = snap.data();
+          if (typeof sData?.progress === 'number') {
+            setExtractingProgressValue(sData.progress);
           }
-          throw fetchErr;
+          if (typeof sData?.status === 'string') {
+            setExtractingProgress(sData.status);
+          }
+          if (sData?.state === 'Completed' && (sData?.chunks || sData?.splits)) {
+            if (resolveFirestoreJob) {resolveFirestoreJob(sData);}
+          } else if (sData?.state === 'Failed') {
+            if (rejectFirestoreJob) {rejectFirestoreJob(new Error(sData?.status || 'AI extraction failed on server.'));}
+          }
+        });
+
+        const httpPromise = fetch(`${apiUrl}/api/extract/advanced/pdf-split`, {
+          method: 'POST',
+          headers,
+          body: formData,
+          signal: controller.signal,
+        }).then(async (response) => {
+          const resText = await response.text();
+          if (!response.ok) {
+            let errMsg = 'AI PDF Extraction failed.';
+            try {
+              const errData = JSON.parse(resText);
+              errMsg = errData.detail || errMsg;
+            } catch (e) {
+              errMsg = `${errMsg} ${resText.slice(0, 150)}`;
+            }
+            throw new Error(errMsg);
+          }
+          try {
+            return JSON.parse(resText);
+          } catch (e) {
+            throw new Error(`JSON Parse error: ${resText.slice(0, 150)}`);
+          }
+        });
+
+        try {
+          data = await Promise.race([httpPromise, firestorePromise]);
+        } catch (raceErr: any) {
+          if (controller.signal.aborted) {
+            throw raceErr;
+          }
+          console.warn('[Notes Tracker Mobile] HTTP connection dropped. Awaiting persistent Firestore channel...', raceErr);
+          setExtractingProgress('Reconnecting... waiting for completion via cloud channel...');
+          const fsFallbackResult = await Promise.race([
+            firestorePromise,
+            new Promise((_, reject) => setTimeout(() => reject(new Error('Extraction timed out after connection drop.')), 300_000)),
+          ]);
+          data = fsFallbackResult;
         } finally {
           clearTimeout(timeoutId);
-          unsubProgress();
-        }
-
-        const resText = await response.text();
-        if (!response.ok) {
-          let errMsg = 'AI PDF Extraction failed.';
-          try {
-            const errData = JSON.parse(resText);
-            errMsg = errData.detail || errMsg;
-          } catch (e) {
-            errMsg = `${errMsg} ${resText.slice(0, 150)}`;
-          }
-          throw new Error(errMsg);
-        }
-
-        try {
-          data = JSON.parse(resText);
-        } catch (e) {
-          throw new Error(`JSON Parse error: ${resText.slice(0, 150)}`);
+          unsubSplitProgress();
         }
 
         if (data && ((data.chunks && Object.keys(data.chunks).length > 0) || (data.splits && data.splits.length > 0))) {
@@ -1667,6 +2187,21 @@ export default function NotesScreen() {
       Alert.alert('Enter a topic', 'Please type a topic to generate notes for.');
       return;
     }
+    if (!user) {
+      Alert.alert('Authentication Required', 'Please log in to generate topic notes.');
+      return;
+    }
+    try {
+      await deductCredit(user.uid, 2, 'LangChain RAG Topic Notes');
+    } catch (creditErr: any) {
+      if (creditErr.message === 'INSUFFICIENT_CREDITS' || (profile && profile.credits < 2)) {
+        setShowInsufficientCreditsModal(true);
+        return;
+      }
+      Alert.alert('Credit Deduction Failed', creditErr?.message || 'Could not deduct AI credits.');
+      return;
+    }
+
     setIsExtracting(true);
     try {
       const { text, title } = await notesGenerate(addTopic.trim());
@@ -1697,13 +2232,17 @@ export default function NotesScreen() {
     const targetSubject = normalizeSubject(addSubject || activeSubject || 'Polity');
     const finalTitle = addTitle.trim() || deriveAiNoteTitleFromContent(addContent, targetSubject || 'Study Note');
     if (!finalTitle) {return;}
+    let trimmedContent = addContent.trim();
+    if (trimmedContent.length > 900000) {
+      trimmedContent = trimmedContent.substring(0, 900000);
+    }
     const tags = addTags
       .split(',')
       .map((t) => t.trim())
       .filter(Boolean);
     const notePayload = {
       title: finalTitle,
-      content: addContent.trim(),
+      content: trimmedContent,
       subject: targetSubject,
       tags: tags.length > 0 ? tags : [targetSubject],
       isStarred: false,
@@ -1725,75 +2264,123 @@ export default function NotesScreen() {
   const s = styles(colors);
 
   return (
-    <View style={[s.safeArea, { paddingTop: insets.top }]}>
+    <View style={[s.safeArea, { backgroundColor: '#FFFFFF' }]}>
+      {/* Pristine White Canvas with Ethereal Luminous Blue Ambient Lighting */}
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        <LinearGradient
+          colors={['#FFFFFF', '#F8FAFC', '#F0F9FF', '#FFFFFF']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+        {/* Soft Luminous Blue Refraction Orbs */}
+        <View style={{ position: 'absolute', top: -40, left: -30, width: 320, height: 320, borderRadius: 160, backgroundColor: '#38BDF8', opacity: 0.12 }} />
+        <View style={{ position: 'absolute', top: 200, right: -50, width: 340, height: 340, borderRadius: 170, backgroundColor: '#60A5FA', opacity: 0.10 }} />
+        <View style={{ position: 'absolute', top: 520, left: -50, width: 300, height: 300, borderRadius: 150, backgroundColor: '#0284C7', opacity: 0.08 }} />
+        <View style={{ position: 'absolute', bottom: -40, right: -30, width: 340, height: 340, borderRadius: 170, backgroundColor: '#38BDF8', opacity: 0.12 }} />
+        <BlurView
+          style={StyleSheet.absoluteFill}
+          blurType="light"
+          blurAmount={Platform.OS === 'ios' ? 25 : 20}
+          reducedTransparencyFallbackColor="#FFFFFF"
+        />
+      </View>
+      <View style={{ flex: 1, paddingTop: insets.top }}>
+        <StatusBar translucent={true} backgroundColor="transparent" barStyle="dark-content" />
 
-      {/* Header */}
+      {/* Top Navigation Bar / Header */}
       <View style={s.header}>
-        {(Platform.OS !== 'ios' || !!activeSubject) && (
-          <TouchableOpacity
-            onPress={() => {
-              if (activeSubject) {
+        <View style={s.headerLeft}>
+          {!!activeSubject && (
+            <TouchableOpacity
+              onPress={() => {
                 setActiveSubject(null);
-              } else {
-                if (navigation?.canGoBack && navigation.canGoBack()) {
-                  navigation.goBack();
-                } else {
-                  navigation.navigate('Tabs');
-                }
-              }
-            }}
-            style={s.backBtn}
-            hitSlop={8}
-          >
-            <Feather name="arrow-left" size={20} color={'#1e293b'} />
-          </TouchableOpacity>
-        )}
-        <Text style={s.headerTitle} numberOfLines={1}>
-          {activeSubject ?? 'Notes Tracker'}
-        </Text>
-        {!activeSubject ? (
-          <TouchableOpacity
-            style={s.extractPdfBtn}
-            onPress={extractPdfMultiSubject}
-            hitSlop={4}
-          >
-            {isExtractingMulti ? (
-              <ActivityIndicator color="#fff" size="small" />
+              }}
+              style={s.backBtn}
+              hitSlop={8}
+            >
+              <Feather name="arrow-left" size={20} color="#0F172A" />
+            </TouchableOpacity>
+          )}
+          <View>
+            <Text style={s.headerTitle} numberOfLines={1}>
+              {activeSubject ?? 'Notes'}
+            </Text>
+            {activeSubject ? (
+              <Text style={s.headerSubtitle}>
+                {activeNotes.length} {activeNotes.length === 1 ? 'note' : 'notes'}
+              </Text>
             ) : (
-              <>
-                <Feather name="file-text" size={14} color="#fff" />
-                <Text style={s.extractPdfBtnText}>Split PDF</Text>
-              </>
+              <Text style={s.headerSubtitle}>
+                {trackerNotes.length} {trackerNotes.length === 1 ? 'note' : 'notes'} across {allSubjects.core.length + (allSubjects.optional.length ? allSubjects.optional.length : 0)} folders
+              </Text>
             )}
-          </TouchableOpacity>
-        ) : (
-          <TouchableOpacity
-            style={s.addFab}
-            onPress={() => setShowAddModal(true)}
-            hitSlop={4}
-          >
-            <Feather name="plus" size={18} color="#fff" />
-          </TouchableOpacity>
-        )}
+          </View>
+        </View>
+
+        <View style={s.headerRight}>
+          {!activeSubject ? (
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => {
+                Haptics.selectionAsync();
+                setShowPdfSplitModal(true);
+                setPdfSplitFile(null);
+              }}
+              style={s.headerActionBtn}
+            >
+              <Feather name="upload-cloud" size={15} color="#FFFFFF" />
+              <Text style={s.headerActionBtnText}>Extract PDF</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={s.addFab}
+              onPress={() => {
+                Haptics.selectionAsync();
+                setShowAddModal(true);
+              }}
+              hitSlop={4}
+              activeOpacity={0.85}
+            >
+              <LinearGradient
+                colors={['#0284C7', '#0369A1']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+              <Feather name="plus" size={19} color="#FFFFFF" />
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
 
-      {/* Cloud sync banner */}
-
       {!activeSubject && (
-        <View style={s.searchRow}>
-          <Feather name="search" size={16} color={colors.mutedForeground} style={s.searchIcon} />
+        <View style={s.glassSearchRow}>
+          <BlurView
+            style={StyleSheet.absoluteFill}
+            blurType="light"
+            blurAmount={20}
+            reducedTransparencyFallbackColor="#FFFFFF"
+          />
+          <LinearGradient
+            colors={['rgba(255, 255, 255, 0.95)', 'rgba(224, 242, 254, 0.60)']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <Feather name="search" size={17} color="#0284C7" style={s.searchIcon} />
           <TextInput
             ref={searchInputRef}
-            style={s.searchInput}
-            placeholder="Search subjects, topics or #tags..."
-            placeholderTextColor={colors.mutedForeground}
+            style={s.glassSearchInput}
+            placeholder="Search all notes, topics or tags..."
+            placeholderTextColor="rgba(100, 116, 139, 0.65)"
             value={searchQuery}
             onChangeText={setSearchQuery}
             returnKeyType="search"
           />
           {searchQuery.length > 0 && (
             <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={8}>
-              <Feather name="x" size={16} color={colors.mutedForeground} />
+              <Feather name="x-circle" size={16} color="#64748B" />
             </TouchableOpacity>
           )}
         </View>
@@ -1834,17 +2421,42 @@ export default function NotesScreen() {
 
       {activeSubject && (
         <View style={s.sortRow}>
-          {(['newest', 'az', 'starred'] as SortOption[]).map((opt) => (
-            <TouchableOpacity
-              key={opt}
-              style={[s.sortChip, sortOption === opt && s.sortChipActive]}
-              onPress={() => setSortOption(opt)}
-            >
-              <Text style={[s.sortChipText, sortOption === opt && s.sortChipTextActive]}>
-                {opt === 'newest' ? 'Newest' : opt === 'az' ? 'A–Z' : 'Starred'}
-              </Text>
-            </TouchableOpacity>
-          ))}
+          {([
+            { key: 'newest', label: 'Newest', icon: 'clock' },
+            { key: 'az', label: 'A–Z', icon: 'align-left' },
+            { key: 'starred', label: 'Starred', icon: 'star' },
+          ] as const).map((opt) => {
+            const isActive = sortOption === opt.key;
+            return (
+              <TouchableOpacity
+                key={opt.key}
+                style={[s.sortChip, isActive && s.sortChipActive]}
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  setSortOption(opt.key);
+                }}
+                activeOpacity={0.8}
+              >
+                {isActive && (
+                  <LinearGradient
+                    colors={['#0284C7', '#0369A1']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                )}
+                <Feather
+                  name={opt.icon as any}
+                  size={12.5}
+                  color={isActive ? '#FFFFFF' : '#64748B'}
+                  style={{ marginRight: 6 }}
+                />
+                <Text style={[s.sortChipText, isActive && s.sortChipTextActive]}>
+                  {opt.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
       )}
 
@@ -1870,6 +2482,9 @@ export default function NotesScreen() {
                   onDelete={() => confirmDelete(note)}
                   pendingUpdatesCount={(noteUpdatesMap[note.id] ?? []).length}
                   onSeeUpdates={() => openUpdatesModal(note)}
+                  isSelected={selectedNotes.includes(note.id)}
+                  isSelectionMode={selectedNotes.length > 0}
+                  onToggleSelect={() => toggleNoteSelection(note.id)}
                 />
               ))
             )}
@@ -1893,72 +2508,94 @@ export default function NotesScreen() {
                   onDelete={() => confirmDelete(note)}
                   pendingUpdatesCount={(noteUpdatesMap[note.id] ?? []).length}
                   onSeeUpdates={() => openUpdatesModal(note)}
+                  isSelected={selectedNotes.includes(note.id)}
+                  isSelectionMode={selectedNotes.length > 0}
+                  onToggleSelect={() => toggleNoteSelection(note.id)}
                 />
               ))
             )}
           </>
         ) : (
           <>
-            <Text style={s.sectionLabel}>Core Studies</Text>
-            <View style={s.grid}>
-              {allSubjects.core.map((subject) => (
-                <SubjectCard
-                  key={subject}
-                  subject={subject}
-                  count={notesForSubject(subject).length}
-                  updatesCount={getSubjectUpdatesCount(subject)}
-                  accent={subjectColor(subject)}
-                  colors={colors}
-                  onPress={async () => {
-                    setActiveSubject(subject);
-                    setSearchQuery('');
-                    if (user?.uid) {
-                      await setDoc(doc(db, 'users', user.uid), {
-                        subjectViewedAt: {
-                          [subject]: Date.now(),
-                        },
-                      }, { merge: true });
-                    }
-                  }}
-                  onLongPress={
-                    customSubjects.includes(subject)
-                      ? () => {
-                        Alert.alert('Remove folder?', `Remove "${subject}"?`, [
-                          { text: 'Cancel', style: 'cancel' },
-                          {
-                            text: 'Remove',
-                            style: 'destructive',
-                            onPress: () => removeCustomSubject(subject),
-                          },
-                        ]);
-                      }
-                      : undefined
-                  }
+            {/* Quick Actions & Overview Bar - Soft Luminous Glass Capsules */}
+            <View style={s.topStatsBar}>
+              <View style={s.glassStatsPill}>
+                <BlurView
+                  style={StyleSheet.absoluteFill}
+                  blurType="light"
+                  blurAmount={20}
+                  reducedTransparencyFallbackColor="#FFFFFF"
                 />
-              ))}
-              <TouchableOpacity
-                style={[s.subjectCard, s.addSubjectCard]}
-                onPress={() => setShowCustomModal(true)}
-              >
-                <View style={[s.subjectIcon, { backgroundColor: colors.muted }]}>
-                  <Feather name="folder-plus" size={18} color={colors.mutedForeground} />
+                <LinearGradient
+                  colors={['rgba(255, 255, 255, 0.95)', 'rgba(224, 242, 254, 0.60)']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <View style={[s.miniIconDot, { backgroundColor: 'rgba(2, 132, 199, 0.12)' }]}>
+                  <Feather name="folder" size={13} color="#0284C7" />
                 </View>
-                <Text style={[s.subjectName, { color: colors.mutedForeground }]}>
-                  Add Folder
+                <Text style={s.glassStatsPillText}>
+                  {allSubjects.core.length + (allSubjects.optional.length ? allSubjects.optional.length : 0)} Folders
                 </Text>
+              </View>
+
+              <View style={s.glassStatsPill}>
+                <BlurView
+                  style={StyleSheet.absoluteFill}
+                  blurType="light"
+                  blurAmount={20}
+                  reducedTransparencyFallbackColor="#FFFFFF"
+                />
+                <LinearGradient
+                  colors={['rgba(255, 255, 255, 0.95)', 'rgba(224, 242, 254, 0.60)']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <View style={[s.miniIconDot, { backgroundColor: 'rgba(2, 132, 199, 0.12)' }]}>
+                  <Feather name="file-text" size={13} color="#0284C7" />
+                </View>
+                <Text style={s.glassStatsPillText}>
+                  {trackerNotes.length} Notes
+                </Text>
+              </View>
+
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  setShowCustomModal(true);
+                }}
+                style={s.glassExtractPdfPill}
+              >
+                <Feather name="folder-plus" size={13} color="#FFFFFF" />
+                <Text style={s.glassExtractPdfPillText}>New Folder</Text>
               </TouchableOpacity>
             </View>
 
-            <Text style={[s.sectionLabel, { marginTop: 24 }]}>Optional Mastery</Text>
-            <View style={s.grid}>
-              {allSubjects.optional.length > 0 ? (
-                allSubjects.optional.map((subject) => (
+            {/* Folders Section - Bento Grid */}
+            <View style={s.sectionHeaderRow}>
+              <View>
+                <Text style={s.sectionTitle}>Folders</Text>
+                <Text style={s.sectionSubtitle}>Tap a folder to browse and study notes</Text>
+              </View>
+            </View>
+
+            {/* Core Folders 2-Column Bento Grid */}
+            <View style={s.bentoGrid}>
+              {allSubjects.core.map((subject) => {
+                const count = notesForSubject(subject).length;
+                const updatesCount = getSubjectUpdatesCount(subject);
+                const accent = subjectColor(subject);
+
+                return (
                   <SubjectCard
                     key={subject}
                     subject={subject}
-                    count={notesForSubject(subject).length}
-                    updatesCount={getSubjectUpdatesCount(subject)}
-                    accent={subjectColor(subject)}
+                    count={count}
+                    updatesCount={updatesCount}
+                    accent={accent}
                     colors={colors}
                     onPress={async () => {
                       setActiveSubject(subject);
@@ -1971,31 +2608,111 @@ export default function NotesScreen() {
                         }, { merge: true });
                       }
                     }}
-                    onLongPress={() => {
-                      Alert.alert('Remove optional subject?', `Remove "${subject}"?`, [
-                        { text: 'Cancel', style: 'cancel' },
-                        {
-                          text: 'Remove',
-                          style: 'destructive',
-                          onPress: () => setOptionalSubject(null),
-                        },
-                      ]);
-                    }}
+                    onLongPress={
+                      customSubjects.includes(subject)
+                        ? () => {
+                          Alert.alert('Remove folder?', `Remove "${subject}"?`, [
+                            { text: 'Cancel', style: 'cancel' },
+                            {
+                              text: 'Remove',
+                              style: 'destructive',
+                              onPress: () => removeCustomSubject(subject),
+                            },
+                          ]);
+                        }
+                        : undefined
+                    }
                   />
-                ))
-              ) : null}
+                );
+              })}
+            </View>
+
+            {/* Optional Subject Section */}
+            <View style={[s.sectionHeaderRow, { marginTop: 28 }]}>
+              <View>
+                <Text style={s.sectionTitle}>Optional</Text>
+                <Text style={s.sectionSubtitle}>UPSC Optional Paper I & II</Text>
+              </View>
               <TouchableOpacity
-                style={[s.subjectCard, s.addSubjectCard]}
+                activeOpacity={0.7}
                 onPress={() => setShowOptionalModal(true)}
+                style={s.sectionAddBtn}
               >
-                <View style={[s.subjectIcon, { backgroundColor: colors.muted }]}>
-                  <Feather name="plus-circle" size={18} color={colors.mutedForeground} />
-                </View>
-                <Text style={[s.subjectName, { color: colors.mutedForeground }]}>
-                  {optionalSubject ? 'Change Optional' : 'Set Optional'}
-                </Text>
+                <Feather name="edit-3" size={13} color={colors.primary} />
+                <Text style={s.sectionAddBtnText}>{optionalSubject ? 'Change' : 'Configure'}</Text>
               </TouchableOpacity>
             </View>
+
+            {allSubjects.optional.length > 0 ? (
+              <View style={s.bentoGrid}>
+                {allSubjects.optional.map((subject) => {
+                  const count = notesForSubject(subject).length;
+                  const updatesCount = getSubjectUpdatesCount(subject);
+                  const accent = subjectColor(subject);
+
+                  return (
+                    <SubjectCard
+                      key={subject}
+                      subject={subject}
+                      count={count}
+                      updatesCount={updatesCount}
+                      accent={accent}
+                      colors={colors}
+                      onPress={async () => {
+                        setActiveSubject(subject);
+                        setSearchQuery('');
+                        if (user?.uid) {
+                          await setDoc(doc(db, 'users', user.uid), {
+                            subjectViewedAt: {
+                              [subject]: Date.now(),
+                            },
+                          }, { merge: true });
+                        }
+                      }}
+                      onLongPress={() => {
+                        Alert.alert('Remove optional subject?', `Remove "${subject}"?`, [
+                          { text: 'Cancel', style: 'cancel' },
+                          {
+                            text: 'Remove',
+                            style: 'destructive',
+                            onPress: () => setOptionalSubject(null),
+                          },
+                        ]);
+                      }}
+                    />
+                  );
+                })}
+              </View>
+            ) : (
+              <Pressable
+                onPress={() => setShowOptionalModal(true)}
+                style={({ pressed }) => [
+                  s.configureOptionalCard,
+                  pressed && { opacity: 0.8 },
+                ]}
+              >
+                <BlurView
+                  style={StyleSheet.absoluteFill}
+                  blurType="light"
+                  blurAmount={20}
+                  reducedTransparencyFallbackColor="#FFFFFF"
+                />
+                <LinearGradient
+                  colors={['rgba(255, 255, 255, 0.95)', 'rgba(224, 242, 254, 0.60)']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <View style={s.configureOptionalIconWrap}>
+                  <Feather name="book-open" size={20} color="#0284C7" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.configureOptionalTitle}>Configure Optional Paper</Text>
+                  <Text style={s.configureOptionalSub}>Choose your UPSC optional subjects to organize notes</Text>
+                </View>
+                <Feather name="chevron-right" size={16} color="#0284C7" />
+              </Pressable>
+            )}
 
             <View style={{ height: 80 }} />
           </>
@@ -2092,7 +2809,7 @@ export default function NotesScreen() {
 
               {addMode === 'camera' && (
                 <View style={s.sourceBlock}>
-                  <Text style={[s.sourceHint, { color: colors.mutedForeground }]}>
+                  <Text style={[s.sourceHint, { color: '#475569' }]}>
                     Capture your handwritten notes — AI will extract the text automatically.
                   </Text>
                   {addImage && (
@@ -2110,8 +2827,8 @@ export default function NotesScreen() {
                         alignItems: 'center',
                         gap: 4,
                       }}>
-                        <Feather name="zap" size={11} color="#FFFFFF" />
-                        <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>AI OCR Source</Text>
+                        <Feather name="zap" size={11} color="#0F172A" />
+                        <Text style={{ color: '#0F172A', fontSize: 11, fontWeight: '700' }}>AI OCR Source</Text>
                       </View>
                       <TouchableOpacity style={s.removeImgBtn} onPress={() => setAddImage(null)}>
                         <Feather name="x-circle" size={20} color="#fff" />
@@ -2141,7 +2858,7 @@ export default function NotesScreen() {
 
               {addMode === 'url' && (
                 <View style={s.sourceBlock}>
-                  <Text style={[s.sourceHint, { color: colors.mutedForeground }]}>
+                  <Text style={[s.sourceHint, { color: '#475569' }]}>
                     Paste any article or website URL — AI will extract and structure the content.
                   </Text>
                   <View style={s.urlRow}>
@@ -2169,7 +2886,7 @@ export default function NotesScreen() {
                     </TouchableOpacity>
                   </View>
                   {isExtracting && (
-                    <Text style={[s.extractingText, { color: colors.mutedForeground, marginTop: 8 }]}>
+                    <Text style={[s.extractingText, { color: '#475569', marginTop: 8 }]}>
                       Extracting content from URL…
                     </Text>
                   )}
@@ -2178,7 +2895,7 @@ export default function NotesScreen() {
 
               {addMode === 'pdf' && (
                 <View style={s.sourceBlock}>
-                  <Text style={[s.sourceHint, { color: colors.mutedForeground }]}>
+                  <Text style={[s.sourceHint, { color: '#475569' }]}>
                     Upload a PDF or Word document — AI will convert it into clean study notes.
                   </Text>
                   {!isExtracting && (
@@ -2197,7 +2914,7 @@ export default function NotesScreen() {
 
               {addMode === 'generate' && (
                 <View style={s.sourceBlock}>
-                  <Text style={[s.sourceHint, { color: colors.mutedForeground }]}>
+                  <Text style={[s.sourceHint, { color: '#475569' }]}>
                     Enter any UPSC topic — AI will generate comprehensive study notes instantly.
                   </Text>
                   <View style={s.urlRow}>
@@ -2223,7 +2940,7 @@ export default function NotesScreen() {
                     </TouchableOpacity>
                   </View>
                   {isExtracting && (
-                    <Text style={[s.extractingText, { color: colors.mutedForeground, marginTop: 8 }]}>
+                    <Text style={[s.extractingText, { color: '#475569', marginTop: 8 }]}>
                       Generating notes with AI…
                     </Text>
                   )}
@@ -2235,7 +2952,7 @@ export default function NotesScreen() {
               {/* Subject Selector */}
               <View style={s.fieldLabelRow}>
                 <Text style={s.fieldLabel}>Subject *</Text>
-                <Text style={{ fontSize: 12, color: colors.mutedForeground, fontFamily: 'Inter_500Medium' }}>
+                <Text style={{ fontSize: 12, color: '#475569', fontFamily: 'Inter_500Medium' }}>
                   Target: <Text style={{ color: subjectColor(addSubject), fontWeight: '700' }}>{addSubject}</Text>
                 </Text>
               </View>
@@ -2390,7 +3107,7 @@ export default function NotesScreen() {
                   <Text style={{ fontSize: 14, fontFamily: 'Inter_700Bold', color: '#4F46E5', textAlign: 'center' }}>
                     Reading Handwritten Text & Content...
                   </Text>
-                  <Text style={{ fontSize: 12, fontFamily: 'Inter_400Regular', color: '#64748B', textAlign: 'center', paddingHorizontal: 16 }}>
+                  <Text style={{ fontSize: 12, fontFamily: 'Inter_400Regular', color: '#475569', textAlign: 'center', paddingHorizontal: 16 }}>
                     AI engine is extracting text from your shared image. Extracted notes will appear here automatically.
                   </Text>
                 </View>
@@ -2442,7 +3159,7 @@ export default function NotesScreen() {
                             gap: 6,
                             paddingVertical: 8,
                             borderRadius: 8,
-                            shadowColor: '#000',
+                            shadowColor: '#0F172A',
                             shadowOffset: { width: 0, height: 2 },
                             shadowOpacity: 0.25,
                             shadowRadius: 3.84,
@@ -2530,7 +3247,7 @@ export default function NotesScreen() {
               >
                 {isExtracting ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
-                    <ActivityIndicator size="small" color="#FFFFFF" />
+                    <ActivityIndicator size="small" color="#0F172A" />
                     <Text style={s.saveBtnText}>AI Extracting Content ({Math.round(singlePipelineProgress)}%)... Please wait</Text>
                   </View>
                 ) : (
@@ -2548,17 +3265,138 @@ export default function NotesScreen() {
           style={{ flex: 1 }}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <SafeAreaView style={[s.modal, { backgroundColor: '#f8fafc' }]}>
+          {/* Pristine Ambient White & Blue Refraction Canvas */}
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFFFF' }]}>
+            <View style={StyleSheet.absoluteFill} pointerEvents="none">
+              <LinearGradient
+                colors={['#FFFFFF', '#F0F9FF', '#E0F2FE', '#BAE6FD', '#F0F9FF']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 0.6, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+              {/* Soft Luminous Blue Refraction Orbs */}
+              <View style={{ position: 'absolute', top: -40, right: -30, width: 360, height: 360, borderRadius: 180, backgroundColor: '#38BDF8', opacity: 0.22 }} />
+              <View style={{ position: 'absolute', top: 260, left: -50, width: 340, height: 340, borderRadius: 170, backgroundColor: '#60A5FA', opacity: 0.18 }} />
+              <View style={{ position: 'absolute', top: 580, right: -40, width: 320, height: 320, borderRadius: 160, backgroundColor: '#38BDF8', opacity: 0.16 }} />
+              <View style={{ position: 'absolute', bottom: -40, left: -30, width: 360, height: 360, borderRadius: 180, backgroundColor: '#0284C7', opacity: 0.14 }} />
+              <BlurView
+                style={StyleSheet.absoluteFill}
+                blurType="light"
+                blurAmount={Platform.OS === 'ios' ? 30 : 20}
+                reducedTransparencyFallbackColor="#FFFFFF"
+              />
+            </View>
+          </View>
+
+          <SafeAreaView style={{ flex: 1 }}>
             {viewingNote && (
               <>
-                <View style={s.modalHeader}>
+                {/* Frosted Glass Top Navigation Bar */}
+                <View style={s.viewModalNavBar}>
+                  {/* Left: Close Button */}
+                  <TouchableOpacity
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      setShowViewModal(false);
+                      setIsEditing(false);
+                    }}
+                    hitSlop={8}
+                    style={s.viewModalNavBtn}
+                    activeOpacity={0.8}
+                  >
+                    <Feather name="x" size={19} color="#0F172A" />
+                  </TouchableOpacity>
+
+                  {/* Center: Frosted Folder Badge */}
+                  <View style={s.viewModalSubjectPill}>
+                    <View style={s.viewModalSubjectDot} />
+                    <Text style={s.viewModalSubjectText}>{viewingNote.subject}</Text>
+                  </View>
+
+                  {/* Right: Actions Cluster */}
+                  <View style={s.viewModalNavActions}>
+                    <TouchableOpacity
+                      onPress={() => {
+                        Haptics.impactAsync();
+                        toggleStar(viewingNote);
+                      }}
+                      hitSlop={6}
+                      style={s.viewModalNavBtn}
+                      activeOpacity={0.8}
+                    >
+                      <Feather
+                        name="star"
+                        size={16}
+                        color={viewingNote.isStarred ? '#F59E0B' : '#64748B'}
+                      />
+                    </TouchableOpacity>
+
+                    {isEditing ? (
+                      <TouchableOpacity
+                        onPress={saveEdit}
+                        hitSlop={6}
+                        style={[s.viewModalNavBtn, s.viewModalSaveBtn]}
+                        activeOpacity={0.8}
+                      >
+                        <Feather name="check" size={16} color="#FFFFFF" />
+                      </TouchableOpacity>
+                    ) : (
+                      <TouchableOpacity
+                        onPress={() => {
+                          Haptics.selectionAsync();
+                          setIsEditing(true);
+                        }}
+                        hitSlop={6}
+                        style={s.viewModalNavBtn}
+                        activeOpacity={0.8}
+                      >
+                        <Feather name="edit-2" size={15} color="#64748B" />
+                      </TouchableOpacity>
+                    )}
+
+                    <TouchableOpacity
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        Share.share({
+                          title: viewingNote.title,
+                          message: `${viewingNote.title}\n\n${viewingNote.content}`,
+                        });
+                      }}
+                      hitSlop={6}
+                      style={s.viewModalNavBtn}
+                      activeOpacity={0.8}
+                    >
+                      <Feather name="share-2" size={15} color="#64748B" />
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      onPress={() => {
+                        Haptics.impactAsync();
+                        confirmDelete(viewingNote);
+                      }}
+                      hitSlop={6}
+                      style={[s.viewModalNavBtn, s.viewModalDeleteBtn]}
+                      activeOpacity={0.8}
+                    >
+                      <Feather name="trash-2" size={15} color="#EF4444" />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                <ScrollView
+                  contentContainerStyle={s.modalScroll}
+                  showsVerticalScrollIndicator={false}
+                >
+                  {/* Hero Header: Title & Meta */}
                   {isEditing ? (
-                    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <View style={s.editTitleContainer}>
                       <TextInput
-                        style={[s.modalTitleInput, { color: '#1e293b', flex: 1 }]}
+                        style={s.editTitleInput}
                         value={editTitle}
                         onChangeText={setEditTitle}
-                        placeholder="Title"
+                        placeholder="Note title..."
+                        placeholderTextColor="#94A3B8"
+                        multiline
                       />
                       {editContent.trim().length > 0 && (
                         <TouchableOpacity
@@ -2571,105 +3409,119 @@ export default function NotesScreen() {
                             }
                           }}
                         >
-                          <Feather name="zap" size={11} color="#4f46e5" />
+                          <Feather name="zap" size={11} color="#0284C7" />
+                          <Text style={s.autoTitleBtnText}>AI Title</Text>
                         </TouchableOpacity>
                       )}
                     </View>
                   ) : (
-                    <Text style={[s.modalTitle, { color: '#1e293b', flex: 1 }]} numberOfLines={2}>
-                      {formatNoteTitle(viewingNote.title)}
-                    </Text>
+                    <View style={s.heroTitleBlock}>
+                      <Text style={s.heroNoteTitle}>
+                        {formatNoteTitle(viewingNote.title)}
+                      </Text>
+
+                      <View style={s.heroMetaRow}>
+                        <View style={s.heroMetaItem}>
+                          <Feather name="calendar" size={13} color="#64748B" />
+                          <Text style={s.heroMetaText}>
+                            {new Date(viewingNote.createdAt).toLocaleDateString('en-IN', {
+                              day: 'numeric',
+                              month: 'short',
+                              year: 'numeric',
+                            })}
+                          </Text>
+                        </View>
+                        <View style={s.heroMetaDot} />
+                        <View style={s.heroMetaItem}>
+                          <Feather name="clock" size={12.5} color="#64748B" />
+                          <Text style={s.heroMetaText}>
+                            {Math.max(1, Math.ceil((viewingNote.content || '').split(/\s+/).length / 180))} min read
+                          </Text>
+                        </View>
+                        {viewingNote.fileUrl ? (
+                          <TouchableOpacity
+                            activeOpacity={0.7}
+                            style={s.externalLinkBtn}
+                            onPress={() => Linking.openURL(viewingNote.fileUrl!)}
+                          >
+                            <Feather name="file" size={11.5} color="#0284C7" />
+                            <Text style={s.externalLinkBtnText}>Native PDF</Text>
+                          </TouchableOpacity>
+                        ) : null}
+                        {(viewingNote.sourceUrl || (viewingNote.type === 'url' && viewingNote.sourceUrl)) ? (
+                          <TouchableOpacity
+                            activeOpacity={0.7}
+                            style={s.externalLinkBtn}
+                            onPress={() => Linking.openURL(viewingNote.sourceUrl!)}
+                          >
+                            <Feather name="globe" size={11.5} color="#0284C7" />
+                            <Text style={s.externalLinkBtnText}>Source URL</Text>
+                          </TouchableOpacity>
+                        ) : null}
+                      </View>
+                      <View style={s.heroDivider} />
+                    </View>
                   )}
-                  <View style={s.modalHeaderActions}>
-                    <TouchableOpacity onPress={() => toggleStar(viewingNote)} hitSlop={8} style={{ marginRight: 12 }}>
-                      <Feather
-                        name="star"
-                        size={20}
-                        color={viewingNote.isStarred ? '#F59E0B' : colors.mutedForeground}
-                      />
-                    </TouchableOpacity>
-                    {isEditing ? (
-                      <TouchableOpacity onPress={saveEdit} hitSlop={8} style={{ marginRight: 12 }}>
-                        <Feather name="check" size={20} color={'#4f46e5'} />
-                      </TouchableOpacity>
-                    ) : (
-                      <TouchableOpacity onPress={() => setIsEditing(true)} hitSlop={8} style={{ marginRight: 12 }}>
-                        <Feather name="edit-2" size={18} color={colors.mutedForeground} />
-                      </TouchableOpacity>
-                    )}
-                    <TouchableOpacity onPress={() => confirmDelete(viewingNote)} hitSlop={8} style={{ marginRight: 12 }}>
-                      <Feather name="trash-2" size={18} color="#EF4444" />
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={() => { setShowViewModal(false); setIsEditing(false); }} hitSlop={8}>
-                      <Feather name="x" size={22} color={'#1e293b'} />
-                    </TouchableOpacity>
-                  </View>
-                </View>
 
-                <View style={[s.noteMeta, { borderBottomColor: '#e2e8f0' }]}>
-                  <View style={[s.subjectPill, { backgroundColor: subjectColor(viewingNote.subject) + '22' }]}>
-                    <Text style={[s.subjectPillText, { color: subjectColor(viewingNote.subject) }]}>
-                      {viewingNote.subject}
-                    </Text>
-                  </View>
-                  <Text style={[s.noteDate, { color: colors.mutedForeground }]}>
-                    {new Date(viewingNote.createdAt).toLocaleDateString('en-IN', {
-                      day: 'numeric',
-                      month: 'short',
-                      year: 'numeric',
-                    })}
-                  </Text>
-                </View>
+                  {viewingNote.isExtracting && viewingNote.jobId ? (
+                    <View style={{ marginBottom: 16 }}>
+                      <ExtractionProgress jobId={viewingNote.jobId} colors={colors} />
+                    </View>
+                  ) : null}
 
-                <ScrollView contentContainerStyle={s.modalScroll}>
                   {isEditing ? (
-                    <>
+                    <View style={s.editContentCard}>
                       <TextInput
-                        style={[s.fieldInput, s.fieldTextarea, { color: '#1e293b', borderColor: '#e2e8f0' }]}
+                        style={[s.fieldInput, s.fieldTextarea, { color: '#0F172A', borderColor: 'rgba(226, 232, 240, 0.8)' }]}
                         value={editContent}
                         onChangeText={setEditContent}
                         multiline
                         textAlignVertical="top"
-                        placeholder="Note content..."
-                        placeholderTextColor={colors.mutedForeground}
+                        placeholder="Write note in markdown..."
+                        placeholderTextColor="#94A3B8"
                       />
                       <Text style={s.fieldLabel}>Tags</Text>
                       <TextInput
-                        style={[s.fieldInput, { color: '#1e293b', borderColor: '#e2e8f0' }]}
+                        style={[s.fieldInput, { color: '#0F172A', borderColor: 'rgba(226, 232, 240, 0.8)' }]}
                         value={editTags}
                         onChangeText={setEditTags}
-                        placeholder="tag1, tag2"
-                        placeholderTextColor={colors.mutedForeground}
+                        placeholder="e.g. prelims, gs2, judiciary"
+                        placeholderTextColor="#94A3B8"
                         autoCapitalize="none"
                       />
-                    </>
+                    </View>
                   ) : (
                     <>
-                      {viewingNote.imageUri && (
-                        <Image
-                          source={{ uri: viewingNote.imageUri }}
-                          style={s.viewImage}
-                          resizeMode="cover"
-                        />
-                      )}
-                      {viewingNote.content ? (
-                        <Markdown style={buildMarkdownStyles(colors)}>
-                          {getMarkdownContent(viewingNote.content)}
-                        </Markdown>
-                      ) : (
-                        <Text style={[s.noteContent, { color: colors.mutedForeground, fontStyle: 'italic' }]}>
-                          No text content.
-                        </Text>
-                      )}
-                      {viewingNote.tags.length > 0 && (
-                        <View style={s.tagRow}>
-                          {viewingNote.tags.map((tag) => (
-                            <View key={tag} style={[s.tag, { backgroundColor: colors.muted }]}>
-                              <Text style={[s.tagText, { color: colors.mutedForeground }]}>#{tag}</Text>
-                            </View>
-                          ))}
-                        </View>
-                      )}
+                      {/* Seamless Luxury Editorial Reading Flow */}
+                      <View style={s.readingFlowContainer}>
+                        {viewingNote.imageUri && (
+                          <View style={s.viewImageWrap}>
+                            <Image
+                              source={{ uri: viewingNote.imageUri }}
+                              style={s.viewImage}
+                              resizeMode="cover"
+                            />
+                          </View>
+                        )}
+                        {viewingNote.content ? (
+                          <Markdown style={buildMarkdownStyles(colors)}>
+                            {getMarkdownContent(viewingNote.content)}
+                          </Markdown>
+                        ) : (
+                          <Text style={[s.noteContent, { color: '#64748B', fontStyle: 'italic' }]}>
+                            No text content.
+                          </Text>
+                        )}
+                        {viewingNote.tags.length > 0 && (
+                          <View style={s.tagRow}>
+                            {viewingNote.tags.map((tag) => (
+                              <View key={tag} style={s.frostedTag}>
+                                <Text style={s.frostedTagText}>#{tag}</Text>
+                              </View>
+                            ))}
+                          </View>
+                        )}
+                      </View>
 
                       {/* Merged Sources Permanent Section */}
                       {viewingNote.mergedSources && viewingNote.mergedSources.length > 0 && (
@@ -2761,6 +3613,119 @@ export default function NotesScreen() {
                           })}
                         </View>
                       )}
+
+                      {/* Synchronized Updates Section Inside Viewer (Parity with Website) */}
+                      {(() => {
+                        const viewingUpdates = viewingNote ? (noteUpdatesMap[viewingNote.id] || []) : [];
+                        if (!viewingNote.hasUpdates || viewingUpdates.length === 0) return null;
+
+                        return (
+                          <View style={s.inDrawerUpdatesContainer}>
+                            <View style={s.inDrawerUpdatesHeader}>
+                              <Feather name="bell" size={16} color="#F97316" style={{ marginRight: 8 }} />
+                              <Text style={s.inDrawerUpdatesTitle}>
+                                GLOBAL SYNCHRONIZED UPDATES • {viewingUpdates.length} NEW
+                              </Text>
+                            </View>
+
+                            {viewingUpdates.map((update, idx) => {
+                              const updateKey = `viewing-${update.id || idx}`;
+                              const isExpanded = !!expandedViewingUpdates[updateKey];
+                              const isVault = (update as any).type === 'vault' ||
+                                (update.source || '').toLowerCase().includes('raw notes') ||
+                                (update.source || '').toLowerCase().includes('vault') ||
+                                (update.title || '').toLowerCase().includes('[personal vault]');
+
+                              return (
+                                <View
+                                  key={idx}
+                                  style={[
+                                    s.inDrawerUpdateCard,
+                                    { borderColor: isVault ? '#DDD6FE' : '#FFEDD5', backgroundColor: '#FFFFFF' }
+                                  ]}
+                                >
+                                  <View style={[s.inDrawerUpdateIndicator, { backgroundColor: isVault ? '#8B5CF6' : '#F97316' }]} />
+                                  <View style={s.inDrawerUpdateHeaderRow}>
+                                    <View style={{ flex: 1, paddingRight: 8 }}>
+                                      <View style={[s.inDrawerBadge, { backgroundColor: isVault ? '#F3E8FF' : '#D1FAE5' }]}>
+                                        <Text style={[s.inDrawerBadgeText, { color: isVault ? '#7E22CE' : '#047857' }]}>
+                                          {isVault ? 'RAW NOTES' : 'GLOBAL NEWS'}
+                                        </Text>
+                                      </View>
+                                      <Text style={s.inDrawerUpdateTitleText}>{update.title}</Text>
+                                    </View>
+                                    <View style={s.inDrawerDateBadge}>
+                                      <Text style={s.inDrawerDateText}>
+                                        {new Date(update.created_at).toLocaleDateString('en-IN', {
+                                          day: 'numeric',
+                                          month: 'short',
+                                        })}
+                                      </Text>
+                                    </View>
+                                  </View>
+
+                                  <View style={s.inDrawerContentBox}>
+                                    <Markdown style={buildMarkdownStyles(colors)}>
+                                      {getMarkdownContent(
+                                        isExpanded
+                                          ? (update.content || update.excerpt || '')
+                                          : ((update.excerpt || '').length > 220 ? (update.excerpt || '').substring(0, 220) + '...' : (update.excerpt || ''))
+                                      )}
+                                    </Markdown>
+                                  </View>
+
+                                  {update.id && (
+                                    <TouchableOpacity
+                                      onPress={() => setExpandedViewingUpdates(prev => ({ ...prev, [updateKey]: !isExpanded }))}
+                                      style={s.inDrawerExpandBtn}
+                                    >
+                                      <Text style={s.inDrawerExpandText}>
+                                        {isExpanded ? 'Show Less' : 'Read Full Content'}
+                                      </Text>
+                                    </TouchableOpacity>
+                                  )}
+
+                                  <View style={s.inDrawerSourceRow}>
+                                    <Text style={s.inDrawerSourceText}>
+                                      SOURCE: {update.source || 'Global Database'}
+                                    </Text>
+                                  </View>
+                                </View>
+                              );
+                            })}
+
+                            <View style={s.inDrawerActionsFooter}>
+                              <View style={s.inDrawerCostBox}>
+                                <Text style={s.inDrawerCostLabel}>ACTION COST</Text>
+                                <Text style={s.inDrawerCostVal}>0.5 AI Credits</Text>
+                              </View>
+                              <View style={s.inDrawerBtnRow}>
+                                <TouchableOpacity
+                                  style={s.inDrawerIgnoreBtn}
+                                  onPress={() => handleIgnoreAllUpdates(viewingNote)}
+                                  disabled={updatesLoading}
+                                >
+                                  <Text style={s.inDrawerIgnoreText}>Ignore All</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                  style={[s.inDrawerMergeBtn, updatesLoading && { opacity: 0.6 }]}
+                                  onPress={() => handleMergeAllUpdates(viewingNote)}
+                                  disabled={updatesLoading}
+                                >
+                                  {updatesLoading ? (
+                                    <ActivityIndicator size="small" color="#0F172A" />
+                                  ) : (
+                                    <>
+                                      <Feather name="zap" size={14} color="#0F172A" style={{ marginRight: 6 }} />
+                                      <Text style={s.inDrawerMergeText}>Summarize & Merge</Text>
+                                    </>
+                                  )}
+                                </TouchableOpacity>
+                              </View>
+                            </View>
+                          </View>
+                        );
+                      })()}
                     </>
                   )}
                 </ScrollView>
@@ -2779,7 +3744,7 @@ export default function NotesScreen() {
               <Feather name="x" size={22} color={'#1e293b'} />
             </TouchableOpacity>
           </View>
-          <Text style={[s.modalSubtitle, { color: colors.mutedForeground }]}>
+          <Text style={[s.modalSubtitle, { color: '#475569' }]}>
             One optional subject can be tracked at a time.
           </Text>
           <ScrollView contentContainerStyle={s.modalScroll}>
@@ -2852,7 +3817,7 @@ export default function NotesScreen() {
               </Text>
               {updatesModalNote && (
                 <Text
-                  style={{ fontSize: 12, fontFamily: 'Inter_400Regular', color: colors.mutedForeground, marginTop: 4 }}
+                  style={{ fontSize: 12, fontFamily: 'Inter_400Regular', color: '#475569', marginTop: 4 }}
                   numberOfLines={1}
                 >
                   {updatesModalNote.title}
@@ -2872,7 +3837,7 @@ export default function NotesScreen() {
             {pendingUpdatesForModal.length === 0 ? (
               <View style={s.emptyBox}>
                 <Feather name="check-circle" size={32} color="#10B981" />
-                <Text style={[s.emptyText, { color: colors.mutedForeground }]}>
+                <Text style={[s.emptyText, { color: '#475569' }]}>
                   All updates processed
                 </Text>
               </View>
@@ -2885,7 +3850,7 @@ export default function NotesScreen() {
                   <View style={s.updateItemHeader}>
                     <View style={s.updateDot} />
                     <Text style={[s.updateTitle, { color: '#1e293b' }]}>{update.title}</Text>
-                    <Text style={[s.updateDate, { color: colors.mutedForeground }]}>
+                    <Text style={[s.updateDate, { color: '#475569' }]}>
                       {new Date(update.created_at).toLocaleDateString('en-IN', {
                         day: 'numeric',
                         month: 'short',
@@ -2918,7 +3883,7 @@ export default function NotesScreen() {
                       onPress={() => updatesModalNote && handleIgnoreUpdate(update, updatesModalNote)}
                       disabled={updatesLoading}
                     >
-                      <Text style={[s.updateActionText, { color: colors.mutedForeground }]}>Ignore</Text>
+                      <Text style={[s.updateActionText, { color: '#475569' }]}>Ignore</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -2936,29 +3901,41 @@ export default function NotesScreen() {
 
           {/* AI Merge Footer - Mirrored from Web App */}
           {pendingUpdatesForModal.length > 0 && updatesModalNote && (
-            <View style={[s.modalFooter, { borderTopColor: '#e2e8f0', flexDirection: 'row', gap: 12, paddingBottom: insets.bottom || 20 }]}>
-              <TouchableOpacity
-                style={[s.ignoreAllBtn, { backgroundColor: colors.muted, borderColor: '#e2e8f0' }]}
-                onPress={() => handleIgnoreAllUpdates(updatesModalNote)}
-                disabled={updatesLoading}
-              >
-                <Text style={[s.ignoreAllBtnText, { color: '#1e293b' }]}>Ignore All</Text>
-              </TouchableOpacity>
+            <View style={[s.modalFooter, { borderTopColor: '#e2e8f0', flexDirection: 'column', gap: 10, paddingBottom: insets.bottom || 20 }]}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                <View>
+                  <Text style={{ fontSize: 9, fontWeight: '900', color: '#475569', letterSpacing: 0.8, textTransform: 'uppercase' }}>
+                    Action Cost
+                  </Text>
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#EA580C', backgroundColor: '#FFF7ED', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: '#FFEDD5', alignSelf: 'flex-start', marginTop: 2 }}>
+                    0.5 AI Credits
+                  </Text>
+                </View>
+                <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+                  <TouchableOpacity
+                    style={[s.ignoreAllBtn, { backgroundColor: colors.muted, borderColor: '#e2e8f0' }]}
+                    onPress={() => handleIgnoreAllUpdates(updatesModalNote)}
+                    disabled={updatesLoading}
+                  >
+                    <Text style={[s.ignoreAllBtnText, { color: '#1e293b' }]}>Ignore All</Text>
+                  </TouchableOpacity>
 
-              <TouchableOpacity
-                style={[s.mergeAllBtn, updatesLoading && { opacity: 0.6 }]}
-                onPress={() => handleMergeAllUpdates(updatesModalNote)}
-                disabled={updatesLoading}
-              >
-                {updatesLoading ? (
-                  <ActivityIndicator size="small" color="#fff" />
-                ) : (
-                  <>
-                    <Feather name="zap" size={16} color="#fff" />
-                    <Text style={s.mergeAllBtnText}>AI Summarize & Merge</Text>
-                  </>
-                )}
-              </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[s.mergeAllBtn, updatesLoading && { opacity: 0.6 }]}
+                    onPress={() => handleMergeAllUpdates(updatesModalNote)}
+                    disabled={updatesLoading}
+                  >
+                    {updatesLoading ? (
+                      <ActivityIndicator size="small" color="#fff" />
+                    ) : (
+                      <>
+                        <Feather name="zap" size={16} color="#fff" />
+                        <Text style={s.mergeAllBtnText}>AI Summarize & Merge</Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              </View>
             </View>
           )}
         </SafeAreaView>
@@ -3009,6 +3986,155 @@ export default function NotesScreen() {
         </SafeAreaView>
       </Modal>
 
+      {/* ─── AI MULTI-SUBJECT PDF EXTRACT / SPLIT MODAL (Parity with Website) ─── */}
+      <Modal
+        visible={showPdfSplitModal}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => {
+          setShowPdfSplitModal(false);
+          setPdfSplitFile(null);
+        }}
+      >
+        <SafeAreaView style={[s.modal, { backgroundColor: '#f8fafc' }]}>
+          <View style={s.modalHeader}>
+            <Text style={[s.modalTitle, { color: '#1e293b' }]}>AI Multi-Subject PDF Extract</Text>
+            <TouchableOpacity
+              onPress={() => {
+                setShowPdfSplitModal(false);
+                setPdfSplitFile(null);
+              }}
+              hitSlop={8}
+            >
+              <Feather name="x" size={22} color="#1e293b" />
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView style={s.modalScroll} contentContainerStyle={{ paddingBottom: 40 }}>
+            <Text style={{ fontSize: 13, color: '#64748b', lineHeight: 20, marginBottom: 16 }}>
+              Upload a comprehensive PDF. The AI will analyze the contents, chunk the data, and automatically map everything into Core Subjects as individual notes.
+            </Text>
+
+            {/* Optimization Tip */}
+            <View style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              backgroundColor: '#fdf4ed',
+              borderWidth: 1,
+              borderColor: '#fed7aa',
+              paddingHorizontal: 12,
+              paddingVertical: 8,
+              borderRadius: 10,
+              marginBottom: 16,
+            }}>
+              <Feather name="zap" size={14} color="#f97316" />
+              <Text style={{ fontSize: 11, color: '#8b5a2b', flex: 1, fontWeight: '500' }}>
+                <Text style={{ fontWeight: '700' }}>Optimization Tip:</Text> Compress your PDF before uploading to conserve credits.
+              </Text>
+            </View>
+
+            {/* File Pick Area */}
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={handlePickSplitPdf}
+              style={{
+                borderWidth: 2,
+                borderStyle: 'dashed',
+                borderColor: '#cbd5e1',
+                borderRadius: 16,
+      shadowColor: '#0F172A',
+      shadowOffset: { width: 0, height: 12 },
+      shadowOpacity: 0.08,
+      shadowRadius: 24,
+      elevation: 8,
+                backgroundColor: '#ffffff',
+                padding: 24,
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginBottom: 20,
+              }}
+            >
+              {pdfSplitFile ? (
+                (() => {
+                  const mb = pdfSplitFile.size / (1024 * 1024);
+                  const isMB = mb >= 1.0;
+                  const sizeText = isMB ? `${mb.toFixed(1)} MB` : `${Math.round(pdfSplitFile.size / 1024)} KB`;
+                  const credits = isMB ? Math.max(1, Math.round(mb)) : 1;
+                  return (
+                    <View style={{ alignItems: 'center' }}>
+                      <Feather name="file-text" size={40} color="#f97316" style={{ marginBottom: 8 }} />
+                      <Text style={{ fontSize: 14, fontWeight: '700', color: '#1e293b', textAlign: 'center' }} numberOfLines={1}>
+                        {pdfSplitFile.name}
+                      </Text>
+                      <View style={{
+                        marginTop: 10,
+                        backgroundColor: '#fdf4ed',
+                        borderWidth: 1,
+                        borderColor: '#fed7aa',
+                        paddingHorizontal: 12,
+                        paddingVertical: 4,
+                        borderRadius: 20,
+                      }}>
+                        <Text style={{ fontSize: 11, fontWeight: '800', color: '#f97316' }}>
+                          {sizeText} · {credits} Credit{credits > 1 ? 's' : ''} Required
+                        </Text>
+                      </View>
+                    </View>
+                  );
+                })()
+              ) : (
+                <View style={{ alignItems: 'center' }}>
+                  <Feather name="upload-cloud" size={40} color="#64748b" style={{ marginBottom: 8 }} />
+                  <Text style={{ fontSize: 13, fontWeight: '600', color: '#475569', textAlign: 'center' }}>
+                    Tap to select PDF Document
+                  </Text>
+                  <Text style={{ fontSize: 11, color: '#94a3b8', marginTop: 4 }}>
+                    1 Credit per MB (minimum 1 Credit)
+                  </Text>
+                </View>
+              )}
+            </TouchableOpacity>
+
+            {/* Run Button */}
+            <TouchableOpacity
+              activeOpacity={0.85}
+              disabled={!pdfSplitFile || isExtractingMulti}
+              onPress={() => {
+                if (pdfSplitFile) {
+                  setShowPdfSplitModal(false);
+                  handleProcessSharedSplitPdf(pdfSplitFile);
+                }
+              }}
+              style={[
+                s.saveBtn,
+                (!pdfSplitFile || isExtractingMulti) && s.saveBtnDisabled,
+                { backgroundColor: '#f97316' },
+              ]}
+            >
+              {isExtractingMulti ? (
+                <ActivityIndicator size="small" color="#ffffff" />
+              ) : (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Feather name="file-text" size={16} color="#ffffff" />
+                  <Text style={s.saveBtnText}>
+                    {pdfSplitFile
+                      ? (() => {
+                          const mb = pdfSplitFile.size / (1024 * 1024);
+                          const isMB = mb >= 1.0;
+                          const sizeText = isMB ? `${mb.toFixed(1)} MB` : `${Math.round(pdfSplitFile.size / 1024)} KB`;
+                          const credits = isMB ? Math.max(1, Math.round(mb)) : 1;
+                          return `Run AI PDF Split Engine (${credits} Credit${credits > 1 ? 's' : ''} for ${sizeText})`;
+                        })()
+                      : 'Select a PDF Document'}
+                  </Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
+
       {/* Multi-Subject PDF Split Result Modal */}
       <Modal
         visible={!!splitResultModal && splitResultModal.notes.length > 0}
@@ -3030,7 +4156,7 @@ export default function NotesScreen() {
             <Text style={[s.splitModalTitle, { color: colors.foreground }]}>
               Notes Organized!
             </Text>
-            <Text style={[s.splitModalSubtitle, { color: colors.mutedForeground }]}>
+            <Text style={[s.splitModalSubtitle, { color: '#475569' }]}>
               Your document was analyzed and automatically organized into {splitResultModal?.notes.length} subject {splitResultModal?.notes.length === 1 ? 'folder' : 'folders'}:
             </Text>
 
@@ -3084,7 +4210,7 @@ export default function NotesScreen() {
                     </Text>
 
                     {item.snippet ? (
-                      <Text style={[s.splitModalItemSnippet, { color: colors.mutedForeground }]} numberOfLines={2}>
+                      <Text style={[s.splitModalItemSnippet, { color: '#475569' }]} numberOfLines={2}>
                         {item.snippet}
                       </Text>
                     ) : null}
@@ -3114,7 +4240,7 @@ export default function NotesScreen() {
                     <Text style={s.splitModalPrimaryText}>
                       Open {splitResultModal.notes[0].subject} Notes
                     </Text>
-                    <Feather name="arrow-right" size={16} color="#FFFFFF" />
+                    <Feather name="arrow-right" size={16} color="#0F172A" />
                   </LinearGradient>
                 </TouchableOpacity>
               )}
@@ -3128,7 +4254,7 @@ export default function NotesScreen() {
                   setSplitResultModal(null);
                 }}
               >
-                <Text style={[s.splitModalSecondaryText, { color: colors.mutedForeground }]}>
+                <Text style={[s.splitModalSecondaryText, { color: '#475569' }]}>
                   View All Subjects
                 </Text>
               </TouchableOpacity>
@@ -3136,8 +4262,194 @@ export default function NotesScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* ─── CELEBRATORY MERGE SUCCESS MODAL (Exact Parity with Website) ─── */}
+      <Modal
+        visible={!!mergeSuccessData}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setMergeSuccessData(null)}
+      >
+        <TouchableOpacity
+          style={s.mergeSuccessOverlay}
+          activeOpacity={1}
+          onPress={() => setMergeSuccessData(null)}
+        >
+          <TouchableOpacity
+            style={[s.mergeSuccessCard, { backgroundColor: colors.background, borderColor: colors.border }]}
+            activeOpacity={1}
+            onPress={(e) => e.stopPropagation()}
+          >
+            {/* Green Header */}
+            <LinearGradient
+              colors={['#10B981', '#059669']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={s.mergeSuccessHeader}
+            >
+              <View style={s.mergeSuccessHeaderRow}>
+                <View style={s.mergeSuccessIconWrap}>
+                  <Feather name="check" size={22} color="#0F172A" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.mergeSuccessBadgeText}>AI MERGE COMPLETE</Text>
+                  <Text style={s.mergeSuccessTitleText} numberOfLines={1}>
+                    {mergeSuccessData?.noteTitle}
+                  </Text>
+                </View>
+              </View>
+              <Text style={s.mergeSuccessSubtext}>
+                {mergeSuccessData?.mergedItems.length} source{mergeSuccessData?.mergedItems.length !== 1 ? 's' : ''} successfully synthesized into your note.
+              </Text>
+            </LinearGradient>
+
+            {/* Merged Items List */}
+            <View style={s.mergeSuccessBody}>
+              <Text style={[s.mergeSuccessSectionTitle, { color: '#475569' }]}>
+                SOURCES INTEGRATED
+              </Text>
+              <ScrollView style={s.mergeSuccessScroll} showsVerticalScrollIndicator={false}>
+                {mergeSuccessData?.mergedItems.map((item, i) => (
+                  <View
+                    key={i}
+                    style={[s.mergeSuccessItemCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+                  >
+                    <View style={s.mergeSuccessNumberBadge}>
+                      <Text style={s.mergeSuccessNumberText}>{i + 1}</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[s.mergeSuccessItemTitle, { color: colors.foreground }]} numberOfLines={1}>
+                        {item.title}
+                      </Text>
+                      <Text style={[s.mergeSuccessItemMeta, { color: '#475569' }]}>
+                        {item.source} · {item.date}
+                      </Text>
+                    </View>
+                  </View>
+                ))}
+              </ScrollView>
+
+              <TouchableOpacity
+                style={s.mergeSuccessDoneBtn}
+                onPress={() => setMergeSuccessData(null)}
+              >
+                <Text style={s.mergeSuccessDoneBtnText}>DONE</Text>
+              </TouchableOpacity>
+            </View>
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* ─── FLOATING BULK ACTIONS BAR (Parity with Website) ─── */}
+      {selectedNotes.length > 0 && (
+        <View style={s.bulkActionBar}>
+          <View style={s.bulkCountWrap}>
+            <View style={s.bulkCountBadge}>
+              <Text style={s.bulkCountBadgeText}>{selectedNotes.length}</Text>
+            </View>
+            <Text style={s.bulkCountLabel}>SELECTED</Text>
+          </View>
+          <View style={s.bulkDivider} />
+          <View style={s.bulkBtnRow}>
+            <TouchableOpacity
+              onPress={() => handleBulkAction('delete')}
+              disabled={isBulkProcessing}
+              style={s.bulkBtn}
+              hitSlop={8}
+            >
+              <Feather name="trash-2" size={18} color="#EF4444" />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => handleBulkAction('disable')}
+              disabled={isBulkProcessing}
+              style={s.bulkBtn}
+              hitSlop={8}
+            >
+              <Feather name="eye-off" size={18} color="#F97316" />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => handleBulkAction('star')}
+              disabled={isBulkProcessing}
+              style={s.bulkBtn}
+              hitSlop={8}
+            >
+              <Feather name="star" size={18} color="#F59E0B" />
+            </TouchableOpacity>
+          </View>
+          <View style={s.bulkDivider} />
+          <TouchableOpacity onPress={() => setSelectedNotes([])} style={s.bulkBtn} hitSlop={8}>
+            <Feather name="x" size={18} color="#0F172A" />
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* ─── INSUFFICIENT AI CREDITS MODAL (Parity with Website) ─── */}
+      <Modal
+        visible={showInsufficientCreditsModal}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setShowInsufficientCreditsModal(false)}
+      >
+        <View style={s.insufficientCreditsOverlay}>
+          <View style={s.insufficientCreditsCard}>
+            <View style={s.insufficientHeaderRow}>
+              <Feather name="alert-circle" size={20} color="#F87171" />
+              <Text style={s.insufficientTitle}>Insufficient AI Credits</Text>
+            </View>
+            <Text style={s.insufficientBody}>
+              Your AI credits balance is too low to continue.
+            </Text>
+            <View style={s.insufficientBtnRow}>
+              <TouchableOpacity
+                style={s.insufficientDismissBtn}
+                activeOpacity={0.8}
+                onPress={() => setShowInsufficientCreditsModal(false)}
+              >
+                <Text style={s.insufficientDismissText}>Dismiss</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={s.insufficientPurchaseBtn}
+                activeOpacity={0.8}
+                onPress={() => {
+                  setShowInsufficientCreditsModal(false);
+                  navigation.navigate('Upgrade' as any);
+                }}
+              >
+                <Text style={s.insufficientPurchaseText}>Purchase Credits</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+      </View>
     </View>
   );
+}
+
+function getSubjectIconName(subject: string): string {
+  const s = subject.toLowerCase();
+  if (s.includes('polity') || s.includes('constitution')) return 'shield';
+  if (s.includes('history')) return 'clock';
+  if (s.includes('geo')) return 'map-pin';
+  if (s.includes('economy') || s.includes('economics')) return 'trending-up';
+  if (s.includes('env') || s.includes('ecology')) return 'feather';
+  if (s.includes('art') || s.includes('culture')) return 'award';
+  if (s.includes('science') || s.includes('tech')) return 'cpu';
+  return 'folder';
+}
+
+function getSubjectCoverColors(subject: string, defaultAccent: string): [string, string] {
+  const s = subject.toLowerCase();
+  if (s.includes('polity')) return ['#4338CA', '#312E81'];
+  if (s.includes('history')) return ['#0284C7', '#0369A1'];
+  if (s.includes('geo')) return ['#0D9488', '#0F766E'];
+  if (s.includes('economy')) return ['#D97706', '#B45309'];
+  if (s.includes('env')) return ['#059669', '#047857'];
+  if (s.includes('art') || s.includes('culture')) return ['#BE185D', '#9D174D'];
+  if (s.includes('science') || s.includes('tech')) return ['#7C3AED', '#6D28D9'];
+  return [defaultAccent || '#4F46E5', '#3730A3'];
 }
 
 function SubjectCard({
@@ -3154,33 +4466,89 @@ function SubjectCard({
   updatesCount?: number;
   accent: string;
   colors: ReturnType<typeof useColors>;
+  isLast?: boolean;
   onPress: () => void;
   onLongPress?: () => void;
 }) {
   const s = styles(colors);
+  const iconName = getSubjectIconName(subject);
+  const blueGradient = getSubjectBlueGradient(subject);
+
   return (
     <Pressable
-      style={({ pressed }) => [s.subjectCard, { opacity: pressed ? 0.8 : 1 }]}
       onPress={onPress}
       onLongPress={onLongPress}
+      style={({ pressed }) => [
+        s.subjectCard,
+        pressed && { transform: [{ scale: 0.97 }], opacity: 0.92 },
+      ]}
     >
-      <View style={[s.subjectIcon, { backgroundColor: accent + '22' }]}>
-        <Feather name="book-open" size={18} color={accent} />
-      </View>
-      <Text style={[s.subjectName, { color: '#1e293b' }]} numberOfLines={2}>
-        {subject}
-      </Text>
-      <Text style={[s.subjectCount, { color: accent }]}>
-        {count} {count === 1 ? 'note' : 'notes'}
-      </Text>
-      {count > 0 && (
-        <View style={[s.subjectDot, { backgroundColor: accent }]} />
-      )}
-      {updatesCount > 0 && (
-        <View style={{ position: 'absolute', top: 12, right: 12, backgroundColor: '#fdf4ed', borderColor: '#f97316' + '30', borderWidth: 1, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 10 }}>
-          <Text style={{ fontSize: 10, fontWeight: 'bold', color: '#f97316' }}>{updatesCount}</Text>
+      <BlurView
+        style={StyleSheet.absoluteFill}
+        blurType="light"
+        blurAmount={30}
+        reducedTransparencyFallbackColor="#FFFFFF"
+      />
+      {/* Frosted White to Luminous Azure Glass Gradient */}
+      <LinearGradient
+        colors={blueGradient}
+        locations={[0, 0.35, 0.65, 0.88, 1]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 0.3, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+      {/* Specular Diagonal Glass Sheen Reflection */}
+      <LinearGradient
+        colors={[
+          'rgba(255, 255, 255, 0.60)',
+          'rgba(255, 255, 255, 0.15)',
+          'transparent',
+          'rgba(255, 255, 255, 0.10)',
+        ]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 0.85, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+      {/* Top Specular Rim Catch */}
+      <LinearGradient
+        colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.25)']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1.5 }}
+      />
+
+      <View style={s.subjectCardTop}>
+        <View style={s.subjectIconCapsule}>
+          <Feather name={iconName as any} size={23} color="#0F172A" />
         </View>
-      )}
+
+        {updatesCount > 0 ? (
+          <View style={s.subjectUpdatePill}>
+            <View style={s.subjectPulseDot} />
+            <Text style={s.subjectUpdateText} numberOfLines={1}>
+              {updatesCount} new
+            </Text>
+          </View>
+        ) : (
+          <View style={s.subjectCountPill}>
+            <Text style={s.subjectCountText}>{count}</Text>
+          </View>
+        )}
+      </View>
+
+      <View style={s.subjectCardBody}>
+        <Text style={s.subjectTitle} numberOfLines={2}>
+          {subject}
+        </Text>
+        <View style={s.subjectCardFooter}>
+          <Text style={s.subjectSubText}>
+            {count} {count === 1 ? 'note' : 'notes'}
+          </Text>
+          <View style={s.subjectArrowWrap}>
+            <Feather name="arrow-up-right" size={14} color="#0284C7" />
+          </View>
+        </View>
+      </View>
     </Pressable>
   );
 }
@@ -3225,6 +4593,9 @@ const NoteCard = React.memo(function NoteCard({
   onDelete,
   pendingUpdatesCount = 0,
   onSeeUpdates,
+  isSelected = false,
+  isSelectionMode = false,
+  onToggleSelect,
 }: {
   note: TrackerNote;
   colors: ReturnType<typeof useColors>;
@@ -3233,6 +4604,9 @@ const NoteCard = React.memo(function NoteCard({
   onDelete: () => void;
   pendingUpdatesCount?: number;
   onSeeUpdates?: () => void;
+  isSelected?: boolean;
+  isSelectionMode?: boolean;
+  onToggleSelect?: () => void;
 }) {
   const s = useMemo(() => styles(colors), [colors]);
   const accent = subjectColor(note.subject);
@@ -3241,37 +4615,113 @@ const NoteCard = React.memo(function NoteCard({
 
   return (
     <Pressable
-      style={({ pressed }) => [s.noteCard, { opacity: pressed ? 0.85 : 1 }]}
-      onPress={onPress}
-      onLongPress={onDelete}
+      style={({ pressed }) => [
+        s.noteCard,
+        isSelected && s.noteCardSelected,
+        pressed && { opacity: 0.94, transform: [{ scale: 0.985 }] },
+      ]}
+      onPress={isSelectionMode ? onToggleSelect : onPress}
+      onLongPress={isSelectionMode ? onToggleSelect : (onToggleSelect || onDelete)}
     >
-      <View style={[s.noteAccentBar, { backgroundColor: accent }]} />
-      <View style={s.noteCardInner}>
+      <BlurView
+        style={StyleSheet.absoluteFill}
+        blurType="light"
+        blurAmount={Platform.OS === 'ios' ? 28 : 20}
+        reducedTransparencyFallbackColor="#FFFFFF"
+      />
+      {/* Pristine Frosted White Glass with subtle Ethereal Cyan Bloom */}
+      <LinearGradient
+        colors={[
+          'rgba(255, 255, 255, 0.97)',
+          'rgba(255, 255, 255, 0.92)',
+          'rgba(240, 249, 255, 0.68)',
+          'rgba(219, 239, 254, 0.55)',
+        ]}
+        locations={[0, 0.45, 0.78, 1]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 0.85, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+      {/* Secondary Luminous Glass Sheen */}
+      <LinearGradient
+        colors={[
+          'rgba(255, 255, 255, 0.55)',
+          'rgba(255, 255, 255, 0.12)',
+          'transparent',
+          'rgba(255, 255, 255, 0.08)',
+        ]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 0.85, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+      {/* Top Specular Rim Catch */}
+      <LinearGradient
+        colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.20)']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1.5 }}
+      />
+      <View style={s.noteCardContent}>
+        {/* Top Header: Floating Outline Icon on Left + Badges & Star on Right */}
         <View style={s.noteCardTop}>
-          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text style={[s.noteTitle, { color: '#1e293b', flexShrink: 1 }]} numberOfLines={1}>
-              {formatNoteTitle(note.title)}
-            </Text>
-            {note.isStaged && (
-              <View style={[s.tag, { backgroundColor: '#FDF4ED' }]}>
-                <Text style={[s.tagText, { color: '#F97316' }]}>Raw Upload</Text>
-              </View>
+          <View style={s.noteIconWrap}>
+            <Feather name="file-text" size={21} color="#0284C7" />
+          </View>
+
+          <View style={s.noteCardTopActions}>
+            {hasUpdates && !note.isStaged && (
+              <TouchableOpacity
+                style={s.updatesPill}
+                onPress={onSeeUpdates}
+                activeOpacity={0.8}
+              >
+                <View style={s.noteUpdatesDot} />
+                <Text style={s.updatesPillText}>
+                  {pendingUpdatesCount} {pendingUpdatesCount > 1 ? 'new updates' : 'new update'}
+                </Text>
+              </TouchableOpacity>
+            )}
+
+            {isSelectionMode ? (
+              <TouchableOpacity
+                onPress={onToggleSelect}
+                hitSlop={8}
+                style={[s.selectionCheckbox, isSelected && s.selectionCheckboxActive]}
+              >
+                {isSelected && <Feather name="check" size={12} color="#FFFFFF" />}
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                onPress={() => {
+                  Haptics.impactAsync();
+                  onStar();
+                }}
+                hitSlop={8}
+                style={s.noteStarBtn}
+                activeOpacity={0.8}
+              >
+                <Feather
+                  name="star"
+                  size={15}
+                  color={note.isStarred ? '#F59E0B' : '#94A3B8'}
+                />
+              </TouchableOpacity>
             )}
           </View>
-          <TouchableOpacity onPress={onStar} hitSlop={8}>
-            <Feather
-              name="star"
-              size={16}
-              color={note.isStarred ? '#F59E0B' : colors.mutedForeground}
-            />
-          </TouchableOpacity>
         </View>
+
+        {/* Title */}
+        <Text style={s.noteTitle} numberOfLines={2}>
+          {formatNoteTitle(note.title)}
+        </Text>
+
+        {/* Snippet */}
         {note.content ? (
-          <Text style={[s.noteSnippet, { color: colors.mutedForeground }]} numberOfLines={2}>
+          <Text style={s.noteSnippet} numberOfLines={2}>
             {getPlainTextSnippet(note.content)}
           </Text>
         ) : note.imageUri ? (
-          <Text style={[s.noteSnippet, { color: colors.mutedForeground, fontStyle: 'italic' }]}>
+          <Text style={[s.noteSnippet, { fontStyle: 'italic' }]}>
             📷 Image attached
           </Text>
         ) : null}
@@ -3280,104 +4730,327 @@ const NoteCard = React.memo(function NoteCard({
           <ExtractionProgress jobId={note.jobId} colors={colors} />
         )}
 
-        <View style={s.noteCardBottom}>
-          {note.tags.slice(0, 3).map((tag) => (
-            <View key={tag} style={[s.tag, { backgroundColor: accent + '18' }]}>
-              <Text style={[s.tagText, { color: accent }]}>#{tag}</Text>
-            </View>
-          ))}
-          <Text style={[s.noteDate, { color: colors.mutedForeground, marginLeft: 'auto' }]}>
-            {new Date(note.createdAt).toLocaleDateString('en-IN', {
-              day: 'numeric',
-              month: 'short',
-            })}
-          </Text>
-        </View>
-
-        {/* Updates footer row */}
-        {!note.isStaged && (
-          <View style={s.noteUpdatesRow}>
-            <View style={s.noteUpdatesBadge}>
-              <View
-                style={[
-                  s.noteUpdatesDot,
-                  { backgroundColor: hasUpdates ? '#10B981' : colors.mutedForeground + '60' },
-                ]}
-              />
-              <Text style={[s.noteUpdatesBadgeText, { color: updateColor }]}>
-                Updates{hasUpdates ? ` (${pendingUpdatesCount})` : ''}
-              </Text>
-            </View>
-            <TouchableOpacity
-              onPress={hasUpdates ? onSeeUpdates : undefined}
-              disabled={!hasUpdates}
-              hitSlop={6}
-            >
-              <Text
-                style={[
-                  s.seeUpdatesText,
-                  { color: updateColor, opacity: hasUpdates ? 1 : 0.45 },
-                ]}
-              >
-                See Updates →
-              </Text>
-            </TouchableOpacity>
+        {/* Bottom Footer: Date & Staged Tag on Left + Signature Frosted Circular Arrow on Right */}
+        <View style={s.noteCardFooter}>
+          <View style={s.noteDateWrap}>
+            <Feather name="calendar" size={12.5} color="#64748B" />
+            <Text style={s.noteDateText}>
+              {new Date(note.createdAt).toLocaleDateString('en-IN', {
+                day: 'numeric',
+                month: 'short',
+              })}
+            </Text>
+            {note.isStaged && (
+              <View style={s.noteRawBadge}>
+                <Text style={s.noteRawBadgeText}>Raw</Text>
+              </View>
+            )}
           </View>
-        )}
 
-        {note.lastSyncedAt ? (
-          <Text style={[s.lastSyncedText, { color: colors.mutedForeground }]}>
-            Last synced:{' '}
-            {new Date(note.lastSyncedAt).toLocaleString('en-IN', {
-              day: 'numeric',
-              month: 'short',
-              hour: '2-digit',
-              minute: '2-digit',
-            })}
-          </Text>
-        ) : null}
+          <View style={s.noteCardArrow}>
+            <Feather name="arrow-up-right" size={14} color="#0284C7" />
+          </View>
+        </View>
       </View>
     </Pressable>
   );
 });
 
+const FONTS = {
+  heading: Platform.select({
+    ios: 'Helvetica Neue',
+    android: 'sans-serif-medium',
+    default: 'System',
+  }),
+  ui: Platform.select({
+    ios: 'Helvetica Neue',
+    android: 'sans-serif',
+    default: 'System',
+  }),
+};
+
 function styles(colors: ReturnType<typeof useColors>) {
   return StyleSheet.create({
-    safeArea: { flex: 1, backgroundColor: '#f8fafc' },
+    safeArea: { flex: 1, backgroundColor: 'transparent' },
     header: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingHorizontal: 20,
-      paddingVertical: 14,
+      justifyContent: 'space-between',
+      paddingHorizontal: 22,
+      paddingTop: 12,
+      paddingBottom: 16,
     },
-    backBtn: { marginRight: 12 },
-    headerTitle: {
+    headerLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
       flex: 1,
-      fontSize: 22,
-      fontFamily: 'Inter_700Bold',
-      color: '#1e293b',
     },
-    addFab: {
-      width: 34,
-      height: 34,
-      borderRadius: 17,
-      backgroundColor: '#4f46e5',
+    headerRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    backBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: 'rgba(255, 255, 255, 0.90)',
+      borderWidth: 1.2,
+      borderColor: 'rgba(255, 255, 255, 0.95)',
       alignItems: 'center',
       justifyContent: 'center',
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.06,
+      shadowRadius: 6,
+      marginRight: 6,
+    },
+    headerTitle: {
+      fontSize: 28,
+      fontWeight: '800',
+      fontFamily: FONTS.heading,
+      color: '#0F172A',
+      letterSpacing: -0.6,
+    },
+    headerSubtitle: {
+      fontSize: 13,
+      fontWeight: '500',
+      fontFamily: FONTS.ui,
+      color: '#64748B',
+      marginTop: 2,
+    },
+    glassHeaderActionBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: '#0284C7',
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 22,
+      gap: 6,
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.25,
+      shadowRadius: 10,
+      elevation: 4,
+    },
+    glassHeaderActionBtnText: {
+      fontSize: 12.5,
+      fontWeight: '700',
+      fontFamily: FONTS.ui,
+      color: '#FFFFFF',
+      letterSpacing: -0.2,
+    },
+    headerActionBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: '#0284C7',
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 20,
+      gap: 6,
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.30,
+      shadowRadius: 8,
+      elevation: 4,
+    },
+    headerActionBtnText: {
+      fontSize: 12.5,
+      fontWeight: '700',
+      fontFamily: FONTS.ui,
+      color: '#FFFFFF',
+      letterSpacing: -0.2,
+    },
+    addFab: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      alignItems: 'center',
+      justifyContent: 'center',
+      overflow: 'hidden',
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.35,
+      shadowRadius: 10,
+      elevation: 4,
+    },
+    glassSearchRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginHorizontal: 22,
+      marginBottom: 16,
+      backgroundColor: 'rgba(240, 249, 255, 0.85)',
+      borderWidth: 1,
+      borderColor: 'rgba(186, 230, 253, 0.70)',
+      borderRadius: 22,
+      paddingHorizontal: 16,
+      height: 48,
+      overflow: 'hidden',
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.06,
+      shadowRadius: 10,
+      elevation: 2,
+    },
+    glassSearchInput: {
+      flex: 1,
+      fontSize: 14,
+      fontWeight: '500',
+      fontFamily: FONTS.ui,
+      color: '#0F172A',
+    },
+    topStatsBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingHorizontal: 22,
+      marginBottom: 20,
+    },
+    glassStatsPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 7,
+      backgroundColor: 'rgba(240, 249, 255, 0.85)',
+      borderWidth: 1,
+      borderColor: 'rgba(186, 230, 253, 0.70)',
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 22,
+      overflow: 'hidden',
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: 0.06,
+      shadowRadius: 8,
+      elevation: 2,
+    },
+    miniIconDot: {
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    glassStatsPillText: {
+      fontSize: 12,
+      fontWeight: '700',
+      fontFamily: FONTS.ui,
+      color: '#0284C7',
+      letterSpacing: -0.2,
+    },
+    glassExtractPdfPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      marginLeft: 'auto',
+      backgroundColor: '#0284C7',
+      paddingHorizontal: 13,
+      paddingVertical: 7.5,
+      borderRadius: 22,
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.30,
+      shadowRadius: 8,
+      elevation: 3,
+    },
+    glassExtractPdfPillText: {
+      fontSize: 12,
+      fontWeight: '700',
+      fontFamily: FONTS.ui,
+      color: '#FFFFFF',
+      letterSpacing: -0.2,
+    },
+    statsPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: 'rgba(240, 249, 255, 0.85)',
+      borderWidth: 1,
+      borderColor: 'rgba(186, 230, 253, 0.70)',
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 20,
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.05,
+      shadowRadius: 4,
+      elevation: 1,
+    },
+    statsPillText: {
+      fontSize: 12.5,
+      fontWeight: '600',
+      fontFamily: FONTS.ui,
+      color: '#0284C7',
+      letterSpacing: -0.2,
+    },
+    extractPdfActionPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      marginLeft: 'auto',
+      backgroundColor: '#0284C7',
+      paddingHorizontal: 13,
+      paddingVertical: 7,
+      borderRadius: 20,
+    },
+    extractPdfActionPillText: {
+      fontSize: 12.5,
+      fontWeight: '600',
+      fontFamily: FONTS.ui,
+      color: '#FFFFFF',
+      letterSpacing: -0.2,
+    },
+    sectionTitle: {
+      fontSize: 18,
+      fontWeight: '800',
+      fontFamily: FONTS.heading,
+      color: '#0F172A',
+      letterSpacing: -0.3,
+    },
+    sectionSubtitle: {
+      fontSize: 12.5,
+      fontWeight: '500',
+      fontFamily: FONTS.ui,
+      color: '#64748B',
+      marginTop: 2,
+    },
+    sectionHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 14,
+      paddingHorizontal: 22,
+    },
+    sectionAddBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingVertical: 4,
+      paddingHorizontal: 6,
+    },
+    sectionAddBtnText: {
+      color: '#0284C7',
+      fontSize: 13,
+      fontWeight: '700',
+      fontFamily: FONTS.ui,
+      letterSpacing: -0.2,
     },
     extractPdfBtn: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: '#f59e0b',
+      backgroundColor: 'rgba(255, 255, 255, 0.12)',
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.25)',
       paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 12,
-      gap: 6,
+      paddingVertical: 6.5,
+      borderRadius: 20,
+      gap: 5,
     },
     extractPdfBtnText: {
-      color: '#fff',
-      fontFamily: 'Inter_700Bold',
-      fontSize: 13,
+      color: '#FFFFFF',
+      fontWeight: '600',
+      fontFamily: FONTS.ui,
+      fontSize: 12,
+      letterSpacing: -0.2,
     },
     multiExtractProgress: {
       marginHorizontal: 20,
@@ -3385,11 +5058,11 @@ function styles(colors: ReturnType<typeof useColors>) {
       padding: 14,
       borderRadius: 14,
       borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.card,
-      shadowColor: '#000',
+      borderColor: 'rgba(255, 255, 255, 0.2)',
+      backgroundColor: 'rgba(255, 255, 255, 0.1)',
+      shadowColor: '#000000',
       shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.06,
+      shadowOpacity: 0.15,
       shadowRadius: 10,
       elevation: 3,
     },
@@ -3407,86 +5080,317 @@ function styles(colors: ReturnType<typeof useColors>) {
     syncBannerText: {
       flex: 1,
       fontSize: 12,
-      fontFamily: 'Inter_500Medium',
+      fontWeight: '500',
+      fontFamily: FONTS.ui,
     },
     searchRow: {
       flexDirection: 'row',
       alignItems: 'center',
       marginHorizontal: 20,
-      marginBottom: 12,
-      backgroundColor: colors.muted,
-      borderRadius: 12,
-      paddingHorizontal: 12,
-      height: 44,
+      marginBottom: 16,
+      backgroundColor: 'rgba(9, 21, 45, 0.55)',
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.15)',
+      borderRadius: 16,
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.18,
+      shadowRadius: 18,
+      elevation: 4,
+      paddingHorizontal: 14,
+      height: 46,
     },
-    searchIcon: { marginRight: 8 },
+    searchIcon: { marginRight: 10 },
     searchInput: {
       flex: 1,
       fontSize: 14,
-      fontFamily: 'Inter_400Regular',
-      color: '#1e293b',
+      fontWeight: '400',
+      fontFamily: FONTS.ui,
+      color: '#FFFFFF',
     },
     sortRow: {
       flexDirection: 'row',
-      paddingHorizontal: 20,
-      marginBottom: 8,
+      paddingHorizontal: 22,
+      marginBottom: 16,
       gap: 8,
     },
     sortChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
       paddingHorizontal: 14,
-      paddingVertical: 6,
-      borderRadius: 20,
-      backgroundColor: colors.muted,
+      paddingVertical: 7.5,
+      borderRadius: 18,
+      backgroundColor: 'rgba(255, 255, 255, 0.88)',
+      borderWidth: 1.2,
+      borderColor: 'rgba(255, 255, 255, 0.95)',
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.04,
+      shadowRadius: 4,
+      overflow: 'hidden',
     },
-    sortChipActive: { backgroundColor: '#4f46e5' },
+    sortChipActive: {
+      backgroundColor: '#0284C7',
+      borderColor: '#0284C7',
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: 0.28,
+      shadowRadius: 8,
+      elevation: 3,
+    },
     sortChipText: {
-      fontSize: 12,
-      fontFamily: 'Inter_600SemiBold',
-      color: colors.mutedForeground,
+      fontSize: 12.5,
+      fontWeight: '600',
+      fontFamily: FONTS.ui,
+      color: '#64748B',
     },
-    sortChipTextActive: { color: '#fff' },
-    scroll: { paddingHorizontal: 20, paddingBottom: 40 },
+    sortChipTextActive: {
+      color: '#FFFFFF',
+      fontWeight: '700',
+    },
+    scroll: { paddingHorizontal: 22, paddingBottom: 40 },
     sectionLabel: {
-      fontSize: 13,
-      fontFamily: 'Inter_700Bold',
-      color: colors.mutedForeground,
+      fontSize: 12,
+      fontWeight: '700',
+      fontFamily: FONTS.heading,
+      color: '#0284C7',
       textTransform: 'uppercase',
-      letterSpacing: 0.8,
-      marginBottom: 12,
-      marginTop: 8,
+      letterSpacing: 0.7,
     },
-    grid: {
+    bentoGrid: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       gap: 12,
+      justifyContent: 'space-between',
     },
     subjectCard: {
-      width: '47%',
-      backgroundColor: '#ffffff',
-      borderRadius: 16,
-      padding: 16,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: '#e2e8f0',
-      position: 'relative',
+      width: '48%',
+      borderRadius: 28,
+      padding: 18,
+      borderWidth: 1.5,
+      borderColor: 'rgba(255, 255, 255, 0.92)',
+      shadowColor: '#38BDF8',
+      shadowOffset: { width: 0, height: 14 },
+      shadowOpacity: 0.16,
+      shadowRadius: 22,
+      elevation: 6,
+      justifyContent: 'space-between',
+      minHeight: 156,
       overflow: 'hidden',
     },
-    addSubjectCard: { borderStyle: 'dashed' },
-    subjectIcon: {
-      width: 38,
-      height: 38,
-      borderRadius: 10,
+    subjectCardTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 16,
+    },
+    subjectIconCapsule: {
       alignItems: 'center',
       justifyContent: 'center',
-      marginBottom: 10,
     },
-    subjectName: {
-      fontSize: 14,
-      fontFamily: 'Inter_600SemiBold',
-      marginBottom: 4,
+    subjectUpdatePill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: 'rgba(255, 255, 255, 0.88)',
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.95)',
+      paddingHorizontal: 9,
+      paddingVertical: 4,
+      borderRadius: 14,
+      gap: 5,
+      alignSelf: 'flex-start',
+      flexShrink: 0,
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.04,
+      shadowRadius: 4,
     },
-    subjectCount: {
+    subjectPulseDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: '#0284C7',
+    },
+    subjectUpdateText: {
+      fontSize: 11,
+      fontWeight: '700',
+      fontFamily: FONTS.ui,
+      color: '#0284C7',
+      lineHeight: 14,
+      flexShrink: 0,
+    },
+    subjectCountPill: {
+      paddingHorizontal: 9.5,
+      paddingVertical: 3.5,
+      borderRadius: 12,
+      backgroundColor: 'rgba(255, 255, 255, 0.85)',
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.95)',
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.03,
+      shadowRadius: 4,
+    },
+    subjectCountText: {
+      fontSize: 11.5,
+      fontWeight: '700',
+      fontFamily: FONTS.ui,
+      color: '#64748B',
+    },
+    subjectCardBody: {
+      gap: 4,
+    },
+    subjectTitle: {
+      fontFamily: FONTS.heading,
+      fontSize: 18,
+      fontWeight: '800',
+      color: '#0F172A',
+      letterSpacing: -0.4,
+      lineHeight: 23,
+    },
+    subjectCardFooter: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginTop: 6,
+    },
+    subjectSubText: {
+      fontFamily: FONTS.ui,
+      fontSize: 12.5,
+      fontWeight: '500',
+      color: '#64748B',
+    },
+    subjectArrowWrap: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      backgroundColor: 'rgba(255, 255, 255, 0.92)',
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.95)',
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.10,
+      shadowRadius: 6,
+      elevation: 2,
+    },
+    glassBottomGleam: {
+      position: 'absolute',
+      bottom: 0,
+      left: 0,
+      right: 0,
+      height: 3.5,
+      opacity: 0.9,
+    },
+    configureOptionalCard: {
+      backgroundColor: 'rgba(240, 247, 255, 0.75)',
+      borderRadius: 22,
+      borderWidth: 1.5,
+      borderColor: 'rgba(186, 230, 253, 0.8)',
+      borderStyle: 'dashed',
+      padding: 16,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 14,
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.08,
+      shadowRadius: 10,
+      elevation: 2,
+      overflow: 'hidden',
+    },
+    configureOptionalIconWrap: {
+      width: 44,
+      height: 44,
+      borderRadius: 15,
+      backgroundColor: '#FFFFFF',
+      borderWidth: 1,
+      borderColor: 'rgba(186, 230, 253, 0.8)',
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.08,
+      shadowRadius: 6,
+    },
+    configureOptionalTitle: {
+      fontFamily: FONTS.heading,
+      fontSize: 15,
+      fontWeight: '800',
+      color: '#0F172A',
+      letterSpacing: -0.2,
+    },
+    configureOptionalSub: {
+      fontFamily: FONTS.ui,
       fontSize: 12,
-      fontFamily: 'Inter_500Medium',
+      fontWeight: '400',
+      color: '#64748B',
+      marginTop: 2,
+    },
+    unifiedGroupCard: {
+      borderRadius: 18,
+      borderWidth: 1,
+      overflow: 'hidden',
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.03,
+      shadowRadius: 8,
+      elevation: 2,
+    },
+    folderRowWrap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: 15,
+      paddingHorizontal: 16,
+      gap: 12,
+    },
+    folderRowBorder: {
+      borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    folderLeftCol: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      flex: 1,
+    },
+    folderDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+    },
+    folderTitleText: {
+      fontFamily: FONTS.heading,
+      fontSize: 15,
+      fontWeight: '600',
+      letterSpacing: -0.2,
+      flex: 1,
+    },
+    folderRightCol: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    folderUpdateBadge: {
+      backgroundColor: '#EF4444',
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 10,
+      minWidth: 18,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    folderUpdateBadgeText: {
+      color: '#0F172A',
+      fontSize: 10,
+      fontWeight: '700',
+      fontFamily: FONTS.heading,
+    },
+    folderCountText: {
+      fontFamily: FONTS.ui,
+      fontSize: 13,
+      fontWeight: '500',
     },
     subjectDot: {
       position: 'absolute',
@@ -3504,84 +5408,175 @@ function styles(colors: ReturnType<typeof useColors>) {
     emptyText: {
       fontSize: 16,
       fontFamily: 'Inter_600SemiBold',
-      color: colors.mutedForeground,
+      color: '#64748B',
       textAlign: 'center',
     },
     emptyHint: {
       fontSize: 13,
       fontFamily: 'Inter_400Regular',
-      color: colors.mutedForeground,
+      color: '#0284C7',
     },
     noteCard: {
-      backgroundColor: '#ffffff',
-      borderRadius: 14,
-      marginBottom: 10,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: '#e2e8f0',
-      flexDirection: 'row',
+      borderRadius: 24,
+      shadowColor: '#38BDF8',
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: 0.13,
+      shadowRadius: 18,
+      elevation: 4,
+      marginBottom: 14,
+      borderWidth: 1.5,
+      borderColor: 'rgba(255, 255, 255, 0.95)',
       overflow: 'hidden',
     },
-    noteAccentBar: { width: 4 },
-    noteCardInner: { flex: 1, padding: 14 },
+    noteCardSelected: {
+      borderWidth: 2,
+      borderColor: '#0284C7',
+      backgroundColor: 'rgba(2, 132, 199, 0.10)',
+    },
+    noteCardContent: {
+      padding: 18,
+    },
     noteCardTop: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      marginBottom: 4,
+      marginBottom: 10,
     },
-    noteTitle: {
-      fontSize: 15,
-      fontFamily: 'Inter_600SemiBold',
-      flex: 1,
-      marginRight: 8,
+    noteIconWrap: {
+      // Pure floating outline icon, no background, no border
     },
-    noteSnippet: {
-      fontSize: 13,
-      fontFamily: 'Inter_400Regular',
-      lineHeight: 18,
-      marginBottom: 8,
-    },
-    noteCardBottom: {
+    noteCardTopActions: {
       flexDirection: 'row',
       alignItems: 'center',
-      flexWrap: 'wrap',
-      gap: 6,
+      gap: 8,
     },
-    noteDate: {
-      fontSize: 11,
-      fontFamily: 'Inter_400Regular',
+    noteStarBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: 'rgba(255, 255, 255, 0.88)',
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.95)',
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 1.5 },
+      shadowOpacity: 0.04,
+      shadowRadius: 3,
     },
-    noteUpdatesRow: {
+    noteTitle: {
+      fontFamily: FONTS.heading,
+      fontSize: 17,
+      fontWeight: '700',
+      color: '#0F172A',
+      letterSpacing: -0.35,
+      lineHeight: 22,
+      marginBottom: 6,
+    },
+    noteSnippet: {
+      fontFamily: FONTS.ui,
+      fontSize: 13.5,
+      color: '#475569',
+      lineHeight: 20,
+      marginBottom: 14,
+    },
+    noteCardFooter: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      marginTop: 8,
-      paddingTop: 8,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: '#e2e8f0',
+      paddingTop: 10,
+      borderTopWidth: 1,
+      borderTopColor: 'rgba(226, 232, 240, 0.65)',
     },
-    noteUpdatesBadge: {
+    noteDateWrap: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 5,
+      gap: 6,
+    },
+    noteDateText: {
+      fontFamily: FONTS.ui,
+      fontSize: 12,
+      fontWeight: '600',
+      color: '#64748B',
+    },
+    noteRawBadge: {
+      backgroundColor: 'rgba(249, 115, 22, 0.12)',
+      paddingHorizontal: 7,
+      paddingVertical: 2,
+      borderRadius: 6,
+      marginLeft: 4,
+    },
+    noteRawBadgeText: {
+      fontSize: 10.5,
+      fontWeight: '700',
+      color: '#EA580C',
+      fontFamily: FONTS.ui,
+    },
+    noteCardArrow: {
+      width: 30,
+      height: 30,
+      borderRadius: 15,
+      backgroundColor: 'rgba(255, 255, 255, 0.90)',
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.95)',
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.08,
+      shadowRadius: 5,
+    },
+    updatesPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5.5,
+      backgroundColor: 'rgba(255, 255, 255, 0.90)',
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.95)',
+      paddingHorizontal: 10,
+      paddingVertical: 4.5,
+      borderRadius: 14,
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.08,
+      shadowRadius: 4,
     },
     noteUpdatesDot: {
-      width: 7,
-      height: 7,
-      borderRadius: 4,
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: '#0284C7',
     },
-    noteUpdatesBadgeText: {
-      fontSize: 11,
-      fontFamily: 'Inter_500Medium',
+    updatesPillText: {
+      fontFamily: FONTS.ui,
+      fontSize: 11.5,
+      fontWeight: '700',
+      color: '#0284C7',
+      letterSpacing: -0.1,
     },
-    seeUpdatesText: {
-      fontSize: 11,
-      fontFamily: 'Inter_600SemiBold',
+    noteDate: {
+      fontFamily: FONTS.ui,
+      fontSize: 11.5,
+      fontWeight: '500',
+      color: '#93C5FD',
+    },
+    selectionCheckbox: {
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+      borderWidth: 1.5,
+      borderColor: '#94A3B8',
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: 'rgba(255, 255, 255, 0.8)',
+    },
+    selectionCheckboxActive: {
+      backgroundColor: '#F97316',
+      borderColor: '#F97316',
     },
     lastSyncedText: {
       fontSize: 10,
-      fontFamily: 'Inter_400Regular',
-      marginTop: 4,
+      fontFamily: FONTS.ui,
     },
     tag: {
       paddingHorizontal: 8,
@@ -3683,7 +5678,7 @@ function styles(colors: ReturnType<typeof useColors>) {
       paddingVertical: 14,
       shadowColor: '#10B981',
       shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.3,
+      shadowOpacity: 0.08,
       shadowRadius: 8,
       elevation: 5,
     },
@@ -3693,6 +5688,161 @@ function styles(colors: ReturnType<typeof useColors>) {
       color: '#fff',
       textTransform: 'uppercase',
       letterSpacing: 0.5,
+    },
+    viewModalNavBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      paddingBottom: 14,
+      borderBottomWidth: 1,
+      borderBottomColor: 'rgba(226, 232, 240, 0.70)',
+    },
+    viewModalNavBtn: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      backgroundColor: 'rgba(255, 255, 255, 0.90)',
+      borderWidth: 1.2,
+      borderColor: 'rgba(255, 255, 255, 0.95)',
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.05,
+      shadowRadius: 5,
+    },
+    viewModalSubjectPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: 'rgba(240, 249, 255, 0.90)',
+      borderWidth: 1,
+      borderColor: 'rgba(186, 230, 253, 0.75)',
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 16,
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.06,
+      shadowRadius: 4,
+    },
+    viewModalSubjectDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: '#0284C7',
+    },
+    viewModalSubjectText: {
+      fontFamily: FONTS.ui,
+      fontSize: 12.5,
+      fontWeight: '700',
+      color: '#0284C7',
+      letterSpacing: -0.2,
+    },
+    viewModalNavActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    viewModalSaveBtn: {
+      backgroundColor: '#0284C7',
+      borderColor: '#0284C7',
+    },
+    viewModalDeleteBtn: {
+      backgroundColor: 'rgba(254, 242, 242, 0.85)',
+      borderColor: 'rgba(254, 202, 202, 0.70)',
+    },
+    heroTitleBlock: {
+      marginBottom: 16,
+    },
+    heroNoteTitle: {
+      fontFamily: FONTS.heading,
+      fontSize: 23,
+      fontWeight: '800',
+      color: '#0F172A',
+      letterSpacing: -0.5,
+      lineHeight: 31,
+      marginBottom: 12,
+    },
+    heroMetaRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: 8,
+      marginBottom: 14,
+    },
+    heroMetaItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+    },
+    heroMetaText: {
+      fontFamily: FONTS.ui,
+      fontSize: 12.5,
+      fontWeight: '500',
+      color: '#64748B',
+    },
+    heroMetaDot: {
+      width: 3.5,
+      height: 3.5,
+      borderRadius: 2,
+      backgroundColor: '#CBD5E1',
+    },
+    heroDivider: {
+      height: 1,
+      backgroundColor: 'rgba(226, 232, 240, 0.70)',
+      marginBottom: 6,
+    },
+    readingFlowContainer: {
+      paddingTop: 10,
+      paddingBottom: 24,
+    },
+    viewImageWrap: {
+      borderRadius: 18,
+      overflow: 'hidden',
+      borderWidth: 1.2,
+      borderColor: 'rgba(255, 255, 255, 0.90)',
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.12,
+      shadowRadius: 16,
+      elevation: 3,
+      marginBottom: 20,
+    },
+    frostedTag: {
+      backgroundColor: 'rgba(240, 249, 255, 0.85)',
+      borderWidth: 1,
+      borderColor: 'rgba(186, 230, 253, 0.70)',
+      paddingHorizontal: 9,
+      paddingVertical: 3.5,
+      borderRadius: 8,
+    },
+    frostedTagText: {
+      fontSize: 11.5,
+      fontWeight: '600',
+      color: '#0284C7',
+      fontFamily: FONTS.ui,
+    },
+    editTitleContainer: {
+      marginBottom: 16,
+    },
+    editTitleInput: {
+      fontFamily: FONTS.heading,
+      fontSize: 20,
+      fontWeight: '700',
+      color: '#0F172A',
+      backgroundColor: 'rgba(255, 255, 255, 0.90)',
+      borderWidth: 1.2,
+      borderColor: 'rgba(186, 230, 253, 0.70)',
+      borderRadius: 14,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      marginBottom: 8,
+    },
+    editContentCard: {
+      marginBottom: 16,
     },
     modalHeader: {
       flexDirection: 'row',
@@ -3722,7 +5872,7 @@ function styles(colors: ReturnType<typeof useColors>) {
       fontSize: 13,
       fontFamily: 'Inter_400Regular',
     },
-    modalScroll: { padding: 20 },
+    modalScroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 60 },
     modalFooter: {
       padding: 20,
       borderTopWidth: StyleSheet.hairlineWidth,
@@ -3842,11 +5992,23 @@ function styles(colors: ReturnType<typeof useColors>) {
       borderRadius: 8,
     },
     subjectPillText: { fontSize: 12, fontFamily: 'Inter_700Bold' },
+    externalLinkBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: '#fdf4ed',
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 6,
+    },
+    externalLinkBtnText: {
+      color: '#F97316',
+      fontSize: 11,
+      fontWeight: '700',
+    },
     viewImage: {
       width: '100%',
-      height: 200,
-      borderRadius: 12,
-      marginBottom: 16,
+      height: 210,
     },
     noteContent: {
       fontSize: 15,
@@ -3997,6 +6159,11 @@ function styles(colors: ReturnType<typeof useColors>) {
     mergedSourceCard: {
       marginBottom: 12,
       borderRadius: 16,
+      shadowColor: '#0F172A',
+      shadowOffset: { width: 0, height: 12 },
+      shadowOpacity: 0.08,
+      shadowRadius: 24,
+      elevation: 8,
       backgroundColor: '#ffffff',
       borderWidth: 1,
       borderColor: '#e2e8f0',
@@ -4033,7 +6200,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     mergedSourceCardMeta: {
       fontSize: 12,
       fontFamily: 'Inter_500Medium',
-      color: colors.mutedForeground,
+      color: '#475569',
     },
     mergedSourceContent: {
       paddingHorizontal: 16,
@@ -4066,7 +6233,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     mergedSourceDateText: {
       fontSize: 10,
       fontFamily: 'Inter_600SemiBold',
-      color: colors.mutedForeground,
+      color: '#475569',
     },
     mergedSourceTextBox: {
       backgroundColor: colors.muted,
@@ -4131,7 +6298,7 @@ function styles(colors: ReturnType<typeof useColors>) {
     mergedSourceSourceText: {
       fontSize: 10,
       fontFamily: 'Inter_700Bold',
-      color: colors.mutedForeground,
+      color: '#475569',
       textTransform: 'uppercase',
       letterSpacing: 0.5,
     },
@@ -4148,10 +6315,10 @@ function styles(colors: ReturnType<typeof useColors>) {
       maxWidth: 380,
       padding: 22,
       borderWidth: 1,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 10 },
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 12 },
       shadowOpacity: 0.2,
-      shadowRadius: 20,
+      shadowRadius: 24,
       elevation: 10,
     },
     splitModalIconWrap: {
@@ -4267,7 +6434,7 @@ function styles(colors: ReturnType<typeof useColors>) {
       gap: 8,
     },
     splitModalPrimaryText: {
-      color: '#FFFFFF',
+      color: '#0F172A',
       fontSize: 14,
       fontWeight: '700',
     },
@@ -4280,6 +6447,558 @@ function styles(colors: ReturnType<typeof useColors>) {
     splitModalSecondaryText: {
       fontSize: 13,
       fontWeight: '600',
+    },
+
+    // In-Drawer Synchronized Updates Section Styles
+    inDrawerUpdatesContainer: {
+      marginTop: 32,
+      paddingTop: 24,
+      borderTopWidth: 2,
+      borderTopColor: '#F9731640',
+      borderStyle: 'dashed',
+    },
+    inDrawerUpdatesHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginBottom: 16,
+    },
+    inDrawerUpdatesTitle: {
+      fontSize: 12,
+      fontWeight: '900',
+      color: '#EA580C',
+      letterSpacing: 0.8,
+    },
+    inDrawerUpdateCard: {
+      borderRadius: 16,
+      shadowColor: '#0F172A',
+      shadowOffset: { width: 0, height: 12 },
+      shadowOpacity: 0.08,
+      shadowRadius: 24,
+      elevation: 8,
+      borderWidth: 1,
+      padding: 16,
+      marginBottom: 12,
+      position: 'relative',
+      overflow: 'hidden',
+    },
+    inDrawerUpdateIndicator: {
+      position: 'absolute',
+      left: 0,
+      top: 0,
+      bottom: 0,
+      width: 4,
+    },
+    inDrawerUpdateHeaderRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      marginBottom: 8,
+      paddingLeft: 4,
+    },
+    inDrawerBadge: {
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: 6,
+      alignSelf: 'flex-start',
+      marginBottom: 4,
+    },
+    inDrawerBadgeText: {
+      fontSize: 9.5,
+      fontWeight: '900',
+      letterSpacing: 0.3,
+    },
+    inDrawerUpdateTitleText: {
+      fontSize: 14,
+      fontWeight: '800',
+      color: '#0F172A',
+      lineHeight: 18,
+    },
+    inDrawerDateBadge: {
+      backgroundColor: '#F97316',
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 6,
+    },
+    inDrawerDateText: {
+      fontSize: 10,
+      fontWeight: '900',
+      color: '#0F172A',
+    },
+    inDrawerContentBox: {
+      paddingLeft: 4,
+      marginVertical: 4,
+    },
+    inDrawerExpandBtn: {
+      alignSelf: 'flex-start',
+      paddingLeft: 4,
+      paddingVertical: 4,
+      marginBottom: 4,
+    },
+    inDrawerExpandText: {
+      fontSize: 12,
+      fontWeight: '800',
+      color: '#EA580C',
+      textDecorationLine: 'underline',
+    },
+    inDrawerSourceRow: {
+      paddingLeft: 4,
+      paddingTop: 8,
+      borderTopWidth: 1,
+      borderTopColor: '#F1F5F9',
+      marginTop: 4,
+    },
+    inDrawerSourceText: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: '#94A3B8',
+      textTransform: 'uppercase',
+      letterSpacing: 0.4,
+    },
+    inDrawerActionsFooter: {
+      marginTop: 16,
+      paddingTop: 16,
+      borderTopWidth: 1,
+      borderTopColor: '#F9731630',
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: 12,
+    },
+    inDrawerCostBox: {
+      gap: 2,
+    },
+    inDrawerCostLabel: {
+      fontSize: 9,
+      fontWeight: '900',
+      color: '#94A3B8',
+      letterSpacing: 0.8,
+    },
+    inDrawerCostVal: {
+      fontSize: 11,
+      fontWeight: '800',
+      color: '#EA580C',
+      backgroundColor: '#FFF7ED',
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: 6,
+      borderWidth: 1,
+      borderColor: '#FFEDD5',
+    },
+    inDrawerBtnRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    inDrawerIgnoreBtn: {
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      backgroundColor: 'rgba(255, 255, 255, 0.08)',
+      borderRadius: 12,
+    },
+    inDrawerIgnoreText: {
+      fontSize: 11,
+      fontWeight: '800',
+      color: '#475569',
+      letterSpacing: 0.4,
+    },
+    inDrawerMergeBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      backgroundColor: '#10B981',
+      borderRadius: 12,
+      shadowColor: '#10B981',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.08,
+      shadowRadius: 8,
+      elevation: 4,
+    },
+    inDrawerMergeText: {
+      fontSize: 11,
+      fontWeight: '900',
+      color: '#0F172A',
+      letterSpacing: 0.4,
+    },
+
+    // Celebratory Merge Success Modal Styles
+    mergeSuccessOverlay: {
+      flex: 1,
+      backgroundColor: 'rgba(15, 23, 42, 0.65)',
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: 20,
+    },
+    mergeSuccessCard: {
+      width: '100%',
+      maxWidth: 420,
+      borderRadius: 24,
+      borderWidth: 1,
+      overflow: 'hidden',
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 12 },
+      shadowOpacity: 0.25,
+      shadowRadius: 24,
+      elevation: 12,
+    },
+    mergeSuccessHeader: {
+      padding: 24,
+    },
+    mergeSuccessHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      marginBottom: 10,
+    },
+    mergeSuccessIconWrap: {
+      width: 42,
+      height: 42,
+      borderRadius: 14,
+      backgroundColor: 'rgba(255, 255, 255, 0.6)',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    mergeSuccessBadgeText: {
+      fontSize: 10,
+      fontWeight: '900',
+      color: '#D1FAE5',
+      letterSpacing: 1,
+    },
+    mergeSuccessTitleText: {
+      fontSize: 18,
+      fontWeight: '900',
+      color: '#0F172A',
+    },
+    mergeSuccessSubtext: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: '#ECFDF5',
+      lineHeight: 18,
+    },
+    mergeSuccessBody: {
+      padding: 20,
+    },
+    mergeSuccessSectionTitle: {
+      fontSize: 10,
+      fontWeight: '900',
+      letterSpacing: 1,
+      marginBottom: 12,
+    },
+    mergeSuccessScroll: {
+      maxHeight: 220,
+      marginBottom: 16,
+    },
+    mergeSuccessItemCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      padding: 12,
+      borderRadius: 14,
+      borderWidth: 1,
+      marginBottom: 8,
+      gap: 10,
+    },
+    mergeSuccessNumberBadge: {
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: '#D1FAE5',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    mergeSuccessNumberText: {
+      fontSize: 11,
+      fontWeight: '900',
+      color: '#059669',
+    },
+    mergeSuccessItemTitle: {
+      fontSize: 13,
+      fontWeight: '700',
+      lineHeight: 17,
+    },
+    mergeSuccessItemMeta: {
+      fontSize: 11,
+      fontWeight: '500',
+      marginTop: 2,
+    },
+    mergeSuccessDoneBtn: {
+      width: '100%',
+      backgroundColor: '#10B981',
+      paddingVertical: 14,
+      borderRadius: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: '#10B981',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.08,
+      shadowRadius: 8,
+      elevation: 4,
+    },
+    mergeSuccessDoneBtnText: {
+      color: '#0F172A',
+      fontSize: 13,
+      fontWeight: '900',
+      letterSpacing: 1,
+    },
+    bulkActionBar: {
+      position: 'absolute',
+      bottom: 24,
+      alignSelf: 'center',
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: '#1E293B',
+      paddingHorizontal: 18,
+      paddingVertical: 12,
+      borderRadius: 999,
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.085,
+      shadowRadius: 16,
+      elevation: 16,
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 1)',
+      zIndex: 999,
+      gap: 12,
+    },
+    bulkCountWrap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    bulkCountBadge: {
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+      backgroundColor: '#F97316',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    bulkCountBadgeText: {
+      color: '#0F172A',
+      fontSize: 11,
+      fontWeight: '900',
+    },
+    bulkCountLabel: {
+      color: '#334155',
+      fontSize: 11,
+      fontWeight: '800',
+      letterSpacing: 0.5,
+    },
+    bulkDivider: {
+      width: 1,
+      height: 20,
+      backgroundColor: 'rgba(255, 255, 255, 0.6)',
+    },
+    bulkBtnRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 14,
+    },
+    bulkBtn: {
+      padding: 4,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    adminWarningBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: '#f8fafc',
+      borderWidth: 1,
+      borderColor: '#e2e8f0',
+      borderRadius: 16,
+      shadowColor: '#0F172A',
+      shadowOffset: { width: 0, height: 12 },
+      shadowOpacity: 0.08,
+      shadowRadius: 24,
+      elevation: 8,
+      padding: 14,
+      marginBottom: 20,
+      gap: 12,
+    },
+    adminWarningIconWrap: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      shadowColor: '#0F172A',
+      shadowOffset: { width: 0, height: 12 },
+      shadowOpacity: 0.08,
+      shadowRadius: 24,
+      elevation: 8,
+      backgroundColor: '#EEF2FF',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    adminWarningTitle: {
+      fontSize: 13,
+      fontWeight: '600',
+      fontFamily: FONTS.heading,
+      color: '#0f172a',
+      marginBottom: 2,
+    },
+    adminWarningText: {
+      fontSize: 12,
+      fontWeight: '400',
+      fontFamily: FONTS.ui,
+      color: '#475569',
+      lineHeight: 17,
+    },
+    subHeaderBadgeWrap: {
+      marginBottom: 14,
+    },
+    subHeaderBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      backgroundColor: '#FDF4ED',
+      borderWidth: 1,
+      borderColor: 'rgba(249, 115, 22, 0.2)',
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 8,
+      gap: 6,
+    },
+    subHeaderBadgeText: {
+      fontSize: 11,
+      fontFamily: 'Inter_700Bold',
+      color: '#8B5A2B',
+    },
+    updateAlertsPanel: {
+      backgroundColor: '#EEF9F0',
+      borderWidth: 1,
+      borderColor: '#D1E8D5',
+      borderRadius: 16,
+      shadowColor: '#0F172A',
+      shadowOffset: { width: 0, height: 12 },
+      shadowOpacity: 0.08,
+      shadowRadius: 24,
+      elevation: 8,
+      padding: 16,
+      marginBottom: 18,
+      gap: 14,
+    },
+    updateAlertsLeft: {
+      gap: 6,
+    },
+    updateAlertsTitle: {
+      fontSize: 15,
+      fontFamily: 'Inter_700Bold',
+      color: '#2E4A35',
+    },
+    updateAlertsDesc: {
+      fontSize: 12,
+      fontFamily: 'Inter_400Regular',
+      color: '#4E7658',
+      lineHeight: 17,
+    },
+    updateAlertsCheckboxes: {
+      marginTop: 8,
+      gap: 10,
+    },
+    alertCheckboxRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    alertCheckbox: {
+      width: 18,
+      height: 18,
+      borderRadius: 4,
+      borderWidth: 1.5,
+      borderColor: '#A89F91',
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    },
+    alertCheckboxActive: {
+      backgroundColor: '#F97316',
+      borderColor: '#F97316',
+    },
+    alertCheckboxLabel: {
+      fontSize: 12.5,
+      fontFamily: 'Inter_500Medium',
+      color: '#8B5A2B',
+    },
+    updateAlertsBtnWrap: {
+      alignItems: 'flex-start',
+    },
+    receiveUpdatesPill: {
+      backgroundColor: '#C6ECCC',
+      paddingHorizontal: 14,
+      paddingVertical: 6,
+      borderRadius: 20,
+    },
+    receiveUpdatesText: {
+      fontSize: 11.5,
+      fontFamily: 'Inter_700Bold',
+      color: '#2E4A35',
+    },
+    insufficientCreditsOverlay: {
+      flex: 1,
+      backgroundColor: 'rgba(0,0,0,0.7)',
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: 24,
+    },
+    insufficientCreditsCard: {
+      width: '100%',
+      maxWidth: 380,
+      backgroundColor: '#212121',
+      borderRadius: 20,
+      padding: 22,
+      borderWidth: 1,
+      borderColor: 'rgba(255,255,255,0.1)',
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.5,
+      shadowRadius: 18,
+      elevation: 20,
+    },
+    insufficientHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginBottom: 8,
+    },
+    insufficientTitle: {
+      fontSize: 16,
+      fontFamily: 'Inter_700Bold',
+      color: 'rgba(255,255,255,0.95)',
+    },
+    insufficientBody: {
+      fontSize: 13,
+      fontFamily: 'Inter_400Regular',
+      color: 'rgba(255,255,255,0.6)',
+      lineHeight: 18,
+      marginBottom: 18,
+      paddingLeft: 28,
+    },
+    insufficientBtnRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'flex-end',
+      gap: 10,
+    },
+    insufficientDismissBtn: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      backgroundColor: '#323232',
+      borderRadius: 10,
+    },
+    insufficientDismissText: {
+      color: '#334155',
+      fontSize: 12,
+      fontFamily: 'Inter_600SemiBold',
+    },
+    insufficientPurchaseBtn: {
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      backgroundColor: '#0078D4',
+      borderRadius: 10,
+    },
+    insufficientPurchaseText: {
+      color: '#0F172A',
+      fontSize: 12,
+      fontFamily: 'Inter_700Bold',
     },
   });
 }

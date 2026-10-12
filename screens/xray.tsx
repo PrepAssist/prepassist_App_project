@@ -11,11 +11,14 @@ import {
   Alert,
   BackHandler,
   PanResponder,
+  TextInput,
+  Image,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Feather from 'react-native-vector-icons/Feather';
 import { LinearGradient } from 'react-native-linear-gradient';
+import { BlurView } from '@react-native-community/blur';
 import DocumentPicker from 'react-native-document-picker';
 import { launchImageLibrary } from 'react-native-image-picker';
 import Markdown from 'react-native-markdown-display';
@@ -25,11 +28,30 @@ import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/contexts/AuthContext';
 import { auth, db } from '@/lib/firebase';
 import { collection, addDoc, serverTimestamp, query, orderBy, onSnapshot, doc, setDoc } from 'firebase/firestore';
-import { xrayProcessFileAPI } from '@/lib/api';
+import { deductCredit } from '@/lib/credits';
+import { xrayProcessFileAPI, xrayQueryAPI } from '@/lib/api';
 import { getMarkdownContent, trimIncompleteTrailingSentence } from '@/lib/normalize-content';
 import cacheManager from '@/lib/cacheManager';
 import { usePipelineProgress } from '@/hooks/usePipelineProgress';
 import InteractiveMCQCard, { parseRawPrelimsMCQs } from '@/components/InteractiveMCQCard';
+
+const FONTS = {
+  heading: Platform.select({
+    ios: 'System',
+    android: 'sans-serif-medium',
+    default: 'System',
+  }),
+  title: Platform.select({
+    ios: 'System',
+    android: 'sans-serif-medium',
+    default: 'System',
+  }),
+  ui: Platform.select({
+    ios: 'System',
+    android: 'sans-serif',
+    default: 'System',
+  }),
+};
 
 const Haptics = {
   impactAsync: () => ReactNativeHapticFeedback.trigger('impactLight'),
@@ -64,7 +86,88 @@ const DEFAULT_DICTIONARY: Record<string, string> = {
 };
 
 
-const STOP_WORDS = new Set(['india', 'about', 'author', 'other', 'former', 'private', 'limited', 'printed', 'edition', 'rights', 'reserved', 'published', 'http', 'telegram', 'targetgovtjobs']);
+const STOP_WORDS = new Set([
+  'quota', 'police', 'reservation', 'guard', 'forest guard', 'mining', 'warden',
+  'job', 'jobs', 'loan', 'loans', 'post', 'posts', 'haryana', 'chandigarh', 'panchkula',
+  'delhi', 'new delhi', 'punjab', 'mumbai', 'bengaluru', 'kolkata', 'chennai', 'india', 'indian',
+  'state', 'states', 'country', 'countries', 'people', 'city', 'cities', 'hospital', 'hospitals',
+  'year', 'years', 'month', 'months', 'week', 'weeks', 'day', 'days', 'today', 'yesterday', 'tomorrow',
+  'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday',
+  'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december',
+  'during december', 'during january', 'during february', 'during march', 'during april', 'during may', 'during june',
+  'during july', 'during august', 'during september', 'during october', 'during november',
+  'winter', 'summer', 'monsoon', 'spring', 'autumn', 'season', 'seasons', 'weekend', 'weekends', 'holiday', 'holidays',
+  'other places', 'other', 'places', 'properties', 'property', 'rooms', 'room', 'segment', 'segments',
+  'industry speak', 'industry', 'speak', 'story', 'staycation story', 'meet', 'seller', 'sellers', 'buyer', 'buyers',
+  'client', 'clients', 'footfall', 'footfalls', 'occupancy', 'occupancies', 'growth', 'positioning', 'flourishing',
+  'inflow', 're-writing', 'rewriting', 'escapes', 'escape', 'spur-of-the-moment', 'packed', 'strong', 'consistent',
+  'especially', 'festive', 'periods', 'period', 'weekday', 'demand', 'improving', 'year-on-year', 'experienced',
+  'experiencing', 'annually', 'average', 'dominated', 'peak', 'senior', 'booked', 'living', 'outside', 'locals', 'local',
+  'future', 'depends', 'initiatives', 'initiative',
+  'party', 'parties', 'time', 'times', 'court', 'courts', 'news', 'event', 'events', 'order', 'orders',
+  'case', 'cases', 'report', 'reports', 'source', 'sources', 'flight', 'flights', 'citizen', 'citizens',
+  'person', 'persons', 'issue', 'issues', 'service', 'services', 'express', 'express news service',
+  'press trust of india', 'pti', 'reuters', 'ani', 'ians', 'afp', 'bloomberg', 'hindu', 'the hindu',
+  'indian express', 'times of india', 'hindustan times', 'special correspondent', 'staff reporter',
+  'author', 'former', 'private', 'limited', 'printed', 'edition', 'rights', 'reserved', 'published',
+  'http', 'https', 'telegram', 'targetgovtjobs', 'which', 'there', 'their', 'these', 'those', 'would',
+  'could', 'should', 'government', 'ministry', 'minister', 'modi', 'shah', 'general', 'chief', 'spokesperson',
+  'spokesman', 'official', 'officials', 'leader', 'leaders', 'special', 'protocols', 'established',
+  'maintain', 'maintains', 'maintaining', 'announced', 'announces', 'announcement', 'decision',
+  'decisions', 'meeting', 'meetings', 'policy', 'policies', 'scheme', 'schemes', 'program', 'programs',
+  'project', 'projects', 'sector', 'sectors', 'fund', 'funds', 'money', 'rupees', 'crore', 'lakh',
+  'percent', 'percentage', 'number', 'numbers', 'total', 'rate', 'rates', 'level', 'levels',
+  'high', 'higher', 'highest', 'low', 'lower', 'lowest', 'increase', 'increased', 'increasing',
+  'decrease', 'decreased', 'decreasing', 'action', 'actions', 'plan', 'plans',
+  'rule', 'rules', 'law', 'laws', 'act', 'acts', 'centre', 'center', 'central', 'national', 'international',
+  'public', 'common', 'major', 'minor', 'important', 'significant',
+  'department', 'departments', 'infrastructure', 'guidelines', 'compliance', 'mechanisms', 'provisions',
+  'governance', 'procurement', 'allocations', 'self-employment', 'doda', 'rajouri', 'the', 'a', 'an',
+  'under', 'in', 'of', 'and', 'to', 'from', 'for', 'with', 'by', 'at', 'as', 'on', 'sandr', 'anil', 'sharma',
+  'deepak', 'chowdhury', 'ramesh', 'agarwal', 'paul', 'director', 'gm', 'md', 'the sandr',
+  'arvind', 'sahay', 'arvind sahay', 'anand', 'kumar', 'singh', 'verma', 'gupta', 'mishra',
+  'pandey', 'tiwari', 'joshi', 'rao', 'nair', 'menon', 'iyer', 'pillai', 'krishna', 'suresh', 'mahesh',
+  'rajesh', 'naresh', 'ganesh', 'lokesh', 'mukesh', 'dinesh', 'ritesh',
+]);
+
+function getSubjectIconName(sub: string): string {
+  const s = (sub || '').toLowerCase();
+  if (s.includes('polity')) return 'shield';
+  if (s.includes('history')) return 'book-open';
+  if (s.includes('economy')) return 'trending-up';
+  if (s.includes('geography')) return 'globe';
+  if (s.includes('environment')) return 'feather';
+  if (s.includes('science')) return 'cpu';
+  return 'folder';
+}
+
+function formatScanDate(raw: any): string {
+  if (!raw) return 'Recent';
+  try {
+    let d: Date | null = null;
+    if (typeof raw?.toDate === 'function') {
+      d = raw.toDate();
+    } else if (typeof raw?.seconds === 'number') {
+      d = new Date(raw.seconds * 1000);
+    } else if (typeof raw === 'number') {
+      d = new Date(raw);
+    } else if (typeof raw === 'string') {
+      const parsed = Date.parse(raw);
+      if (!isNaN(parsed)) d = new Date(parsed);
+    }
+    if (!d || isNaN(d.getTime())) return 'Recent';
+
+    const now = new Date();
+    const isToday = d.toDateString() === now.toDateString();
+    if (isToday) return 'Today';
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
+    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  } catch {
+    return 'Recent';
+  }
+}
 
 function parseSharedFile(file: any): { uri: string; name: string; type: string } | null {
   if (!file?.uri) {return null;}
@@ -117,7 +220,7 @@ export default function XRayScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
-  const { user, loading: authLoading } = useAuth();
+  const { user, profile, loading: authLoading } = useAuth();
 
   const [selectedFile, setSelectedFile] = useState<{ uri: string; name: string; type: string } | null>(null);
   const [isUploading, setIsUploading] = useState<boolean>(false);
@@ -143,14 +246,37 @@ export default function XRayScreen() {
 
   // 5-Tab Sentence X-Ray Drawer/Modal State
   const [activeSentence, setActiveSentence] = useState<any | null>(null);
+  const activeSentenceRef = useRef<any | null>(null);
+  activeSentenceRef.current = activeSentence;
   const [isSentenceModalOpen, setIsSentenceModalOpen] = useState(false);
+  const [isSentenceLoading, setIsSentenceLoading] = useState(false);
   const [activeSubTab, setActiveSubTab] = useState<'DEPTH' | 'STATIC' | 'PRELIMS' | 'CURRENT' | 'REFERENCES'>('DEPTH');
 
   // Dictionary Modal State
   const [activeWord, setActiveWord] = useState<{ word: string; meaning: string } | null>(null);
   const [isWordModalOpen, setIsWordModalOpen] = useState(false);
 
+  // PDF Page Selection Modal State (Parity with Website)
+  const [isPageModalOpen, setIsPageModalOpen] = useState(false);
+  const [pageRangeInput, setPageRangeInput] = useState('');
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [showInsufficientCreditsModal, setShowInsufficientCreditsModal] = useState(false);
+
   const displaySubject = subject.charAt(0).toUpperCase() + subject.slice(1);
+
+  const validHistory = useMemo(() => {
+    return history.filter((item) => {
+      const text = (item.sentenceExtracted || '').toLowerCase();
+      const sentences = item.payload?.sentences || [];
+      return (
+        !text.includes('does not contain') &&
+        !text.includes('failed') &&
+        !text.includes('fallback') &&
+        !text.includes('error') &&
+        sentences.length > 0
+      );
+    });
+  }, [history]);
 
   // MNC-Standard continuous time-calibrated progress
   const {
@@ -203,7 +329,9 @@ export default function XRayScreen() {
       setParsedData(null);
       setSelectedFile(null);
       setActiveSentence(null);
+      activeSentenceRef.current = null;
       setIsSentenceModalOpen(false);
+      setIsSentenceLoading(false);
       setActiveWord(null);
       setIsWordModalOpen(false);
     }
@@ -243,6 +371,7 @@ export default function XRayScreen() {
         const data = docSnap.data();
         if (data && data.payload) {
           setParsedData(data.payload);
+          setShowSuccess(true);
           if (data.payload.activeSentence !== undefined) {
             setActiveSentence(data.payload.activeSentence);
             setIsSentenceModalOpen(!!data.payload.activeSentence);
@@ -278,6 +407,7 @@ export default function XRayScreen() {
       if (isSentenceModalOpen) {
         setIsSentenceModalOpen(false);
         setActiveSentence(null);
+        setIsSentenceLoading(false);
         return true;
       }
       if (isWordModalOpen) {
@@ -403,10 +533,41 @@ export default function XRayScreen() {
   const selectedFileRef = useRef<{ uri: string; name: string; type: string } | null>(null);
   selectedFileRef.current = selectedFile;
 
-  const triggerAnalysis = useCallback(async (fileOverride?: { uri: string; name: string; type: string }) => {
+  const triggerAnalysis = useCallback(async (fileOverride?: { uri: string; name: string; type: string }, pagesTarget?: string) => {
     const file = fileOverride || selectedFileRef.current;
     if (!file) {
       Alert.alert('No File Selected', 'Please pick an image or PDF document first.');
+      return;
+    }
+
+    const currentAuthUser = auth.currentUser;
+    if (!currentAuthUser) {
+      Alert.alert('Authentication Required', 'Please log in to analyze documents with X-Ray.');
+      return;
+    }
+
+    if (profile && profile.credits !== undefined && profile.credits < 5) {
+      Alert.alert(
+        'Insufficient AI Credits',
+        'X-Ray Document Analysis requires 5 AI Credits. Please recharge or upgrade to continue.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Get Credits', onPress: () => navigation.navigate('Upgrade') },
+        ]
+      );
+      return;
+    }
+
+    // Authoritative Credit Deduction Transaction before processing
+    try {
+      await deductCredit(currentAuthUser.uid, 5, `X-Ray Reading Analysis (${displaySubject})`);
+    } catch (credErr: any) {
+      if (credErr.message === 'INSUFFICIENT_CREDITS') {
+        setShowInsufficientCreditsModal(true);
+        return;
+      } else {
+        Alert.alert('Credit Ledger Error', credErr?.message || 'Credit deduction failed.');
+      }
       return;
     }
 
@@ -422,7 +583,8 @@ export default function XRayScreen() {
         file.uri,
         file.name,
         file.type,
-        subject.toLowerCase()
+        subject.toLowerCase(),
+        pagesTarget
       );
 
       if (data) {
@@ -431,20 +593,19 @@ export default function XRayScreen() {
         // 350ms buffer so user sees 100% completion checkmark
         await new Promise((resolve) => setTimeout(resolve, 350));
         setParsedData(data);
+        setShowSuccess(true);
+        setTimeout(() => setShowSuccess(false), 6000);
         setIsUploading(false);
         isUploadingRef.current = false;
 
         // Background sync to Firestore — non-blocking so UI transitions immediately!
         syncActiveSession(data);
-        const currentAuthUser = auth.currentUser;
-        if (currentAuthUser) {
-          addDoc(collection(db, 'users', currentAuthUser.uid, 'xray_history'), {
-            subject: displaySubject,
-            sentenceExtracted: data.document_title || file.name,
-            payload: data,
-            createdAt: serverTimestamp(),
-          }).catch((histErr) => console.warn('History save error:', histErr));
-        }
+        addDoc(collection(db, 'users', currentAuthUser.uid, 'xray_history'), {
+          subject: displaySubject,
+          sentenceExtracted: data.document_title || file.name,
+          payload: data,
+          createdAt: serverTimestamp(),
+        }).catch((histErr) => console.warn('History save error:', histErr));
       } else {
         throw new Error('No data returned from X-Ray analysis.');
       }
@@ -455,7 +616,21 @@ export default function XRayScreen() {
       setIsUploading(false);
       isUploadingRef.current = false;
     }
-  }, [subject, displaySubject, triggerProgressSuccess, syncActiveSession]);
+  }, [subject, displaySubject, triggerProgressSuccess, syncActiveSession, profile, navigation]);
+
+  const handleExecuteClick = useCallback(() => {
+    const file = selectedFileRef.current;
+    if (!file) {
+      Alert.alert('No File Selected', 'Please pick an image or PDF document first.');
+      return;
+    }
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    if (isPdf) {
+      setIsPageModalOpen(true);
+    } else {
+      triggerAnalysis();
+    }
+  }, [triggerAnalysis]);
 
   // Listen for shared files passed via route params
   useEffect(() => {
@@ -592,10 +767,11 @@ export default function XRayScreen() {
     return Array.from(chosen);
   }, [parsedData]);
 
-  // Helper to open Sentence X-Ray Modal
-  const handleSentenceClick = (sentObj: any) => {
+  // Helper to open Sentence X-Ray Modal with On-Demand RAG Query support
+  const handleSentenceClick = async (sentObj: any) => {
     Haptics.selectionAsync();
     setActiveSentence(sentObj);
+    activeSentenceRef.current = sentObj;
     setActiveSubTab('DEPTH');
     setIsSentenceModalOpen(true);
     if (parsedData) {
@@ -605,6 +781,67 @@ export default function XRayScreen() {
         activeSubTab: 'DEPTH',
         activeWord: null,
       });
+    }
+
+    const p = sentObj?.payload;
+    if (!p || (!p.deep_dive && !p.context_depth)) {
+      setIsSentenceLoading(true);
+      try {
+        const allSentences = [...(parsedData?.sentences || [])];
+        const sIdx = allSentences.findIndex((s: any) => s.text === sentObj.text);
+        let localWindow = '';
+
+        if (sIdx !== -1) {
+          const start = Math.max(0, sIdx - 3);
+          const end = Math.min(allSentences.length, sIdx + 4);
+          localWindow = allSentences.slice(start, end).map((s: any) => s.text).join(' ');
+        } else {
+          const fullText = parsedData?.extracted_text || parsedData?.plain_text || '';
+          const pos = fullText.indexOf(sentObj.text);
+          if (pos !== -1) {
+            const start = Math.max(0, pos - 400);
+            const end = Math.min(fullText.length, pos + sentObj.text.length + 400);
+            localWindow = fullText.slice(start, end);
+          } else {
+            localWindow = sentObj.text;
+          }
+        }
+
+        const heading = sentObj.section_heading || null;
+
+        const data = await xrayQueryAPI({
+          sentence: sentObj.text,
+          subject: subject.toLowerCase(),
+          local_context: localWindow,
+          section_heading: heading,
+        });
+
+        if (data) {
+          const updatedSent = { ...sentObj, payload: data };
+          if (activeSentenceRef.current?.text === sentObj.text) {
+            setActiveSentence(updatedSent);
+          }
+          if (sIdx !== -1) {
+            allSentences[sIdx] = updatedSent;
+          } else {
+            allSentences.push(updatedSent);
+          }
+          const updatedParsed = { ...parsedData, sentences: [...allSentences] };
+          setParsedData(updatedParsed);
+          if (activeSentenceRef.current?.text === sentObj.text) {
+            syncActiveSession({
+              ...updatedParsed,
+              activeSentence: updatedSent,
+              activeSubTab: 'DEPTH',
+              activeWord: null,
+            });
+          }
+        }
+      } catch (err) {
+        console.warn('On-demand sentence query warning:', err);
+      } finally {
+        setIsSentenceLoading(false);
+      }
     }
   };
 
@@ -641,13 +878,18 @@ export default function XRayScreen() {
   const handleReset = () => {
     setParsedData(null);
     setSelectedFile(null);
+    setShowSuccess(false);
     setIsUploading(false);
     isUploadingRef.current = false;
     lastHandledFileKeyRef.current = null;
     setActiveSentence(null);
+    activeSentenceRef.current = null;
     setIsSentenceModalOpen(false);
+    setIsSentenceLoading(false);
     setActiveWord(null);
     setIsWordModalOpen(false);
+    setIsPageModalOpen(false);
+    setPageRangeInput('');
     syncActiveSession(null);
   };
 
@@ -866,10 +1108,8 @@ export default function XRayScreen() {
                       inner.includes(s.text))
                 ) || {
                   text: inner,
-                  payload:
-                    parsedData.sentences?.[yhIdx]?.payload ||
-                    parsedData.sentences?.[0]?.payload ||
-                    parsedData,
+                  is_key_insight: true,
+                  payload: (parsedData.sentences?.[yhIdx]?.text === inner ? parsedData.sentences?.[yhIdx]?.payload : null),
                 };
 
                 return (
@@ -1026,428 +1266,970 @@ export default function XRayScreen() {
   }, [activeSentence, parsedData]);
 
   const mdStyles = useMemo(() => ({
-    body: { color: colors.foreground, fontSize: 15, lineHeight: 24 },
-    heading1: { fontSize: 20, color: colors.foreground, fontWeight: '900' as const, marginTop: 14, marginBottom: 6, letterSpacing: -0.3 },
-    heading2: { fontSize: 17, color: colors.foreground, fontWeight: '800' as const, marginTop: 12, marginBottom: 4, letterSpacing: -0.2 },
-    heading3: { fontSize: 15, color: colors.foreground, fontWeight: '700' as const, marginTop: 10, marginBottom: 4 },
-    strong: { fontWeight: '700' as const, color: colors.foreground },
-    em: { fontStyle: 'italic' as const, color: colors.mutedForeground },
+    body: { color: '#334155', fontSize: 15.5, lineHeight: 25, fontFamily: FONTS.ui, letterSpacing: -0.1 },
+    heading1: { fontSize: 21, color: '#0F172A', fontFamily: FONTS.title, fontWeight: '700' as const, marginTop: 18, marginBottom: 8, letterSpacing: -0.4 },
+    heading2: { fontSize: 17.5, color: '#0F172A', fontFamily: FONTS.title, fontWeight: '700' as const, marginTop: 16, marginBottom: 6, letterSpacing: -0.3 },
+    heading3: { fontSize: 15.5, color: '#0F172A', fontFamily: FONTS.title, fontWeight: '700' as const, marginTop: 12, marginBottom: 4 },
+    strong: { fontWeight: '700' as const, color: '#0F172A' },
+    em: { fontStyle: 'italic' as const, color: '#64748B' },
+    paragraph: { color: '#334155', fontSize: 15.5, lineHeight: 25, marginBottom: 12 },
     blockquote: {
-      backgroundColor: '#EEF2FF',
-      borderLeftColor: '#4F46E5',
-      borderLeftWidth: 4,
+      backgroundColor: 'rgba(240, 249, 255, 0.65)',
+      borderLeftColor: '#0284C7',
+      borderLeftWidth: 3.5,
       paddingHorizontal: 14,
       paddingVertical: 10,
       marginVertical: 10,
       borderRadius: 8,
     },
-    bullet_list: { marginTop: 6, marginBottom: 10 },
-    ordered_list: { marginTop: 6, marginBottom: 10 },
+    bullet_list: { marginVertical: 8 },
+    bullet_list_icon: { color: '#0284C7', fontSize: 10, marginRight: 8, top: 4 },
+    ordered_list: { marginVertical: 8 },
     list_item: { flexDirection: 'row' as const, alignItems: 'flex-start' as const, marginVertical: 4 },
     code_inline: {
-      backgroundColor: '#F1F5F9',
-      color: '#4338CA',
+      backgroundColor: 'rgba(224, 242, 254, 0.85)',
+      color: '#0284C7',
       paddingHorizontal: 6,
       paddingVertical: 2,
-      borderRadius: 4,
+      borderRadius: 5,
       fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
       fontSize: 13,
       fontWeight: '600' as const,
     },
     code_block: {
-      backgroundColor: '#0F172A',
-      color: '#F8FAFC',
+      backgroundColor: 'rgba(240, 249, 255, 0.85)',
+      color: '#0F172A',
       padding: 12,
-      borderRadius: 10,
-      marginVertical: 8,
+      borderRadius: 12,
+      marginVertical: 10,
       fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
       fontSize: 13,
     },
-    table: { borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 8, marginVertical: 8 },
-    th: { backgroundColor: '#F8FAFC', padding: 8, fontWeight: '700' as const },
-    td: { padding: 8, borderTopWidth: 1, borderTopColor: '#E2E8F0' },
-  }), [colors]);
+    fence: {
+      backgroundColor: 'rgba(240, 249, 255, 0.85)',
+      color: '#0F172A',
+      padding: 12,
+      borderRadius: 12,
+      marginVertical: 10,
+      fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+      fontSize: 13,
+    },
+    hr: {
+      backgroundColor: 'rgba(186, 230, 253, 0.60)',
+      height: 1,
+      marginVertical: 16,
+    },
+    link: { color: '#0284C7', textDecorationLine: 'underline' as const },
+    table: { borderWidth: 1, borderColor: 'rgba(186, 230, 253, 0.60)', borderRadius: 8, marginVertical: 8 },
+    th: { backgroundColor: 'rgba(240, 249, 255, 0.70)', fontFamily: FONTS.heading, padding: 8, fontWeight: '700' as const },
+    td: { padding: 8, borderTopWidth: 1, borderTopColor: 'rgba(186, 230, 253, 0.60)' },
+  }), []);
 
   return (
-    <SafeAreaView
-      style={[s.root, { backgroundColor: colors.background }]}
-      edges={['top']}
-      {...edgeSwipeResponder.panHandlers}
-    >
-      <ScrollView
-        style={s.scroll}
-        contentContainerStyle={[s.scrollContent, { paddingBottom: insets.bottom + 40 }]}
-        showsVerticalScrollIndicator={false}
+    <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+      {/* Luminous Ambient White & Blue Refraction Canvas */}
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        <LinearGradient
+          colors={['#FFFFFF', '#F0F9FF', '#E0F2FE', '#BAE6FD', '#F0F9FF']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0.6, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+        {/* Soft Ambient Blue Refraction Orbs */}
+        <View style={{ position: 'absolute', top: -40, right: -30, width: 360, height: 360, borderRadius: 180, backgroundColor: '#38BDF8', opacity: 0.22 }} />
+        <View style={{ position: 'absolute', top: 240, left: -50, width: 340, height: 340, borderRadius: 170, backgroundColor: '#60A5FA', opacity: 0.18 }} />
+        <View style={{ position: 'absolute', top: 580, right: -40, width: 320, height: 320, borderRadius: 160, backgroundColor: '#38BDF8', opacity: 0.16 }} />
+        <View style={{ position: 'absolute', bottom: -40, left: -30, width: 360, height: 360, borderRadius: 180, backgroundColor: '#0284C7', opacity: 0.14 }} />
+        <BlurView
+          style={StyleSheet.absoluteFill}
+          blurType="light"
+          blurAmount={Platform.OS === 'ios' ? 30 : 20}
+          reducedTransparencyFallbackColor="#FFFFFF"
+        />
+      </View>
+
+      <SafeAreaView
+        style={s.root}
+        edges={['top']}
+        {...edgeSwipeResponder.panHandlers}
       >
-        {/* Header */}
-        <View style={s.headerRow}>
-          <View style={s.headerIconContainer}>
-            <LinearGradient
-              colors={['#4F46E5', '#3730A3']}
-              style={s.headerIconGradient}
+        <ScrollView
+          style={s.scroll}
+          contentContainerStyle={[s.scrollContent, { paddingBottom: insets.bottom + 40 }]}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Top Navigation Row: Frosted Circular Back Button & Pill Badge */}
+          <View style={s.topNavRow}>
+            <TouchableOpacity
+              onPress={() => navigation.goBack()}
+              style={s.backBtn}
+              hitSlop={8}
+              activeOpacity={0.8}
             >
-              <Feather name="cpu" size={24} color="#FFFFFF" />
-            </LinearGradient>
-          </View>
-          <View style={{ flex: 1 }}>
-            <View style={s.badgeRow}>
-              <View style={s.scannerBadge}>
-                <Text style={s.scannerBadgeText}>SMART X-RAY MATRIX</Text>
-              </View>
+              <Feather name="arrow-left" size={20} color="#0F172A" />
+            </TouchableOpacity>
+            <View style={s.topStatusBadge}>
+              <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={20} reducedTransparencyFallbackColor="#FFFFFF" />
+              <LinearGradient
+                colors={['rgba(255, 255, 255, 0.95)', 'rgba(224, 242, 254, 0.70)']}
+                style={StyleSheet.absoluteFill}
+              />
+              <Feather name="cpu" size={12} color="#0284C7" />
+              <Text style={s.topStatusText}>AI NEURAL X-RAY</Text>
               <View style={s.pulseDot} />
             </View>
-            <Text style={[s.title, { color: colors.foreground }]}>
+          </View>
+
+          {/* Hero Block */}
+          <View style={s.heroBlock}>
+            <Text style={s.heroTitle}>
               {displaySubject} X-Ray
             </Text>
-            <Text style={[s.subtitle, { color: colors.mutedForeground }]}>
-              Interactive Broadsheet Scanner & UPSC Mentorship Engine
+            <Text style={s.heroSubtitle}>
+              Syllabus mapping, Prelims MCQs & statutory lexicon
             </Text>
           </View>
-        </View>
 
-        {/* Subject Selector Pills */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={s.subjectScroll}
-          contentContainerStyle={s.subjectContainer}
-        >
-          {CORE_SUBJECTS.map((sub) => {
-            const active = subject === sub;
-            return (
-              <TouchableOpacity
-                key={sub}
-                activeOpacity={0.7}
-                onPress={() => {
-                  setSubject(sub);
-                  Haptics.selectionAsync();
-                }}
-                style={[
-                  s.subjectPill,
-                  active
-                    ? { backgroundColor: '#4F46E5', borderColor: '#4F46E5' }
-                    : { backgroundColor: colors.card, borderColor: colors.border },
-                ]}
-              >
-                <Text
+          {/* Subject Selector Pills with Icons */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={s.subjectScroll}
+            contentContainerStyle={s.subjectContainer}
+          >
+            {CORE_SUBJECTS.map((sub) => {
+              const active = subject === sub;
+              return (
+                <TouchableOpacity
+                  key={sub}
+                  activeOpacity={0.75}
+                  onPress={() => {
+                    setSubject(sub);
+                    Haptics.selectionAsync();
+                  }}
                   style={[
-                    s.subjectPillText,
-                    active ? { color: '#FFFFFF', fontWeight: '700' } : { color: colors.foreground },
+                    s.subjectPill,
+                    active && s.subjectPillActive,
                   ]}
                 >
-                  {sub}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+                  <BlurView
+                    style={StyleSheet.absoluteFill}
+                    blurType="light"
+                    blurAmount={Platform.OS === 'ios' ? 25 : 20}
+                    reducedTransparencyFallbackColor="#FFFFFF"
+                  />
+                  {active ? (
+                    <>
+                      <LinearGradient
+                        colors={['rgba(2, 132, 199, 0.90)', 'rgba(3, 105, 161, 0.95)']}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 0.3, y: 1 }}
+                        style={StyleSheet.absoluteFill}
+                      />
+                      <LinearGradient
+                        colors={['rgba(255, 255, 255, 0.70)', 'rgba(255, 255, 255, 0.15)']}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={s.pillSpecularSheen}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <LinearGradient
+                        colors={['rgba(255, 255, 255, 0.88)', 'rgba(240, 249, 255, 0.55)']}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 0.3, y: 1 }}
+                        style={StyleSheet.absoluteFill}
+                      />
+                      <LinearGradient
+                        colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.20)']}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={s.pillSpecularSheen}
+                      />
+                    </>
+                  )}
+                  <Text
+                    style={[
+                      s.subjectPillText,
+                      active ? s.subjectPillTextActive : s.subjectPillTextInactive,
+                    ]}
+                  >
+                    {sub}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
 
-        {/* ─── 1. ACTIVE SYNTHESIS / ANALYZING STATE (Continuous Percentage) ─── */}
-        {isUploading && !parsedData && (
-          <View style={[s.uploadCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={s.analyzingFileRow}>
-              <View
-                style={[
-                  s.analyzingIconCircle,
-                  {
-                    backgroundColor: selectedFile?.type?.includes('pdf') ? '#FEF2F2' : '#EEF2FF',
-                  },
-                ]}
-              >
-                <Feather
-                  name={selectedFile?.type?.includes('pdf') ? 'file-text' : 'image'}
-                  size={24}
-                  color={selectedFile?.type?.includes('pdf') ? '#EF4444' : '#4F46E5'}
-                />
-              </View>
-              <View style={{ flex: 1, marginHorizontal: 12 }}>
-                <Text style={[s.analyzingFileName, { color: colors.foreground }]} numberOfLines={1}>
-                  {selectedFile?.name || 'Processing Document'}
-                </Text>
-                <Text style={[s.analyzingSubTag, { color: colors.mutedForeground }]}>
-                  {displaySubject} X-Ray Matrix · Semantic Scan
-                </Text>
-              </View>
-              {isCompleting ? (
-                <Feather name="check-circle" size={22} color="#10B981" />
-              ) : (
-                <ActivityIndicator size="small" color="#4F46E5" />
-              )}
-            </View>
-
-            {/* Continuous Progress Bar Track */}
-            <View style={[s.progressTrack, { backgroundColor: colors.border }]}>
-              <View
-                style={[
-                  s.progressFill,
-                  {
-                    width: `${Math.min(100, Math.max(5, simulatedProgress))}%`,
-                    backgroundColor: isCompleting ? '#10B981' : '#4F46E5',
-                  },
-                ]}
+          {/* ─── 1. ACTIVE SYNTHESIS / ANALYZING STATE (Continuous Percentage) ─── */}
+          {isUploading && !parsedData && (
+            <View style={s.uploadCard}>
+              <BlurView
+                style={StyleSheet.absoluteFill}
+                blurType="light"
+                blurAmount={20}
+                reducedTransparencyFallbackColor="#FFFFFF"
               />
-            </View>
-
-            {/* Percentage & Status Meta Row */}
-            <View style={s.progressMetaRow}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                <Text style={[s.progressPercentText, { color: isCompleting ? '#10B981' : colors.foreground }]}>
-                  {Math.round(simulatedProgress)}%
-                </Text>
-                <Text style={[s.progressStatusLabel, { color: colors.mutedForeground, flex: 1 }]} numberOfLines={1}>
-                  {isCompleting || simulatedProgress >= 100
-                    ? 'Analysis Complete!'
-                    : simulatedProgress < 25
-                    ? 'Step 1/4: Ingesting & OCR Document...'
-                    : simulatedProgress < 52
-                    ? 'Step 2/4: AI Concept & Topic Extraction...'
-                    : simulatedProgress < 78
-                    ? 'Step 3/4: Synthesizing Syllabus Linkages...'
-                    : 'Step 4/4: Compiling X-Ray Matrix...'}
-                </Text>
-              </View>
-              {elapsedSeconds > 0 && (
-                <Text style={[s.progressElapsedText, { color: colors.mutedForeground }]}>
-                  {elapsedSeconds}s
-                </Text>
-              )}
-            </View>
-          </View>
-        )}
-
-        {/* ─── 2. SELECTED FILE READY TO ANALYZE ─── */}
-        {!isUploading && selectedFile && !parsedData && (
-          <View style={[s.uploadCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={s.analyzingFileRow}>
-              <View
-                style={[
-                  s.analyzingIconCircle,
-                  {
-                    backgroundColor: selectedFile.type?.includes('pdf') ? '#FEF2F2' : '#EEF2FF',
-                  },
-                ]}
-              >
-                <Feather
-                  name={selectedFile.type?.includes('pdf') ? 'file-text' : 'image'}
-                  size={24}
-                  color={selectedFile.type?.includes('pdf') ? '#EF4444' : '#4F46E5'}
-                />
-              </View>
-              <View style={{ flex: 1, marginHorizontal: 12 }}>
-                <Text style={[s.analyzingFileName, { color: colors.foreground }]} numberOfLines={1}>
-                  {selectedFile.name}
-                </Text>
-                <Text style={[s.analyzingSubTag, { color: colors.mutedForeground }]}>
-                  Ready for {displaySubject} Deep X-Ray
-                </Text>
-              </View>
-              <TouchableOpacity
-                onPress={() => setSelectedFile(null)}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              >
-                <Feather name="x-circle" size={20} color={colors.mutedForeground} />
-              </TouchableOpacity>
-            </View>
-
-            <TouchableOpacity
-              activeOpacity={0.85}
-              style={s.analyzeBtn}
-              onPress={() => triggerAnalysis()}
-            >
               <LinearGradient
-                colors={['#4F46E5', '#3730A3']}
+                colors={['rgba(255, 255, 255, 0.88)', 'rgba(240, 249, 255, 0.65)', 'rgba(224, 242, 254, 0.25)']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
-                style={s.analyzeBtnGradient}
+                style={StyleSheet.absoluteFill}
+              />
+              <LinearGradient
+                colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.25)']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1.5 }}
+              />
+
+              <View style={s.analyzingFileRow}>
+                {/* Floating Outline Icon: NO background, NO border */}
+                <View style={s.floatingIcon}>
+                  <Feather
+                    name={selectedFile?.type?.includes('pdf') ? 'file-text' : 'image'}
+                    size={24}
+                    color="#0284C7"
+                  />
+                </View>
+                <View style={{ flex: 1, marginHorizontal: 12 }}>
+                  <Text style={s.analyzingFileName} numberOfLines={1}>
+                    {selectedFile?.name || 'Processing Document'}
+                  </Text>
+                  <Text style={s.analyzingSubTag}>
+                    {displaySubject} X-Ray Matrix · Semantic Scan
+                  </Text>
+                </View>
+                {isCompleting ? (
+                  <Feather name="check-circle" size={22} color="#059669" />
+                ) : (
+                  <ActivityIndicator size="small" color="#0284C7" />
+                )}
+              </View>
+
+              {/* Continuous Progress Bar Track */}
+              <View style={s.progressTrack}>
+                <LinearGradient
+                  colors={['#38BDF8', '#0284C7']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={[
+                    s.progressFill,
+                    {
+                      width: `${Math.min(100, Math.max(5, simulatedProgress))}%`,
+                    },
+                  ]}
+                />
+              </View>
+
+              {/* Percentage & Status Meta Row */}
+              <View style={s.progressMetaRow}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                  <Text style={[s.progressPercentText, { color: isCompleting ? '#059669' : '#0F172A' }]}>
+                    {Math.round(simulatedProgress)}%
+                  </Text>
+                  <Text style={s.progressStatusLabel} numberOfLines={1}>
+                    {isCompleting || simulatedProgress >= 100
+                      ? 'Analysis Complete!'
+                      : simulatedProgress < 25
+                      ? 'Step 1/4: Ingesting & OCR Document...'
+                      : simulatedProgress < 52
+                      ? 'Step 2/4: AI Concept & Topic Extraction...'
+                      : simulatedProgress < 78
+                      ? 'Step 3/4: Synthesizing Syllabus Linkages...'
+                      : 'Step 4/4: Compiling X-Ray Matrix...'}
+                  </Text>
+                </View>
+                {elapsedSeconds > 0 && (
+                  <Text style={s.progressElapsedText}>
+                    {elapsedSeconds}s
+                  </Text>
+                )}
+              </View>
+            </View>
+          )}
+
+          {/* ─── 2. SELECTED FILE READY TO ANALYZE ─── */}
+          {!isUploading && selectedFile && !parsedData && (
+            <View style={s.uploadCard}>
+              <BlurView
+                style={StyleSheet.absoluteFill}
+                blurType="light"
+                blurAmount={20}
+                reducedTransparencyFallbackColor="#FFFFFF"
+              />
+              <LinearGradient
+                colors={['rgba(255, 255, 255, 0.88)', 'rgba(240, 249, 255, 0.65)', 'rgba(224, 242, 254, 0.25)']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+              <LinearGradient
+                colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.25)']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1.5 }}
+              />
+
+              <View style={s.analyzingFileRow}>
+                {/* Floating Outline Icon: NO background, NO border */}
+                <View style={s.floatingIcon}>
+                  <Feather
+                    name={selectedFile.type?.includes('pdf') ? 'file-text' : 'image'}
+                    size={24}
+                    color="#0284C7"
+                  />
+                </View>
+                <View style={{ flex: 1, marginHorizontal: 12 }}>
+                  <Text style={s.analyzingFileName} numberOfLines={1}>
+                    {selectedFile.name}
+                  </Text>
+                  <Text style={s.analyzingSubTag}>
+                    Ready for {displaySubject} Deep X-Ray
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => setSelectedFile(null)}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
+                  <Feather name="x-circle" size={20} color="#64748B" />
+                </TouchableOpacity>
+              </View>
+
+              {/* Target Image Preview Window */}
+              {(selectedFile.type?.includes('image') || selectedFile.name?.match(/\.(jpg|jpeg|png)$/i)) && selectedFile.uri ? (
+                <View style={s.stagedImageWrap}>
+                  <View style={s.targetIsolatedBadge}>
+                    <Feather name="crosshair" size={11} color="#0284C7" />
+                    <Text style={s.targetIsolatedText}>Target Isolated</Text>
+                  </View>
+                  <Image source={{ uri: selectedFile.uri }} style={s.stagedImagePreview} resizeMode="contain" />
+                </View>
+              ) : null}
+
+              <TouchableOpacity
+                activeOpacity={0.85}
+                style={s.analyzeBtn}
+                onPress={handleExecuteClick}
               >
+                <BlurView
+                  style={StyleSheet.absoluteFill}
+                  blurType="light"
+                  blurAmount={Platform.OS === 'ios' ? 25 : 20}
+                  reducedTransparencyFallbackColor="#0284C7"
+                />
+                <LinearGradient
+                  colors={['rgba(2, 132, 199, 0.90)', 'rgba(3, 105, 161, 0.95)']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 0.3, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <LinearGradient
+                  colors={['rgba(255, 255, 255, 0.35)', 'rgba(255, 255, 255, 0.08)', 'transparent']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 0.8, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <LinearGradient
+                  colors={['rgba(255, 255, 255, 0.85)', 'rgba(255, 255, 255, 0.15)']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={s.btnSpecularSheen}
+                />
                 <View style={s.analyzingRow}>
                   <Feather name="zap" size={18} color="#FFFFFF" />
                   <Text style={s.analyzeBtnText}>Execute Semantic Analysis</Text>
                 </View>
-              </LinearGradient>
-            </TouchableOpacity>
+              </TouchableOpacity>
 
-            <TouchableOpacity
-              activeOpacity={0.7}
-              style={{ marginTop: 12, paddingVertical: 4 }}
-              onPress={() => setSelectedFile(null)}
-            >
-              <Text style={{ fontSize: 13, color: colors.mutedForeground, textAlign: 'center' }}>
-                Choose a different document
+              <TouchableOpacity
+                activeOpacity={0.7}
+                style={{ marginTop: 12, paddingVertical: 4 }}
+                onPress={() => setSelectedFile(null)}
+              >
+                <Text style={{ fontSize: 13, color: '#64748B', textAlign: 'center' }}>
+                  Choose a different document
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {/* ─── 3. IDLE DEEP VISION APERTURE STUDIO ─── */}
+          {!isUploading && !selectedFile && !parsedData && (
+            <View style={s.uploadCard}>
+              <BlurView
+                style={StyleSheet.absoluteFill}
+                blurType="light"
+                blurAmount={Platform.OS === 'ios' ? 28 : 20}
+                reducedTransparencyFallbackColor="#FFFFFF"
+              />
+              <LinearGradient
+                colors={[
+                  'rgba(255, 255, 255, 0.96)',
+                  'rgba(240, 249, 255, 0.82)',
+                  'rgba(224, 242, 254, 0.45)',
+                  'rgba(186, 230, 253, 0.35)',
+                ]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 0.3, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+              {/* Specular Diagonal Sheen */}
+              <LinearGradient
+                colors={[
+                  'rgba(255, 255, 255, 0.70)',
+                  'rgba(255, 255, 255, 0.15)',
+                  'transparent',
+                  'rgba(255, 255, 255, 0.10)',
+                ]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 0.85, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+              {/* Top Specular Rim Catch */}
+              <LinearGradient
+                colors={['rgba(255, 255, 255, 0.98)', 'rgba(255, 255, 255, 0.25)']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1.5 }}
+              />
+
+              {/* Top Studio Eyebrow */}
+              <Text style={s.studioHeaderPillText}>DEEP VISION OCR • {displaySubject.toUpperCase()}</Text>
+
+              {/* Studio Title & Subtitle */}
+              <Text style={s.uploadTitle}>Scan Study Material</Text>
+              <Text style={s.uploadSubtitle}>
+                Snap any textbook page, coaching handout, or multi-page PDF to extract instant syllabus linkages & MCQs.
               </Text>
-            </TouchableOpacity>
-          </View>
-        )}
 
-        {/* ─── 3. IDLE DEPLOY SOURCE MATERIAL CARD (Only when no file & not uploading) ─── */}
-        {!isUploading && !selectedFile && !parsedData && (
-          <View style={[s.uploadCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={s.uploadIconCircle}>
-              <Feather name="upload-cloud" size={32} color="#4F46E5" />
-            </View>
-            <Text style={[s.uploadTitle, { color: colors.foreground }]}>Deploy Source Material</Text>
-            <Text style={[s.uploadSubtitle, { color: colors.mutedForeground }]}>
-              Scan any textbook page, coaching snippet, or upload a multi-page PDF.
-            </Text>
+              {/* Bento Action Cards Row */}
+              <View style={s.bentoScanRow}>
+                {/* 1. Camera / Photo OCR Bento Card (Primary Azure) */}
+                <TouchableOpacity
+                  activeOpacity={0.88}
+                  style={s.scanBentoCard}
+                  onPress={handlePickImage}
+                >
+                  <BlurView
+                    style={StyleSheet.absoluteFill}
+                    blurType="light"
+                    blurAmount={Platform.OS === 'ios' ? 24 : 16}
+                    reducedTransparencyFallbackColor="#FFFFFF"
+                  />
+                  <LinearGradient
+                    colors={[
+                      'rgba(255, 255, 255, 0.95)',
+                      'rgba(240, 249, 255, 0.88)',
+                      'rgba(224, 242, 254, 0.75)',
+                      'rgba(186, 230, 253, 0.65)',
+                    ]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 0.3, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                  <LinearGradient
+                    colors={[
+                      'rgba(255, 255, 255, 0.70)',
+                      'rgba(255, 255, 255, 0.15)',
+                      'transparent',
+                    ]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 0.85, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                  <LinearGradient
+                    colors={['rgba(255, 255, 255, 0.98)', 'rgba(255, 255, 255, 0.25)']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1.5 }}
+                  />
 
-            <View style={s.btnRow}>
-              <TouchableOpacity
-                activeOpacity={0.75}
-                style={[s.pickBtn, { backgroundColor: '#4F46E5' }]}
-                onPress={handlePickImage}
-              >
-                <Feather name="image" size={16} color="#FFFFFF" />
-                <Text style={s.pickBtnText}>Camera / Gallery</Text>
-              </TouchableOpacity>
+                  <View style={s.bentoCardTop}>
+                    <View style={s.bentoIconCapsulePrimary}>
+                      <LinearGradient
+                        colors={['#0284C7', '#0369A1']}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                        style={StyleSheet.absoluteFill}
+                      />
+                      <Feather name="camera" size={14} color="#FFFFFF" />
+                    </View>
+                    <View style={s.bentoTitleWrap}>
+                      <Text style={s.bentoCardTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                        Snap Page
+                      </Text>
+                    </View>
+                  </View>
 
-              <TouchableOpacity
-                activeOpacity={0.75}
-                style={[s.pickBtn, { backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border }]}
-                onPress={handlePickDocument}
-              >
-                <Feather name="file-text" size={16} color={colors.foreground} />
-                <Text style={[s.pickBtnText, { color: colors.foreground }]}>PDF Document</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
+                  <Text style={s.bentoCardSub}>Camera or gallery book capture</Text>
 
-        {/* ─── INTERACTIVE DOCUMENT SHEET (75%+ Plain Text Balance) ─── */}
-        {parsedData && (
-          <View style={s.sheetWrapper}>
-            {/* Sheet Control Header */}
-            <View style={[s.sheetTopBar, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <View style={s.sheetLegendRow}>
-                <View style={s.legendItem}>
-                  <View style={[s.legendDot, { backgroundColor: '#FACC15' }]} />
-                  <Text style={s.legendText}>Yellow: Key Insights</Text>
+                  <View style={s.bentoCardFooter}>
+                    <Text style={s.bentoCardHintPrimary}>Instant OCR</Text>
+                    <View style={s.bentoArrowWrapPrimary}>
+                      <Feather name="arrow-up-right" size={13} color="#0284C7" />
+                    </View>
+                  </View>
+                </TouchableOpacity>
+
+                {/* 2. PDF Document Bento Card (Secondary Frosted Crystal) */}
+                <TouchableOpacity
+                  activeOpacity={0.88}
+                  style={s.scanBentoCard}
+                  onPress={handlePickDocument}
+                >
+                  <BlurView
+                    style={StyleSheet.absoluteFill}
+                    blurType="light"
+                    blurAmount={Platform.OS === 'ios' ? 24 : 16}
+                    reducedTransparencyFallbackColor="#FFFFFF"
+                  />
+                  <LinearGradient
+                    colors={[
+                      'rgba(255, 255, 255, 0.95)',
+                      'rgba(248, 250, 252, 0.90)',
+                      'rgba(241, 245, 249, 0.80)',
+                      'rgba(224, 231, 255, 0.50)',
+                    ]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 0.3, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                  <LinearGradient
+                    colors={[
+                      'rgba(255, 255, 255, 0.70)',
+                      'rgba(255, 255, 255, 0.15)',
+                      'transparent',
+                    ]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 0.85, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                  <LinearGradient
+                    colors={['rgba(255, 255, 255, 0.98)', 'rgba(255, 255, 255, 0.25)']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1.5 }}
+                  />
+
+                  <View style={s.bentoCardTop}>
+                    <View style={s.bentoIconCapsuleSecondary}>
+                      <LinearGradient
+                        colors={['#4F39F6', '#6366F1']}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                        style={StyleSheet.absoluteFill}
+                      />
+                      <Feather name="file-text" size={14} color="#FFFFFF" />
+                    </View>
+                    <View style={s.bentoTitleWrap}>
+                      <Text style={s.bentoCardTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                        PDF Document
+                      </Text>
+                    </View>
+                  </View>
+
+                  <Text style={s.bentoCardSub}>Coaching notes, digests & reports</Text>
+
+                  <View style={s.bentoCardFooter}>
+                    <Text style={s.bentoCardHintSecondary}>Multi-page split</Text>
+                    <View style={s.bentoArrowWrapSecondary}>
+                      <Feather name="arrow-up-right" size={13} color="#4F39F6" />
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              </View>
+
+              {/* Value Feature Capabilities Strip */}
+              <View style={s.valuePropsStrip}>
+                <View style={s.valuePropItem}>
+                  <View style={s.valuePropDot} />
+                  <Text style={s.valuePropText}>Syllabus Map</Text>
                 </View>
-                <View style={s.legendItem}>
-                  <View style={[s.legendDot, { backgroundColor: '#38BDF8' }]} />
-                  <Text style={s.legendText}>Cyan: Statutory Terms</Text>
+                <View style={s.valuePropDivider} />
+                <View style={s.valuePropItem}>
+                  <View style={s.valuePropDot} />
+                  <Text style={s.valuePropText}>Statutory Lexicon</Text>
+                </View>
+                <View style={s.valuePropDivider} />
+                <View style={s.valuePropItem}>
+                  <View style={s.valuePropDot} />
+                  <Text style={s.valuePropText}>Prelims MCQs</Text>
                 </View>
               </View>
             </View>
+          )}
 
-            {/* Document Canvas Card */}
-            <View style={[s.canvasCard, { backgroundColor: '#FFFFFF', borderColor: '#CBD5E1' }]}>
-              <View style={s.documentHeader}>
-                <View style={s.documentHeaderTopRow}>
-                  <View style={{ flex: 1, paddingRight: 8 }}>
-                    <Text style={s.documentTitleText}>
-                      {parsedData.document_title || 'UPSC Document Analysis'}
-                    </Text>
+          {/* ─── EXTRACTION COMPLETE SUCCESS BANNER ─── */}
+          {showSuccess && (
+            <View style={s.successBanner}>
+              <Feather name="check-circle" size={20} color="#059669" style={{ marginTop: 2 }} />
+              <View style={{ flex: 1 }}>
+                <Text style={s.successBannerTitle}>✅ Extraction Complete — Your X-Ray Analysis is Ready!</Text>
+                <Text style={s.successBannerSub}>
+                  Scroll down to see the highlighted text sheet. Tap any <Text style={{ backgroundColor: 'rgba(254, 240, 138, 0.65)', color: '#713F12', fontWeight: '700' }}>yellow sentence</Text> for UPSC analysis or any <Text style={{ color: '#0284C7', textDecorationLine: 'underline', fontWeight: '700' }}>blue word</Text> for its meaning.
+                </Text>
+              </View>
+              <TouchableOpacity onPress={() => setShowSuccess(false)} hitSlop={8}>
+                <Feather name="x" size={16} color="#059669" />
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {/* ─── INTERACTIVE DOCUMENT SHEET (75%+ Plain Text Balance) ─── */}
+          {parsedData && (
+            <View style={s.sheetWrapper}>
+              {/* Sheet Control Header */}
+              <View style={s.sheetTopBar}>
+                <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={20} reducedTransparencyFallbackColor="#FFFFFF" />
+                <LinearGradient
+                  colors={['rgba(255, 255, 255, 0.85)', 'rgba(240, 249, 255, 0.65)']}
+                  style={StyleSheet.absoluteFill}
+                />
+                <View style={s.sheetLegendRow}>
+                  <View style={s.legendItem}>
+                    <View style={[s.legendDot, { backgroundColor: '#FACC15' }]} />
+                    <Text style={s.legendText}>Yellow: Key Insights</Text>
                   </View>
-                  <TouchableOpacity
-                    activeOpacity={0.7}
-                    onPress={handleReset}
-                    style={s.sheetCloseBtn}
-                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                  >
-                    <Feather name="x" size={20} color="#475569" />
-                  </TouchableOpacity>
+                  <View style={s.legendItem}>
+                    <View style={[s.legendDot, { backgroundColor: '#38BDF8' }]} />
+                    <Text style={s.legendText}>Cyan: Statutory Terms</Text>
+                  </View>
                 </View>
-                <Text style={s.instructionSubtext}>
-                  Tap any yellow sentence for 5-tab UPSC mentorship or cyan terms for dictionary meanings.
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  onPress={handleReset}
+                  style={s.resetBtn}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Text style={s.resetBtnText}>Reset</Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Document Canvas Card */}
+              <View style={s.canvasCard}>
+                <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={25} reducedTransparencyFallbackColor="#FFFFFF" />
+                <LinearGradient
+                  colors={['rgba(255, 255, 255, 0.90)', 'rgba(240, 249, 255, 0.70)', 'rgba(224, 242, 254, 0.30)']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <LinearGradient
+                  colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.25)']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1.5 }}
+                />
+
+                <View style={s.documentHeader}>
+                  <View style={s.documentHeaderTopRow}>
+                    <View style={{ flex: 1, paddingRight: 8 }}>
+                      <Text style={s.documentTitleText}>
+                        {parsedData.document_title || 'UPSC Document Analysis'}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      onPress={handleReset}
+                      style={s.sheetCloseBtn}
+                      hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                    >
+                      <Feather name="x" size={18} color="#0F172A" />
+                    </TouchableOpacity>
+                  </View>
+                  <Text style={s.instructionSubtext}>
+                    Tap any yellow sentence for 5-tab UPSC mentorship or cyan terms for dictionary meanings.
+                  </Text>
+                </View>
+
+                <View style={s.contentCanvas}>
+                  {renderDocumentContent()}
+                </View>
+              </View>
+            </View>
+          )}
+
+          {/* ─── 4. RECENT SUBJECT SCANS CAROUSEL ─── */}
+          {/* ─── 4A. RECENT SUBJECT SCANS CAROUSEL (When scans exist) ─── */}
+          {validHistory.length > 0 && !parsedData && (
+            <View style={s.historySection}>
+              <View style={s.historyHeaderRow}>
+                <View>
+                  <Text style={s.historySectionTitle}>Recent {displaySubject} Scans</Text>
+                  <Text style={s.historySectionSub}>Pick up previous analysis sessions</Text>
+                </View>
+                <View style={s.historyCountPill}>
+                  <Text style={s.historyCountPillText}>{validHistory.length} saved</Text>
+                </View>
+              </View>
+
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={s.historyList}
+              >
+                {validHistory
+                  .slice(0, 8)
+                  .map((item) => {
+                    const insightsCount =
+                      item.payload?.yellow_highlights?.length ||
+                      item.payload?.sentences?.filter((st: any) => st.is_key_insight)?.length ||
+                      0;
+                    const termsCount = item.payload?.dictionary?.length || 0;
+                    const scanDateLabel = formatScanDate(item.createdAt);
+                    const cardSub = item.subject || displaySubject;
+                    const cardSubIcon = getSubjectIconName(cardSub);
+
+                    return (
+                      <TouchableOpacity
+                        key={item.id}
+                        activeOpacity={0.82}
+                        onPress={() => {
+                          Haptics.selectionAsync();
+                          if (item.payload) {
+                            setParsedData(item.payload);
+                            setShowSuccess(true);
+                            syncActiveSession(item.payload);
+                          }
+                        }}
+                        style={s.historyCard}
+                      >
+                        <BlurView
+                          style={StyleSheet.absoluteFill}
+                          blurType="light"
+                          blurAmount={Platform.OS === 'ios' ? 24 : 16}
+                          reducedTransparencyFallbackColor="#FFFFFF"
+                        />
+                        <LinearGradient
+                          colors={[
+                            'rgba(255, 255, 255, 0.95)',
+                            'rgba(240, 249, 255, 0.85)',
+                            'rgba(224, 242, 254, 0.70)',
+                            'rgba(147, 197, 253, 0.65)',
+                          ]}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 0.3, y: 1 }}
+                          style={StyleSheet.absoluteFill}
+                        />
+                        <LinearGradient
+                          colors={[
+                            'rgba(255, 255, 255, 0.65)',
+                            'rgba(255, 255, 255, 0.15)',
+                            'transparent',
+                          ]}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 0.85, y: 1 }}
+                          style={StyleSheet.absoluteFill}
+                        />
+                        <LinearGradient
+                          colors={['rgba(255, 255, 255, 0.98)', 'rgba(255, 255, 255, 0.25)']}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 1, y: 0 }}
+                          style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1.5 }}
+                        />
+
+                        {/* Top Metadata Row */}
+                        <View style={s.historyBadgeRow}>
+                          <View style={s.historySubjectBadge}>
+                            <Feather name={cardSubIcon as any} size={11} color="#0284C7" />
+                            <Text style={s.historySubjectText}>{cardSub}</Text>
+                          </View>
+                          <View style={s.historyDatePill}>
+                            <View style={s.historyDateDot} />
+                            <Text style={s.historyDateText}>{scanDateLabel}</Text>
+                          </View>
+                        </View>
+
+                        {/* Scan Title / Excerpt */}
+                        <Text style={s.historyTitle} numberOfLines={2}>
+                          {item.sentenceExtracted || 'Textbook Extraction'}
+                        </Text>
+
+                        {/* Metrics Tags Row */}
+                        <View style={s.historyMetricsRow}>
+                          <View style={s.historyMetricPillYellow}>
+                            <Text style={s.historyMetricTextYellow}>
+                              ⚡ {insightsCount} Insights
+                            </Text>
+                          </View>
+                          <View style={s.historyMetricPillBlue}>
+                            <Text style={s.historyMetricTextBlue}>
+                              📖 {termsCount} Terms
+                            </Text>
+                          </View>
+                        </View>
+
+                        {/* Card Footer with Glass Arrow */}
+                        <View style={s.historyCardFooter}>
+                          <Text style={s.historyTapPrompt}>Review X-Ray</Text>
+                          <View style={s.historyArrowWrap}>
+                            <Feather name="arrow-right" size={13} color="#0284C7" />
+                          </View>
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+              </ScrollView>
+            </View>
+          )}
+
+          {/* ─── 4B. HOW IT WORKS / CAPABILITIES PREVIEW (When no past scans yet) ─── */}
+          {validHistory.length === 0 && !parsedData && (
+            <View style={s.capabilitiesCard}>
+              <BlurView
+                style={StyleSheet.absoluteFill}
+                blurType="light"
+                blurAmount={Platform.OS === 'ios' ? 24 : 16}
+                reducedTransparencyFallbackColor="#FFFFFF"
+              />
+              <LinearGradient
+                colors={[
+                  'rgba(255, 255, 255, 0.95)',
+                  'rgba(240, 249, 255, 0.82)',
+                  'rgba(224, 242, 254, 0.50)',
+                ]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 0.3, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+              <LinearGradient
+                colors={['rgba(255, 255, 255, 0.98)', 'rgba(255, 255, 255, 0.25)']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1.5 }}
+              />
+
+              <View style={s.capabilitiesHeader}>
+                <View style={s.capabilitiesBadge}>
+                  <Feather name="zap" size={11} color="#0284C7" />
+                  <Text style={s.capabilitiesBadgeText}>HOW IT WORKS</Text>
+                </View>
+                <Text style={s.capabilitiesTitle}>High-Yield UPSC Extraction</Text>
+                <Text style={s.capabilitiesSubtitle}>
+                  Upload any page or PDF above. The AI highlights and extracts 3 core pedagogical layers:
                 </Text>
               </View>
 
-              <View style={s.contentCanvas}>
-                {renderDocumentContent()}
+              <View style={s.capabilitiesGrid}>
+                <View style={s.capabilityRow}>
+                  <View style={s.capabilityIconAmber}>
+                    <Feather name="bookmark" size={15} color="#D97706" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.capabilityRowTitle}>Yellow Sentences • Key Insights</Text>
+                    <Text style={s.capabilityRowDesc}>
+                      High-yield facts, commissions, committees & Prelims statements with 5-tab analysis.
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={s.capabilityRow}>
+                  <View style={s.capabilityIconBlue}>
+                    <Feather name="book-open" size={15} color="#0284C7" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.capabilityRowTitle}>Cyan Terms • Legal & Statutory Lexicon</Text>
+                    <Text style={s.capabilityRowDesc}>
+                      Administrative jargon, constitutional articles & economic formulas with contextual glossary.
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={s.capabilityRow}>
+                  <View style={s.capabilityIconGreen}>
+                    <Feather name="check-circle" size={15} color="#059669" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.capabilityRowTitle}>Instant Prelims MCQs & Mains Frameworks</Text>
+                    <Text style={s.capabilityRowDesc}>
+                      Auto-generated test questions directly mapped to UPSC CSE GS syllabus standards.
+                    </Text>
+                  </View>
+                </View>
               </View>
             </View>
-          </View>
-        )}
-
-        {/* History Ledger Section */}
-        {history.length > 0 && !parsedData && (
-          <View style={s.historySection}>
-            <View style={s.historyHeaderRow}>
-              <Feather name="clock" size={16} color="#4F46E5" />
-              <Text style={[s.historySectionTitle, { color: colors.foreground }]}>
-                Past {displaySubject} Scans
-              </Text>
-            </View>
-
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={s.historyList}
-            >
-              {history.map((item) => (
-                <TouchableOpacity
-                  key={item.id}
-                  activeOpacity={0.75}
-                  onPress={() => {
-                    Haptics.selectionAsync();
-                    if (item.payload) {
-                      setParsedData(item.payload);
-                      syncActiveSession(item.payload);
-                    }
-                  }}
-                  style={[s.historyCard, { backgroundColor: colors.card, borderColor: colors.border }]}
-                >
-                  <View style={s.historyBadgeRow}>
-                    <Text style={s.historyDate}>
-                      {item.createdAt ? new Date(item.createdAt.toDate?.() || item.createdAt).toLocaleDateString() : 'Saved'}
-                    </Text>
-                    <View style={s.historyPill}>
-                      <Text style={s.historyPillText}>READY</Text>
-                    </View>
-                  </View>
-                  <Text style={[s.historyTitle, { color: colors.foreground }]} numberOfLines={2}>
-                    {item.sentenceExtracted || 'Textbook Extraction'}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
-        )}
-      </ScrollView>
+          )}
+        </ScrollView>
 
       {/* ─── 5-TAB SENTENCE X-RAY MODAL (Full Deep Depth Context & Pedagogical Parity) ─── */}
       <Modal
         visible={isSentenceModalOpen}
         animationType="slide"
         presentationStyle="pageSheet"
-        onRequestClose={() => setIsSentenceModalOpen(false)}
+        onRequestClose={() => {
+          setIsSentenceModalOpen(false);
+          setActiveSentence(null);
+          activeSentenceRef.current = null;
+          setIsSentenceLoading(false);
+          if (parsedData) {syncActiveSession({ ...parsedData, activeSentence: null });}
+        }}
       >
-        <SafeAreaView style={[s.modalRoot, { backgroundColor: colors.background }]} edges={['top']}>
-          {/* Header */}
-          <View style={[s.modalHeader, { borderBottomColor: colors.border, backgroundColor: colors.card }]}>
-            <View style={{ flex: 1, paddingRight: 8 }}>
-              <View style={s.modalTitleBadgeRow}>
-                <View style={s.modalPulseDot} />
-                <Text style={[s.modalSubjectBadge, { color: colors.foreground }]}>
-                  UPSC SENTENCE X-RAY
-                </Text>
-                {parsedData?.document_title && (
-                  <View style={s.docTitlePill}>
-                    <Text style={s.docTitlePillText} numberOfLines={1}>
-                      📄 {parsedData.document_title}
-                    </Text>
-                  </View>
-                )}
-              </View>
-              <Text style={[s.modalSubHeaderLabel, { color: colors.mutedForeground }]}>
-                Master Mentor Synthesis & Static Linkages
-              </Text>
-            </View>
+        <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+          {/* Luminous Ambient White & Blue Refraction Canvas */}
+          <View style={StyleSheet.absoluteFill} pointerEvents="none">
+            <LinearGradient
+              colors={['#FFFFFF', '#F0F9FF', '#E0F2FE', '#BAE6FD', '#F0F9FF']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 0.6, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+            {/* Soft Ambient Refraction Orbs */}
+            <View style={{ position: 'absolute', top: -40, right: -30, width: 360, height: 360, borderRadius: 180, backgroundColor: '#38BDF8', opacity: 0.22 }} />
+            <View style={{ position: 'absolute', top: 260, left: -50, width: 340, height: 340, borderRadius: 170, backgroundColor: '#60A5FA', opacity: 0.18 }} />
+            <View style={{ position: 'absolute', top: 580, right: -40, width: 320, height: 320, borderRadius: 160, backgroundColor: '#38BDF8', opacity: 0.16 }} />
+            <View style={{ position: 'absolute', bottom: -40, left: -30, width: 360, height: 360, borderRadius: 180, backgroundColor: '#0284C7', opacity: 0.14 }} />
+            <BlurView
+              style={StyleSheet.absoluteFill}
+              blurType="light"
+              blurAmount={Platform.OS === 'ios' ? 30 : 20}
+              reducedTransparencyFallbackColor="#FFFFFF"
+            />
+          </View>
+
+          {/* Frosted Header */}
+          <View style={s.modalHeader}>
             <TouchableOpacity
               onPress={() => {
                 setIsSentenceModalOpen(false);
+                setActiveSentence(null);
+                activeSentenceRef.current = null;
+                setIsSentenceLoading(false);
                 if (parsedData) {syncActiveSession({ ...parsedData, activeSentence: null });}
               }}
-              style={[s.modalCloseBtn, { backgroundColor: colors.background }]}
+              style={s.modalNavBtn}
+              hitSlop={8}
+              activeOpacity={0.8}
             >
-              <Feather name="x" size={20} color={colors.foreground} />
+              <Feather name="x" size={19} color="#0F172A" />
             </TouchableOpacity>
+
+            <View style={s.modalSubjectPill}>
+              <View style={s.modalSubjectDot} />
+              <Text style={s.modalSubjectText}>UPSC SENTENCE X-RAY</Text>
+            </View>
+
+            {parsedData?.document_title ? (
+              <View style={s.docTitlePill}>
+                <Text style={s.docTitlePillText} numberOfLines={1}>
+                  {parsedData.document_title}
+                </Text>
+              </View>
+            ) : <View style={{ width: 38 }} />}
           </View>
 
           {/* Target Sentence Banner */}
           <View style={s.targetSentenceBanner}>
+            <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={20} reducedTransparencyFallbackColor="#FFFFFF" />
+            <LinearGradient
+              colors={['rgba(240, 249, 255, 0.90)', 'rgba(224, 242, 254, 0.75)']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-              <Feather name="bookmark" size={12} color="#A5B4FC" />
+              <Feather name="bookmark" size={12} color="#0284C7" />
               <Text style={s.targetSentenceLabel}>SELECTED SENTENCE</Text>
             </View>
             <Text style={s.targetSentenceQuote}>
@@ -1467,8 +2249,8 @@ export default function XRayScreen() {
               onPress={() => handleTabChange('DEPTH')}
               style={[s.tabButton, activeSubTab === 'DEPTH' && s.tabButtonActive]}
             >
-              <Feather name="layers" size={14} color={activeSubTab === 'DEPTH' ? '#4F46E5' : colors.mutedForeground} />
-              <Text style={[s.tabButtonText, activeSubTab === 'DEPTH' ? s.tabButtonTextActive : { color: colors.mutedForeground }]}>
+              <Feather name="layers" size={14} color={activeSubTab === 'DEPTH' ? '#0284C7' : '#64748B'} />
+              <Text style={[s.tabButtonText, activeSubTab === 'DEPTH' ? s.tabButtonTextActive : s.tabButtonTextInactive]}>
                 Context Depth
               </Text>
             </TouchableOpacity>
@@ -1478,8 +2260,8 @@ export default function XRayScreen() {
               onPress={() => handleTabChange('STATIC')}
               style={[s.tabButton, activeSubTab === 'STATIC' && s.tabButtonActive]}
             >
-              <Feather name={getHistoryTabConfig().icon as any} size={14} color={activeSubTab === 'STATIC' ? '#4F46E5' : colors.mutedForeground} />
-              <Text style={[s.tabButtonText, activeSubTab === 'STATIC' ? s.tabButtonTextActive : { color: colors.mutedForeground }]}>
+              <Feather name={getHistoryTabConfig().icon as any} size={14} color={activeSubTab === 'STATIC' ? '#0284C7' : '#64748B'} />
+              <Text style={[s.tabButtonText, activeSubTab === 'STATIC' ? s.tabButtonTextActive : s.tabButtonTextInactive]}>
                 {getHistoryTabConfig().label}
               </Text>
             </TouchableOpacity>
@@ -1489,8 +2271,8 @@ export default function XRayScreen() {
               onPress={() => handleTabChange('PRELIMS')}
               style={[s.tabButton, activeSubTab === 'PRELIMS' && s.tabButtonActive]}
             >
-              <Feather name="target" size={14} color={activeSubTab === 'PRELIMS' ? '#4F46E5' : colors.mutedForeground} />
-              <Text style={[s.tabButtonText, activeSubTab === 'PRELIMS' ? s.tabButtonTextActive : { color: colors.mutedForeground }]}>
+              <Feather name="target" size={14} color={activeSubTab === 'PRELIMS' ? '#0284C7' : '#64748B'} />
+              <Text style={[s.tabButtonText, activeSubTab === 'PRELIMS' ? s.tabButtonTextActive : s.tabButtonTextInactive]}>
                 Prelims MCQs
               </Text>
             </TouchableOpacity>
@@ -1500,8 +2282,8 @@ export default function XRayScreen() {
               onPress={() => handleTabChange('CURRENT')}
               style={[s.tabButton, activeSubTab === 'CURRENT' && s.tabButtonActive]}
             >
-              <Feather name="globe" size={14} color={activeSubTab === 'CURRENT' ? '#4F46E5' : colors.mutedForeground} />
-              <Text style={[s.tabButtonText, activeSubTab === 'CURRENT' ? s.tabButtonTextActive : { color: colors.mutedForeground }]}>
+              <Feather name="globe" size={14} color={activeSubTab === 'CURRENT' ? '#0284C7' : '#64748B'} />
+              <Text style={[s.tabButtonText, activeSubTab === 'CURRENT' ? s.tabButtonTextActive : s.tabButtonTextInactive]}>
                 Current Affairs
               </Text>
             </TouchableOpacity>
@@ -1511,14 +2293,14 @@ export default function XRayScreen() {
               onPress={() => handleTabChange('REFERENCES')}
               style={[s.tabButton, activeSubTab === 'REFERENCES' && s.tabButtonActive]}
             >
-              <Feather name="book-open" size={14} color={activeSubTab === 'REFERENCES' ? '#4F46E5' : colors.mutedForeground} />
-              <Text style={[s.tabButtonText, activeSubTab === 'REFERENCES' ? s.tabButtonTextActive : { color: colors.mutedForeground }]}>
+              <Feather name="book-open" size={14} color={activeSubTab === 'REFERENCES' ? '#0284C7' : '#64748B'} />
+              <Text style={[s.tabButtonText, activeSubTab === 'REFERENCES' ? s.tabButtonTextActive : s.tabButtonTextInactive]}>
                 References
               </Text>
             </TouchableOpacity>
           </ScrollView>
 
-          {/* Tab Content Body */}
+          {/* Tab Content Body: Seamless Luxury Editorial Reading Flow */}
           {(() => {
             const p = activeSentence?.payload || activeSentence || {};
             const deepText = p.deep_dive || p.context_depth || p.content || parsedData?.deep_dive || parsedData?.context_depth;
@@ -1532,21 +2314,33 @@ export default function XRayScreen() {
               <ScrollView
                 style={s.modalBody}
                 contentContainerStyle={[s.modalBodyContent, { paddingBottom: insets.bottom + 40 }]}
+                showsVerticalScrollIndicator={false}
               >
+                {isSentenceLoading && (
+                  <View style={{ padding: 18, backgroundColor: 'rgba(224, 242, 254, 0.75)', borderRadius: 14, borderWidth: 1, borderColor: 'rgba(186, 230, 253, 0.85)', marginHorizontal: 16, marginVertical: 12, alignItems: 'center' }}>
+                    <ActivityIndicator size="small" color="#0284C7" />
+                    <Text style={{ marginTop: 8, fontSize: 13, fontWeight: '700', color: '#0F172A' }}>
+                      Synthesizing 5-Layer UPSC RAG Insight...
+                    </Text>
+                    <Text style={{ marginTop: 4, fontSize: 12, color: '#0284C7' }}>
+                      Retrieving standard textbook vectors & Gemini synthesis
+                    </Text>
+                  </View>
+                )}
                 {/* 1. Context Depth (DEPTH) */}
                 {activeSubTab === 'DEPTH' && (
                   <View style={s.tabSection}>
-                    <View style={[s.sectionHeaderBanner, { borderBottomColor: '#C7D2FE', backgroundColor: '#EEF2FF' }]}>
+                    <View style={[s.sectionHeaderBanner, { borderColor: 'rgba(186, 230, 253, 0.85)', backgroundColor: 'rgba(240, 249, 255, 0.80)' }]}>
                       <View style={{ flex: 1 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <Feather name="layers" size={14} color="#4338CA" />
-                          <Text style={[s.sectionHeaderTitle, { color: '#312E81' }]}>
+                          <Feather name="layers" size={14} color="#0284C7" />
+                          <Text style={[s.sectionHeaderTitle, { color: '#0F172A' }]}>
                             CONTEXTUAL DEPTH & ANALYTICAL BREAKDOWN
                           </Text>
                         </View>
                       </View>
-                      <View style={[s.provenanceBadge, { backgroundColor: '#E0E7FF', borderColor: '#C7D2FE' }]}>
-                        <Text style={[s.provenanceBadgeText, { color: '#3730A3' }]}>
+                      <View style={[s.provenanceBadge, { backgroundColor: 'rgba(224, 242, 254, 0.85)', borderColor: 'rgba(186, 230, 253, 0.85)' }]}>
+                        <Text style={[s.provenanceBadgeText, { color: '#0284C7' }]}>
                           Cross-Source Deep Synthesis
                         </Text>
                       </View>
@@ -1560,7 +2354,7 @@ export default function XRayScreen() {
                 {/* 2. Static / History Linkages (STATIC) */}
                 {activeSubTab === 'STATIC' && (
                   <View style={s.tabSection}>
-                    <View style={[s.sectionHeaderBanner, { borderBottomColor: '#FDE68A', backgroundColor: '#FEF3C7' }]}>
+                    <View style={[s.sectionHeaderBanner, { borderColor: 'rgba(253, 230, 138, 0.80)', backgroundColor: 'rgba(254, 243, 199, 0.70)' }]}>
                       <View style={{ flex: 1 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                           <Feather name={getHistoryTabConfig().icon as any} size={14} color="#B45309" />
@@ -1569,7 +2363,7 @@ export default function XRayScreen() {
                           </Text>
                         </View>
                       </View>
-                      <View style={[s.provenanceBadge, { backgroundColor: '#FEEBC8', borderColor: '#FDE68A' }]}>
+                      <View style={[s.provenanceBadge, { backgroundColor: 'rgba(254, 243, 199, 0.90)', borderColor: 'rgba(253, 230, 138, 0.90)' }]}>
                         <Text style={[s.provenanceBadgeText, { color: '#92400E' }]}>
                           Static Foundations & Authorities
                         </Text>
@@ -1584,7 +2378,7 @@ export default function XRayScreen() {
                 {/* 3. Statement-Based Prelims MCQs (PRELIMS) */}
                 {activeSubTab === 'PRELIMS' && (
                   <View style={s.tabSection}>
-                    <View style={[s.sectionHeaderBanner, { borderBottomColor: '#FDE68A', backgroundColor: '#FEF3C7' }]}>
+                    <View style={[s.sectionHeaderBanner, { borderColor: 'rgba(253, 230, 138, 0.80)', backgroundColor: 'rgba(254, 243, 199, 0.70)' }]}>
                       <View style={{ flex: 1 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                           <Feather name="target" size={14} color="#B45309" />
@@ -1593,7 +2387,7 @@ export default function XRayScreen() {
                           </Text>
                         </View>
                       </View>
-                      <View style={[s.provenanceBadge, { backgroundColor: '#FEEBC8', borderColor: '#FDE68A' }]}>
+                      <View style={[s.provenanceBadge, { backgroundColor: 'rgba(254, 243, 199, 0.90)', borderColor: 'rgba(253, 230, 138, 0.90)' }]}>
                         <Text style={[s.provenanceBadgeText, { color: '#92400E' }]}>
                           Statement-Based Active Recall
                         </Text>
@@ -1621,23 +2415,23 @@ export default function XRayScreen() {
                 {/* 4. Current Affairs & Editorial Linkages (CURRENT) */}
                 {activeSubTab === 'CURRENT' && (
                   <View style={s.tabSection}>
-                    <View style={[s.sectionHeaderBanner, { borderBottomColor: '#BAE6FD', backgroundColor: '#F0F9FF' }]}>
+                    <View style={[s.sectionHeaderBanner, { borderColor: 'rgba(186, 230, 253, 0.85)', backgroundColor: 'rgba(240, 249, 255, 0.80)' }]}>
                       <View style={{ flex: 1 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <Feather name="globe" size={14} color="#0369A1" />
+                          <Feather name="globe" size={14} color="#0284C7" />
                           <Text style={[s.sectionHeaderTitle, { color: '#075985' }]}>
                             RECENT CURRENT AFFAIRS & DAILY CA MATCHES
                           </Text>
                         </View>
                       </View>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                        <View style={[s.provenanceBadge, { backgroundColor: '#E0F2FE', borderColor: '#BAE6FD' }]}>
-                          <Text style={[s.provenanceBadgeText, { color: '#0369A1' }]}>
+                        <View style={[s.provenanceBadge, { backgroundColor: 'rgba(224, 242, 254, 0.85)', borderColor: 'rgba(186, 230, 253, 0.85)' }]}>
+                          <Text style={[s.provenanceBadgeText, { color: '#0284C7' }]}>
                             📰 Daily News & PIB
                           </Text>
                         </View>
-                        <View style={[s.provenanceBadge, { backgroundColor: '#EEF2FF', borderColor: '#C7D2FE' }]}>
-                          <Text style={[s.provenanceBadgeText, { color: '#4338CA' }]}>
+                        <View style={[s.provenanceBadge, { backgroundColor: 'rgba(240, 249, 255, 0.85)', borderColor: 'rgba(186, 230, 253, 0.80)' }]}>
+                          <Text style={[s.provenanceBadgeText, { color: '#0369A1' }]}>
                             ✍️ Editorial Blogs
                           </Text>
                         </View>
@@ -1652,16 +2446,16 @@ export default function XRayScreen() {
                 {/* 5. Authoritative References (REFERENCES) */}
                 {activeSubTab === 'REFERENCES' && (
                   <View style={s.tabSection}>
-                    <View style={[s.sectionHeaderBanner, { borderBottomColor: '#A7F3D0', backgroundColor: '#ECFDF5' }]}>
+                    <View style={[s.sectionHeaderBanner, { borderColor: 'rgba(167, 243, 208, 0.85)', backgroundColor: 'rgba(236, 253, 245, 0.75)' }]}>
                       <View style={{ flex: 1 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <Feather name="file-text" size={14} color="#047857" />
+                          <Feather name="file-text" size={14} color="#059669" />
                           <Text style={[s.sectionHeaderTitle, { color: '#065F46' }]}>
                             REFERENCES & EXTERNAL MATERIALS
                           </Text>
                         </View>
                       </View>
-                      <View style={[s.provenanceBadge, { backgroundColor: '#D1FAE5', borderColor: '#A7F3D0' }]}>
+                      <View style={[s.provenanceBadge, { backgroundColor: 'rgba(209, 250, 229, 0.85)', borderColor: 'rgba(167, 243, 208, 0.85)' }]}>
                         <Text style={[s.provenanceBadgeText, { color: '#065F46' }]}>
                           Authoritative Citations & Reports
                         </Text>
@@ -1675,7 +2469,7 @@ export default function XRayScreen() {
               </ScrollView>
             );
           })()}
-        </SafeAreaView>
+        </View>
       </Modal>
 
       {/* ─── UPSC DICTIONARY CARD MODAL (Blue Statutory Terms - Rule 7) ─── */}
@@ -1683,10 +2477,35 @@ export default function XRayScreen() {
         visible={isWordModalOpen}
         animationType="fade"
         transparent={true}
-        onRequestClose={() => setIsWordModalOpen(false)}
+        onRequestClose={() => {
+          setIsWordModalOpen(false);
+          setActiveWord(null);
+          if (parsedData) {syncActiveSession({ ...parsedData, activeWord: null });}
+        }}
       >
         <View style={s.dictOverlay}>
-          <View style={[s.dictCard, { backgroundColor: colors.background, borderColor: colors.border }]}>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => {
+              Haptics.selectionAsync();
+              setIsWordModalOpen(false);
+              setActiveWord(null);
+              if (parsedData) {syncActiveSession({ ...parsedData, activeWord: null });}
+            }}
+          />
+          <View style={s.dictCard}>
+            <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={25} reducedTransparencyFallbackColor="#FFFFFF" />
+            <LinearGradient
+              colors={['rgba(255, 255, 255, 0.95)', 'rgba(240, 249, 255, 0.85)']}
+              style={StyleSheet.absoluteFill}
+            />
+            <LinearGradient
+              colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.25)']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1.5 }}
+            />
             <View style={s.dictHeader}>
               <View style={s.dictBadge}>
                 <Feather name="book-open" size={14} color="#0284C7" />
@@ -1694,12 +2513,15 @@ export default function XRayScreen() {
               </View>
               <TouchableOpacity
                 onPress={() => {
+                  Haptics.selectionAsync();
                   setIsWordModalOpen(false);
+                  setActiveWord(null);
                   if (parsedData) {syncActiveSession({ ...parsedData, activeWord: null });}
                 }}
                 style={s.dictCloseBtn}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
-                <Feather name="x" size={18} color={colors.foreground} />
+                <Feather name="x" size={18} color="#0F172A" />
               </TouchableOpacity>
             </View>
 
@@ -1707,15 +2529,172 @@ export default function XRayScreen() {
               <Text style={s.dictWordTitle}>{activeWord?.word}</Text>
             </View>
 
-            <ScrollView style={s.dictBodyScroll}>
-              <Text style={[s.dictMeaningText, { color: colors.foreground }]}>
+            <ScrollView
+              style={s.dictBodyScroll}
+              contentContainerStyle={{ paddingBottom: 6 }}
+              showsVerticalScrollIndicator={false}
+            >
+              <Text style={s.dictMeaningText}>
                 {activeWord?.meaning}
               </Text>
             </ScrollView>
+
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => {
+                Haptics.selectionAsync();
+                setIsWordModalOpen(false);
+                setActiveWord(null);
+                if (parsedData) {syncActiveSession({ ...parsedData, activeWord: null });}
+              }}
+              style={s.dictActionCloseBtn}
+            >
+              <LinearGradient
+                colors={['#0284C7', '#0369A1']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={s.dictActionCloseGradient}
+              >
+                <Text style={s.dictActionCloseBtnText}>Close Definition</Text>
+              </LinearGradient>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+
+      {/* ─── PDF PAGE SELECTION MODAL (Parity with Website) ─── */}
+      <Modal
+        visible={isPageModalOpen}
+        animationType="fade"
+        transparent={true}
+        onRequestClose={() => setIsPageModalOpen(false)}
+      >
+        <TouchableOpacity
+          style={s.pageModalOverlay}
+          activeOpacity={1}
+          onPress={() => setIsPageModalOpen(false)}
+        >
+          <TouchableOpacity
+            style={s.pageModalCard}
+            activeOpacity={1}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={25} reducedTransparencyFallbackColor="#FFFFFF" />
+            <LinearGradient
+              colors={['rgba(255, 255, 255, 0.95)', 'rgba(240, 249, 255, 0.85)']}
+              style={StyleSheet.absoluteFill}
+            />
+            <LinearGradient
+              colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.25)']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1.5 }}
+            />
+            <View style={s.pageModalHeader}>
+              <View style={s.floatingIcon}>
+                <Feather name="file-text" size={22} color="#0284C7" />
+              </View>
+              <Text style={s.pageModalTitle}>Specify Pages Target</Text>
+            </View>
+            <Text style={s.pageModalSubtitle}>
+              Enter the exact page numbers you want to extract and analyze with X-Ray. (Leave blank to process the whole document)
+            </Text>
+            <TextInput
+              style={s.pageModalInput}
+              value={pageRangeInput}
+              onChangeText={setPageRangeInput}
+              placeholder="e.g. 5-7, 10, or leave empty"
+              placeholderTextColor="#94A3B8"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            <View style={s.pageModalButtonRow}>
+              <TouchableOpacity
+                style={s.pageModalBtnCancel}
+                onPress={() => setIsPageModalOpen(false)}
+              >
+                <Text style={s.pageModalBtnCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={s.pageModalBtnProceed}
+                onPress={() => {
+                  setIsPageModalOpen(false);
+                  triggerAnalysis(undefined, pageRangeInput);
+                }}
+              >
+                <LinearGradient
+                  colors={['#0284C7', '#0369A1']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={s.pageModalProceedGradient}
+                >
+                  <Text style={s.pageModalBtnProceedText}>Proceed</Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            </View>
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* ─── INSUFFICIENT AI CREDITS MODAL (Parity with Website) ─── */}
+      <Modal
+        visible={showInsufficientCreditsModal}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setShowInsufficientCreditsModal(false)}
+      >
+        <View style={s.insufficientCreditsOverlay}>
+          <View style={s.insufficientCreditsCard}>
+            <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={25} reducedTransparencyFallbackColor="#FFFFFF" />
+            <LinearGradient
+              colors={['rgba(255, 255, 255, 0.95)', 'rgba(254, 242, 242, 0.85)']}
+              style={StyleSheet.absoluteFill}
+            />
+            <LinearGradient
+              colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.25)']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1.5 }}
+            />
+            <View style={s.insufficientHeaderRow}>
+              <Feather name="alert-circle" size={20} color="#EF4444" />
+              <Text style={s.insufficientTitle}>Insufficient AI Credits</Text>
+            </View>
+            <Text style={s.insufficientBody}>
+              X-Ray Document Analysis requires 5 AI Credits. Your current balance is too low to continue.
+            </Text>
+            <View style={s.insufficientBtnRow}>
+              <TouchableOpacity
+                style={s.insufficientDismissBtn}
+                activeOpacity={0.8}
+                onPress={() => setShowInsufficientCreditsModal(false)}
+              >
+                <Text style={s.insufficientDismissText}>Dismiss</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={s.insufficientPurchaseBtn}
+                activeOpacity={0.8}
+                onPress={() => {
+                  setShowInsufficientCreditsModal(false);
+                  navigation.navigate('Upgrade' as any);
+                }}
+              >
+                <LinearGradient
+                  colors={['#0284C7', '#0369A1']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={s.insufficientPurchaseGradient}
+                >
+                  <Text style={s.insufficientPurchaseText}>Purchase Credits</Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+      </SafeAreaView>
+    </View>
   );
 }
 
@@ -1727,124 +2706,573 @@ const s = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: 16,
+    padding: 18,
   },
-  headerRow: {
+  topNavRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    justifyContent: 'space-between',
     marginBottom: 16,
+    marginTop: 4,
   },
-  headerIconContainer: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    overflow: 'hidden',
-  },
-  headerIconGradient: {
-    flex: 1,
+  backBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(255, 255, 255, 0.75)',
+    borderWidth: 1.2,
+    borderColor: 'rgba(255, 255, 255, 0.95)',
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 3,
   },
-  badgeRow: {
+  topPillsGroup: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 4,
   },
   scannerBadge: {
-    backgroundColor: '#EEF2FF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(224, 242, 254, 0.75)',
     borderWidth: 1,
-    borderColor: '#C7D2FE',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
+    borderColor: 'rgba(186, 230, 253, 0.75)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 16,
   },
   scannerBadgeText: {
-    color: '#4338CA',
-    fontSize: 10,
-    fontWeight: '900',
+    color: '#0284C7',
+    fontSize: 10.5,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+  },
+  topStatusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 16,
+    borderWidth: 1.2,
+    borderColor: 'rgba(255, 255, 255, 0.95)',
+    overflow: 'hidden',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+  },
+  topStatusText: {
+    color: '#0284C7',
+    fontSize: 10.5,
+    fontWeight: '800',
+    fontFamily: FONTS.ui,
     letterSpacing: 0.5,
   },
   pulseDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#10B981',
+    backgroundColor: '#38BDF8',
   },
-  title: {
-    fontSize: 24,
-    fontWeight: '900',
+  heroBlock: {
+    marginBottom: 16,
+  },
+  heroTitle: {
+    fontFamily: FONTS.heading,
+    fontSize: 28,
+    fontWeight: '700',
+    color: '#0F172A',
     letterSpacing: -0.5,
+    marginBottom: 4,
   },
-  subtitle: {
-    fontSize: 13,
-    marginTop: 2,
+  heroSubtitle: {
+    fontFamily: FONTS.ui,
+    fontSize: 13.5,
+    color: '#475569',
+    lineHeight: 19,
   },
   subjectScroll: {
     flexGrow: 0,
-    marginBottom: 16,
+    marginBottom: 20,
   },
   subjectContainer: {
     gap: 8,
     paddingVertical: 2,
   },
+  pillSpecularSheen: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 1.2,
+  },
   subjectPill: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingVertical: 8,
     borderRadius: 20,
-    borderWidth: 1,
+    borderWidth: 1.2,
+    borderColor: 'rgba(255, 255, 255, 0.90)',
+    overflow: 'hidden',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+  },
+  subjectPillActive: {
+    borderColor: 'rgba(255, 255, 255, 0.45)',
+    shadowColor: '#0284C7',
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
   },
   subjectPillText: {
     fontSize: 13,
     fontWeight: '600',
+    fontFamily: FONTS.ui,
+  },
+  subjectPillTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  subjectPillTextInactive: {
+    color: '#64748B',
   },
   uploadCard: {
-    borderRadius: 24,
-    borderWidth: 1,
-    padding: 24,
+    borderRadius: 28,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.95)',
+    padding: 20,
     alignItems: 'center',
     marginBottom: 24,
+    overflow: 'hidden',
+    position: 'relative',
+    shadowColor: '#38BDF8',
+    shadowOffset: { width: 0, height: 14 },
+    shadowOpacity: 0.16,
+    shadowRadius: 22,
+    elevation: 6,
   },
-  uploadIconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: '#EEF2FF',
+  studioHeaderPillText: {
+    fontSize: 11,
+    fontWeight: '800',
+    fontFamily: FONTS.ui,
+    color: '#0284C7',
+    letterSpacing: 0.6,
+    marginBottom: 6,
+    textAlign: 'center',
+  },
+  floatingUploadIcon: {
+    width: 66,
+    height: 66,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
+    marginBottom: 14,
+  },
+  uploadIconOuter: {
+    width: 66,
+    height: 66,
+    borderRadius: 33,
+    backgroundColor: 'rgba(2, 132, 199, 0.08)',
+    borderWidth: 1.2,
+    borderColor: 'rgba(56, 189, 248, 0.30)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  uploadIconInner: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  floatingIcon: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   uploadTitle: {
-    fontSize: 18,
+    fontFamily: FONTS.heading,
+    fontSize: 22,
     fontWeight: '800',
+    color: '#0F172A',
     marginBottom: 6,
+    letterSpacing: -0.4,
+    textAlign: 'center',
   },
   uploadSubtitle: {
+    fontFamily: FONTS.ui,
     fontSize: 13,
+    color: '#64748B',
     textAlign: 'center',
-    lineHeight: 18,
-    marginBottom: 20,
-    paddingHorizontal: 16,
+    lineHeight: 18.5,
+    marginBottom: 18,
+    paddingHorizontal: 6,
+  },
+  bentoScanRow: {
+    flexDirection: 'row',
+    gap: 12,
+    width: '100%',
+    marginBottom: 16,
+  },
+  scanBentoCard: {
+    flex: 1,
+    borderRadius: 22,
+    padding: 13,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.95)',
+    shadowColor: '#38BDF8',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
+    elevation: 4,
+    justifyContent: 'space-between',
+    minHeight: 136,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  bentoCardTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    marginBottom: 6,
+  },
+  bentoTitleWrap: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  bentoIconCapsulePrimary: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.20,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  bentoIconCapsuleSecondary: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    shadowColor: '#4F39F6',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.20,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  bentoCardTitle: {
+    fontFamily: FONTS.heading,
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.2,
+  },
+  bentoCardSub: {
+    fontFamily: FONTS.ui,
+    fontSize: 11,
+    color: '#64748B',
+    lineHeight: 15,
+    marginBottom: 8,
+  },
+  bentoCardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.60)',
+    paddingTop: 10,
+  },
+  bentoCardHintPrimary: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#0284C7',
+    fontFamily: FONTS.ui,
+  },
+  bentoCardHintSecondary: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#4F39F6',
+    fontFamily: FONTS.ui,
+  },
+  bentoArrowWrapPrimary: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.98)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 4,
+  },
+  bentoArrowWrapSecondary: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.98)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#4F39F6',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 4,
+  },
+  valuePropsStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: 'rgba(255, 255, 255, 0.88)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.95)',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    width: '100%',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 3,
+  },
+  valuePropItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  valuePropDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    backgroundColor: '#0284C7',
+  },
+  valuePropText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    fontFamily: FONTS.ui,
+    color: '#334155',
+  },
+  valuePropDivider: {
+    width: 1,
+    height: 10,
+    backgroundColor: 'rgba(203, 213, 225, 0.8)',
+  },
+  capabilitiesCard: {
+    borderRadius: 24,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.95)',
+    padding: 18,
+    marginBottom: 24,
+    overflow: 'hidden',
+    position: 'relative',
+    shadowColor: '#38BDF8',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.10,
+    shadowRadius: 16,
+    elevation: 3,
+  },
+  capabilitiesHeader: {
+    marginBottom: 14,
+  },
+  capabilitiesBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(255, 255, 255, 0.90)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.98)',
+    paddingHorizontal: 8,
+    paddingVertical: 3.5,
+    borderRadius: 10,
+    alignSelf: 'flex-start',
+    marginBottom: 8,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 2,
+  },
+  capabilitiesBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    fontFamily: FONTS.ui,
+    color: '#0284C7',
+    letterSpacing: 0.4,
+  },
+  capabilitiesTitle: {
+    fontFamily: FONTS.heading,
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.3,
+    marginBottom: 4,
+  },
+  capabilitiesSubtitle: {
+    fontFamily: FONTS.ui,
+    fontSize: 12.5,
+    color: '#64748B',
+    lineHeight: 17,
+  },
+  capabilitiesGrid: {
+    gap: 10,
+  },
+  capabilityRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.95)',
+    borderRadius: 16,
+    padding: 12,
+  },
+  capabilityIconAmber: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(254, 243, 199, 0.85)',
+    borderWidth: 1,
+    borderColor: 'rgba(253, 230, 138, 0.90)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  capabilityIconBlue: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(224, 242, 254, 0.85)',
+    borderWidth: 1,
+    borderColor: 'rgba(186, 230, 253, 0.90)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  capabilityIconGreen: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(220, 252, 231, 0.85)',
+    borderWidth: 1,
+    borderColor: 'rgba(187, 247, 208, 0.90)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  capabilityRowTitle: {
+    fontFamily: FONTS.heading,
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginBottom: 2,
+    letterSpacing: -0.2,
+  },
+  capabilityRowDesc: {
+    fontFamily: FONTS.ui,
+    fontSize: 11.5,
+    color: '#64748B',
+    lineHeight: 16,
   },
   btnRow: {
     flexDirection: 'row',
     gap: 12,
     width: '100%',
   },
-  pickBtn: {
-    flex: 1,
+  btnSpecularSheen: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 1.5,
+  },
+  btnInnerContent: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 14,
-    borderRadius: 14,
     gap: 8,
+    paddingHorizontal: 12,
   },
-  pickBtnText: {
+  primaryBtnIconBox: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255, 255, 255, 0.20)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryBtnIconBox: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(2, 132, 199, 0.10)',
+    borderWidth: 1,
+    borderColor: 'rgba(186, 230, 253, 0.70)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pickBtnPrimary: {
+    flex: 1,
+    height: 50,
+    borderRadius: 16,
+    overflow: 'hidden',
+    borderWidth: 1.2,
+    borderColor: 'rgba(255, 255, 255, 0.45)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.28,
+    shadowRadius: 12,
+    elevation: 4,
+  },
+  pickBtnTextPrimary: {
     color: '#FFFFFF',
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '700',
+    fontFamily: FONTS.ui,
+    letterSpacing: -0.2,
+  },
+  pickBtnSecondary: {
+    flex: 1,
+    height: 50,
+    borderRadius: 16,
+    overflow: 'hidden',
+    borderWidth: 1.2,
+    borderColor: 'rgba(255, 255, 255, 0.95)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#38BDF8',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 10,
+    elevation: 2,
+  },
+  pickBtnTextSecondary: {
+    color: '#0F172A',
+    fontSize: 13.5,
+    fontWeight: '700',
+    fontFamily: FONTS.ui,
+    letterSpacing: -0.2,
   },
   analyzingFileRow: {
     flexDirection: 'row',
@@ -1852,26 +3280,23 @@ const s = StyleSheet.create({
     width: '100%',
     marginBottom: 16,
   },
-  analyzingIconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   analyzingFileName: {
-    fontSize: 15,
+    fontFamily: FONTS.heading,
+    fontSize: 16,
     fontWeight: '700',
+    color: '#0F172A',
   },
   analyzingSubTag: {
     fontSize: 12,
     fontWeight: '500',
+    color: '#64748B',
     marginTop: 2,
   },
   progressTrack: {
     width: '100%',
     height: 8,
     borderRadius: 4,
+    backgroundColor: 'rgba(186, 230, 253, 0.40)',
     overflow: 'hidden',
     marginBottom: 10,
   },
@@ -1890,35 +3315,29 @@ const s = StyleSheet.create({
     fontWeight: '800',
   },
   progressStatusLabel: {
-    fontSize: 13,
-    fontWeight: '500',
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#64748B',
+    flex: 1,
   },
   progressElapsedText: {
     fontSize: 12,
     fontWeight: '600',
-  },
-  selectedFileBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    width: '100%',
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginTop: 14,
-    gap: 8,
-  },
-  selectedFileName: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '600',
+    color: '#64748B',
   },
   analyzeBtn: {
     width: '100%',
     borderRadius: 14,
     overflow: 'hidden',
     marginTop: 14,
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 3,
   },
   analyzeBtnGradient: {
+    width: '100%',
     paddingVertical: 15,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1942,8 +3361,15 @@ const s = StyleSheet.create({
     justifyContent: 'space-between',
     padding: 12,
     borderRadius: 16,
-    borderWidth: 1,
+    borderWidth: 1.2,
+    borderColor: 'rgba(186, 230, 253, 0.75)',
     marginBottom: 12,
+    overflow: 'hidden',
+    position: 'relative',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
   },
   sheetLegendRow: {
     flexDirection: 'row',
@@ -1966,32 +3392,32 @@ const s = StyleSheet.create({
     color: '#475569',
   },
   resetBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FEE2E2',
-    paddingHorizontal: 10,
+    paddingHorizontal: 6,
     paddingVertical: 4,
-    borderRadius: 8,
-    gap: 4,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   resetBtnText: {
     color: '#EF4444',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   canvasCard: {
-    borderRadius: 20,
-    borderWidth: 1.5,
-    padding: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
+    borderRadius: 24,
+    borderWidth: 1.2,
+    borderColor: 'rgba(186, 230, 253, 0.80)',
+    padding: 22,
+    overflow: 'hidden',
+    position: 'relative',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.08,
-    shadowRadius: 8,
+    shadowRadius: 18,
     elevation: 3,
   },
   documentHeader: {
-    borderBottomWidth: 3,
-    borderBottomColor: '#0F172A',
+    borderBottomWidth: 1.5,
+    borderBottomColor: 'rgba(186, 230, 253, 0.70)',
     paddingBottom: 12,
     marginBottom: 16,
   },
@@ -2004,18 +3430,23 @@ const s = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: 'rgba(255, 255, 255, 0.75)',
+    borderWidth: 1,
+    borderColor: 'rgba(186, 230, 253, 0.70)',
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 8,
   },
   documentTitleText: {
-    fontSize: 20,
-    fontWeight: '900',
+    fontFamily: FONTS.heading,
+    fontSize: 21,
+    fontWeight: '700',
     color: '#0F172A',
-    lineHeight: 26,
+    lineHeight: 28,
+    letterSpacing: -0.3,
   },
   instructionSubtext: {
+    fontFamily: FONTS.ui,
     fontSize: 12,
     color: '#64748B',
     marginTop: 4,
@@ -2032,15 +3463,16 @@ const s = StyleSheet.create({
     marginBottom: 8,
   },
   sheetHeading: {
+    fontFamily: FONTS.heading,
     fontSize: 18,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#0F172A',
     marginTop: 14,
     marginBottom: 8,
     letterSpacing: -0.3,
   },
   sheetHeadingYellow: {
-    backgroundColor: '#FEF08A',
+    backgroundColor: 'rgba(254, 240, 138, 0.75)',
     color: '#713F12',
     borderRadius: 6,
     paddingHorizontal: 8,
@@ -2052,13 +3484,14 @@ const s = StyleSheet.create({
     marginBottom: 6,
   },
   sheetSubheading: {
+    fontFamily: FONTS.heading,
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#1E293B',
     letterSpacing: -0.2,
   },
   sheetSubheadingYellow: {
-    backgroundColor: '#FEF08A',
+    backgroundColor: 'rgba(254, 240, 138, 0.75)',
     color: '#713F12',
     borderRadius: 6,
     paddingHorizontal: 8,
@@ -2070,7 +3503,7 @@ const s = StyleSheet.create({
     marginTop: 4,
     paddingLeft: 12,
     borderLeftWidth: 3,
-    borderLeftColor: '#94A3B8',
+    borderLeftColor: '#0284C7',
   },
   italicCallout: {
     fontSize: 14,
@@ -2088,190 +3521,351 @@ const s = StyleSheet.create({
     fontSize: 16,
     lineHeight: 25,
     marginRight: 8,
-    color: '#64748B',
+    color: '#0284C7',
     fontWeight: '700',
   },
   bulletContent: {
     flex: 1,
   },
   plainParagraph: {
-    fontSize: 15,
+    color: '#334155',
+    fontSize: 15.5,
     lineHeight: 25,
     fontWeight: '400',
   },
   yellowHighlight: {
-    backgroundColor: '#FEF08A',
+    backgroundColor: 'rgba(254, 240, 138, 0.65)',
     borderRadius: 4,
+    paddingHorizontal: 2,
     overflow: 'hidden',
   },
   yellowHighlightText: {
     color: '#713F12',
-    fontSize: 15,
+    fontSize: 15.5,
     lineHeight: 25,
     fontWeight: '600',
   },
   blueTermHighlight: {
-    backgroundColor: '#E0F2FE',
+    backgroundColor: 'rgba(224, 242, 254, 0.75)',
     color: '#0284C7',
     fontWeight: '700',
     textDecorationLine: 'underline',
-    borderRadius: 3,
-    paddingHorizontal: 2,
+    borderRadius: 4,
+    paddingHorizontal: 4,
+    paddingVertical: 1,
   },
   historySection: {
-    marginTop: 16,
+    marginBottom: 28,
   },
   historyHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 12,
+    justifyContent: 'space-between',
+    marginBottom: 14,
+    paddingHorizontal: 2,
   },
   historySectionTitle: {
-    fontSize: 15,
+    fontFamily: FONTS.heading,
+    fontSize: 17,
     fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.3,
+  },
+  historySectionSub: {
+    fontFamily: FONTS.ui,
+    fontSize: 12,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  historyCountPill: {
+    paddingHorizontal: 9.5,
+    paddingVertical: 3.5,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.95)',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 4,
+  },
+  historyCountPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    fontFamily: FONTS.ui,
+    color: '#64748B',
   },
   historyList: {
     gap: 12,
+    paddingRight: 16,
   },
   historyCard: {
-    width: 220,
-    padding: 14,
-    borderRadius: 16,
-    borderWidth: 1,
+    width: 236,
+    borderRadius: 24,
+    padding: 16,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.95)',
+    shadowColor: '#38BDF8',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.14,
+    shadowRadius: 18,
+    elevation: 4,
+    justifyContent: 'space-between',
+    minHeight: 168,
+    overflow: 'hidden',
+    position: 'relative',
   },
   historyBadgeRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 10,
   },
-  historyDate: {
+  historySubjectBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(255, 255, 255, 0.90)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.95)',
+    paddingHorizontal: 8,
+    paddingVertical: 3.5,
+    borderRadius: 12,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 2,
+  },
+  historySubjectText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    fontFamily: FONTS.ui,
+    color: '#0284C7',
+  },
+  historyDatePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4.5,
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+    paddingHorizontal: 7.5,
+    paddingVertical: 3,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.95)',
+  },
+  historyDateDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    backgroundColor: '#10B981',
+  },
+  historyDateText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#94A3B8',
-  },
-  historyPill: {
-    backgroundColor: '#DCFCE7',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  historyPillText: {
-    color: '#16A34A',
-    fontSize: 9,
-    fontWeight: '900',
+    fontFamily: FONTS.ui,
+    color: '#64748B',
   },
   historyTitle: {
-    fontSize: 13,
+    fontFamily: FONTS.heading,
+    fontSize: 14,
     fontWeight: '700',
-    lineHeight: 18,
+    color: '#0F172A',
+    lineHeight: 19,
+    letterSpacing: -0.2,
+    marginBottom: 10,
   },
-  modalRoot: {
-    flex: 1,
+  historyMetricsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 10,
+  },
+  historyMetricPillYellow: {
+    backgroundColor: 'rgba(254, 243, 199, 0.85)',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(253, 230, 138, 0.85)',
+  },
+  historyMetricTextYellow: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#92400E',
+    fontFamily: FONTS.ui,
+  },
+  historyMetricPillBlue: {
+    backgroundColor: 'rgba(224, 242, 254, 0.85)',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(186, 230, 253, 0.85)',
+  },
+  historyMetricTextBlue: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#0369A1',
+    fontFamily: FONTS.ui,
+  },
+  historyCardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.65)',
+    paddingTop: 8,
+  },
+  historyTapPrompt: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#64748B',
+    fontFamily: FONTS.ui,
+  },
+  historyArrowWrap: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.98)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.10,
+    shadowRadius: 4,
   },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 14,
     borderBottomWidth: 1,
+    borderBottomColor: 'rgba(186, 230, 253, 0.50)',
   },
-  modalTitleBadgeRow: {
+  modalNavBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(255, 255, 255, 0.75)',
+    borderWidth: 1.2,
+    borderColor: 'rgba(255, 255, 255, 0.95)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+  },
+  modalSubjectPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    flexWrap: 'wrap',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 14,
+    backgroundColor: 'rgba(224, 242, 254, 0.75)',
+    borderWidth: 1,
+    borderColor: 'rgba(186, 230, 253, 0.75)',
   },
-  modalPulseDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#4F46E5',
+  modalSubjectDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#0284C7',
   },
-  modalSubjectBadge: {
-    fontSize: 14,
-    fontWeight: '900',
-    letterSpacing: 0.5,
+  modalSubjectText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#0284C7',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
   },
   docTitlePill: {
-    backgroundColor: '#EEF2FF',
+    backgroundColor: 'rgba(255, 255, 255, 0.75)',
     borderWidth: 1,
-    borderColor: '#C7D2FE',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
+    borderColor: 'rgba(186, 230, 253, 0.75)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
     maxWidth: 160,
   },
   docTitlePillText: {
-    color: '#4338CA',
-    fontSize: 10,
+    color: '#0F172A',
+    fontSize: 10.5,
     fontWeight: '700',
   },
-  modalSubHeaderLabel: {
-    fontSize: 10,
-    fontWeight: '800',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-    marginTop: 2,
-  },
-  modalCloseBtn: {
-    padding: 6,
-    borderRadius: 20,
-  },
   targetSentenceBanner: {
-    backgroundColor: '#1E1B4B',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    marginHorizontal: 16,
+    marginTop: 12,
+    borderRadius: 16,
+    borderWidth: 1.2,
+    borderColor: 'rgba(186, 230, 253, 0.85)',
+    borderLeftWidth: 4,
+    borderLeftColor: '#0284C7',
+    padding: 14,
+    overflow: 'hidden',
+    position: 'relative',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
   },
   targetSentenceLabel: {
-    color: '#A5B4FC',
     fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 1,
+    fontWeight: '800',
+    color: '#0284C7',
+    letterSpacing: 0.8,
   },
   targetSentenceQuote: {
-    color: '#EEF2FF',
-    fontSize: 13,
-    lineHeight: 19,
+    fontFamily: FONTS.heading,
+    fontSize: 14,
+    lineHeight: 21,
     fontStyle: 'italic',
-    fontWeight: '500',
+    color: '#0F172A',
+    marginTop: 2,
   },
   tabScroll: {
     flexGrow: 0,
-    height: 46,
-    maxHeight: 46,
+    height: 48,
+    maxHeight: 48,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
-    backgroundColor: '#F8FAFC',
+    borderBottomColor: 'rgba(186, 230, 253, 0.60)',
+    backgroundColor: 'rgba(255, 255, 255, 0.60)',
+    marginTop: 8,
   },
   tabContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
     gap: 8,
-    height: 46,
+    height: 48,
   },
   tabButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 46,
-    paddingHorizontal: 12,
+    height: 48,
+    paddingHorizontal: 14,
     gap: 6,
     borderBottomWidth: 2.5,
     borderBottomColor: 'transparent',
   },
   tabButtonActive: {
-    borderBottomColor: '#4F46E5',
+    borderBottomColor: '#0284C7',
   },
   tabButtonText: {
     fontSize: 13,
-    fontWeight: '700',
   },
   tabButtonTextActive: {
-    color: '#4F46E5',
+    color: '#0284C7',
     fontWeight: '800',
+  },
+  tabButtonTextInactive: {
+    color: '#64748B',
+    fontWeight: '600',
   },
   modalBody: {
     flex: 1,
@@ -2288,11 +3882,11 @@ const s = StyleSheet.create({
     justifyContent: 'space-between',
     flexWrap: 'wrap',
     gap: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    borderBottomWidth: 1.5,
-    marginBottom: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderWidth: 1.2,
+    marginBottom: 8,
   },
   sectionHeaderTitle: {
     fontSize: 11,
@@ -2300,19 +3894,19 @@ const s = StyleSheet.create({
     letterSpacing: 0.8,
   },
   provenanceBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: 12,
     borderWidth: 1,
   },
   provenanceBadgeText: {
-    fontSize: 9.5,
+    fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.2,
   },
   dictOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 20,
@@ -2320,13 +3914,16 @@ const s = StyleSheet.create({
   dictCard: {
     width: '100%',
     maxWidth: 400,
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.15,
-    shadowRadius: 20,
+    borderRadius: 24,
+    borderWidth: 1.2,
+    borderColor: 'rgba(186, 230, 253, 0.80)',
+    padding: 22,
+    overflow: 'hidden',
+    position: 'relative',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.18,
+    shadowRadius: 24,
     elevation: 10,
   },
   dictHeader: {
@@ -2338,37 +3935,300 @@ const s = StyleSheet.create({
   dictBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#E0F2FE',
-    paddingHorizontal: 8,
+    backgroundColor: 'rgba(224, 242, 254, 0.85)',
+    borderWidth: 1,
+    borderColor: 'rgba(186, 230, 253, 0.85)',
+    paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 6,
+    borderRadius: 8,
     gap: 6,
   },
   dictBadgeText: {
     color: '#0284C7',
     fontSize: 10,
     fontWeight: '900',
+    letterSpacing: 0.4,
   },
   dictCloseBtn: {
     padding: 4,
   },
   dictWordBox: {
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomWidth: 1.5,
+    borderBottomColor: 'rgba(186, 230, 253, 0.70)',
     paddingBottom: 10,
     marginBottom: 12,
   },
   dictWordTitle: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: '#0369A1',
+    fontFamily: FONTS.heading,
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#0F172A',
   },
   dictBodyScroll: {
-    maxHeight: 250,
+    flexGrow: 0,
+    flexShrink: 1,
+    maxHeight: 240,
   },
   dictMeaningText: {
+    color: '#334155',
     fontSize: 15,
     lineHeight: 24,
+    fontWeight: '400',
+  },
+  dictActionCloseBtn: {
+    marginTop: 20,
+    width: '100%',
+    height: 46,
+    borderRadius: 14,
+    overflow: 'hidden',
+    flexShrink: 0,
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+  },
+  dictActionCloseGradient: {
+    width: '100%',
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dictActionCloseBtnText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  pageModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  pageModalCard: {
+    width: '100%',
+    maxWidth: 420,
+    borderRadius: 24,
+    borderWidth: 1.2,
+    borderColor: 'rgba(186, 230, 253, 0.80)',
+    padding: 24,
+    overflow: 'hidden',
+    position: 'relative',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.18,
+    shadowRadius: 24,
+    elevation: 10,
+  },
+  pageModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 8,
+  },
+  pageModalTitle: {
+    fontFamily: FONTS.heading,
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  pageModalSubtitle: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: '#475569',
+    marginBottom: 18,
+  },
+  pageModalInput: {
+    borderWidth: 1.2,
+    borderColor: 'rgba(186, 230, 253, 0.85)',
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#0F172A',
+    marginBottom: 20,
+  },
+  pageModalButtonRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  pageModalBtnCancel: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255, 255, 255, 0.80)',
+    borderWidth: 1.2,
+    borderColor: 'rgba(186, 230, 253, 0.70)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pageModalBtnCancelText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  pageModalBtnProceed: {
+    flex: 1,
+    borderRadius: 14,
+    overflow: 'hidden',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+  },
+  pageModalProceedGradient: {
+    width: '100%',
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pageModalBtnProceedText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  successBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: 'rgba(236, 253, 245, 0.80)',
+    borderWidth: 1.2,
+    borderColor: 'rgba(167, 243, 208, 0.80)',
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 16,
+    gap: 12,
+    shadowColor: '#10B981',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+  },
+  successBannerTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#065F46',
+    marginBottom: 3,
+  },
+  successBannerSub: {
+    fontSize: 12,
     fontWeight: '500',
+    color: '#047857',
+    lineHeight: 17,
+  },
+  stagedImageWrap: {
+    width: '100%',
+    height: 220,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+    borderWidth: 1.2,
+    borderColor: 'rgba(186, 230, 253, 0.75)',
+    marginTop: 12,
+    marginBottom: 6,
+    overflow: 'hidden',
+    position: 'relative',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  targetIsolatedBadge: {
+    position: 'absolute',
+    top: 10,
+    left: 10,
+    zIndex: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderWidth: 1,
+    borderColor: 'rgba(186, 230, 253, 0.80)',
+  },
+  targetIsolatedText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#0284C7',
+  },
+  stagedImagePreview: {
+    width: '100%',
+    height: '100%',
+  },
+  insufficientCreditsOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  insufficientCreditsCard: {
+    width: '100%',
+    maxWidth: 380,
+    borderRadius: 24,
+    padding: 22,
+    borderWidth: 1.2,
+    borderColor: 'rgba(254, 202, 202, 0.80)',
+    overflow: 'hidden',
+    position: 'relative',
+    shadowColor: '#EF4444',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.15,
+    shadowRadius: 18,
+    elevation: 10,
+  },
+  insufficientHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
+  },
+  insufficientTitle: {
+    fontFamily: FONTS.heading,
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#991B1B',
+  },
+  insufficientBody: {
+    fontSize: 13,
+    color: '#334155',
+    lineHeight: 18,
+    marginBottom: 18,
+    paddingLeft: 28,
+  },
+  insufficientBtnRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 10,
+  },
+  insufficientDismissBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.80)',
+    borderWidth: 1,
+    borderColor: 'rgba(186, 230, 253, 0.80)',
+    borderRadius: 12,
+  },
+  insufficientDismissText: {
+    color: '#64748B',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  insufficientPurchaseBtn: {
+    borderRadius: 12,
+    overflow: 'hidden',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+  },
+  insufficientPurchaseGradient: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  insufficientPurchaseText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
   },
 });

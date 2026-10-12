@@ -1,7 +1,7 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useColors } from '@/hooks/useColors';
-import Feather from 'react-native-vector-icons/Feather';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { Platform } from 'react-native';
 
 // Import tab screens
@@ -28,16 +28,21 @@ export default function MainTabs() {
           backgroundColor: colors.card,
           borderTopColor: colors.border,
           borderTopWidth: 1,
-          paddingBottom: Platform.OS === 'ios' ? 20 : 10,
+          paddingBottom: Platform.OS === 'ios' ? 26 : 10,
           paddingTop: 10,
-          height: Platform.OS === 'ios' ? 85 : 65,
-          elevation: 0,
-          shadowOpacity: 0,
+          height: Platform.OS === 'ios' ? 86 : 64,
+          elevation: 6,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: -3 },
+          shadowOpacity: 0.05,
+          shadowRadius: 10,
         },
         tabBarLabelStyle: {
-          fontFamily: 'Outfit-Medium',
-          fontSize: 11,
-          marginTop: 2,
+          fontFamily: Platform.select({ ios: 'Helvetica Neue', android: 'sans-serif-medium', default: 'System' }),
+          fontSize: 10.5,
+          fontWeight: '600',
+          letterSpacing: -0.2,
+          marginTop: 3,
         },
       }}
     >
@@ -45,8 +50,9 @@ export default function MainTabs() {
         name="Home"
         component={TabHomeScreen}
         options={{
-          tabBarIcon: ({ color }) => (
-            <Feather name="home" size={24} color={color} />
+          tabBarLabel: 'Home',
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? 'home' : 'home-outline'} size={23} color={color} />
           ),
         }}
       />
@@ -54,8 +60,9 @@ export default function MainTabs() {
         name="Prelims"
         component={TabUnlimitedScreen}
         options={{
-          tabBarIcon: ({ color }) => (
-            <Feather name="book-open" size={24} color={color} />
+          tabBarLabel: 'Prelims',
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? 'book' : 'book-outline'} size={23} color={color} />
           ),
         }}
       />
@@ -63,8 +70,9 @@ export default function MainTabs() {
         name="Menu"
         component={TabAdvanceScreen}
         options={{
-          tabBarIcon: ({ color }) => (
-            <Feather name="grid" size={24} color={color} />
+          tabBarLabel: 'Menu',
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? 'grid' : 'grid-outline'} size={23} color={color} />
           ),
         }}
       />
@@ -72,9 +80,9 @@ export default function MainTabs() {
         name="CurrentAffairs"
         component={CurrentAffairsScreen}
         options={{
-          tabBarLabel: 'Current Affairs',
-          tabBarIcon: ({ color }) => (
-            <Feather name="globe" size={24} color={color} />
+          tabBarLabel: 'Affairs',
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? 'newspaper' : 'newspaper-outline'} size={23} color={color} />
           ),
         }}
       />
@@ -82,8 +90,9 @@ export default function MainTabs() {
         name="More"
         component={TabMoreScreen}
         options={{
-          tabBarIcon: ({ color }) => (
-            <Feather name="more-horizontal" size={24} color={color} />
+          tabBarLabel: 'More',
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? 'ellipsis-horizontal' : 'ellipsis-horizontal-outline'} size={23} color={color} />
           ),
         }}
       />

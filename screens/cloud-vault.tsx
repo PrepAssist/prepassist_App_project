@@ -2,6 +2,8 @@ import Feather from 'react-native-vector-icons/Feather';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
 const Haptics = { impactAsync: () => ReactNativeHapticFeedback.trigger('impactLight'), notificationAsync: () => ReactNativeHapticFeedback.trigger('notificationSuccess'), selectionAsync: () => ReactNativeHapticFeedback.trigger('selection') };
 import React, { useEffect, useState } from 'react';
+import LinearGradient from 'react-native-linear-gradient';
+import { BlurView } from '@react-native-community/blur';
 import {
   ActivityIndicator,
   Alert,
@@ -58,16 +60,27 @@ function ExtractionProgress({ jobId, colors }: { jobId: string, colors: ReturnTy
   }, [jobId]);
 
   return (
-    <View style={{ marginTop: 12, backgroundColor: colors.muted, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}>
+    <View style={{
+      marginTop: 12,
+      backgroundColor: 'rgba(255, 255, 255, 0.80)',
+      padding: 14,
+      borderRadius: 14,
+      borderWidth: 1.2,
+      borderColor: 'rgba(186, 230, 253, 0.85)',
+      shadowColor: '#0284C7',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.08,
+      shadowRadius: 10,
+    }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <ActivityIndicator size="small" color="#F97316" />
-          <Text style={{ fontSize: 11, fontWeight: '700', color: '#F97316', textTransform: 'uppercase' }}>{status}</Text>
+          <ActivityIndicator size="small" color="#0284C7" />
+          <Text style={{ fontSize: 11, fontWeight: '700', color: '#0284C7', textTransform: 'uppercase', letterSpacing: 0.5 }}>{status}</Text>
         </View>
-        <Text style={{ fontSize: 11, fontWeight: '700', color: '#8B5A2B' }}>{progress}%</Text>
+        <Text style={{ fontSize: 11, fontWeight: '800', color: '#0F172A' }}>{progress}%</Text>
       </View>
-      <View style={{ width: '100%', height: 6, backgroundColor: colors.border, borderRadius: 3, overflow: 'hidden' }}>
-        <View style={{ width: `${progress}%`, height: '100%', backgroundColor: '#F97316', borderRadius: 3 }} />
+      <View style={{ width: '100%', height: 6, backgroundColor: 'rgba(186, 230, 253, 0.45)', borderRadius: 3, overflow: 'hidden' }}>
+        <View style={{ width: `${progress}%`, height: '100%', backgroundColor: '#0284C7', borderRadius: 3 }} />
       </View>
     </View>
   );
@@ -76,34 +89,52 @@ function ExtractionProgress({ jobId, colors }: { jobId: string, colors: ReturnTy
 // formatNoteTitle imported from @/lib/normalize-content
 
 
+const FONTS = {
+  heading: Platform.OS === 'ios' ? 'Georgia' : 'serif',
+  title: Platform.select({
+    ios: 'System',
+    android: 'sans-serif-medium',
+    default: 'System',
+  }),
+  ui: Platform.OS === 'ios' ? 'System' : 'sans-serif',
+};
+
 const vaultMdStyles = {
   body: {
     color: '#334155',
-    fontSize: 15,
-    lineHeight: 24,
+    fontSize: 15.5,
+    lineHeight: 25,
+    fontFamily: FONTS.ui,
+    letterSpacing: -0.1,
   },
   heading1: {
     fontSize: 22,
-    fontWeight: '700' as const,
+    fontFamily: FONTS.heading,
+    fontWeight: '800' as const,
     color: '#0F172A',
-    marginTop: 18,
-    marginBottom: 10,
+    marginTop: 20,
+    marginBottom: 8,
+    letterSpacing: -0.4,
   },
   heading2: {
     fontSize: 18,
+    fontFamily: FONTS.heading,
     fontWeight: '700' as const,
     color: '#0F172A',
-    marginTop: 14,
-    marginBottom: 8,
+    marginTop: 16,
+    marginBottom: 6,
+    letterSpacing: -0.3,
   },
   heading3: {
     fontSize: 16,
-    fontWeight: '600' as const,
-    color: '#1E293B',
+    fontFamily: FONTS.heading,
+    fontWeight: '700' as const,
+    color: '#0F172A',
     marginTop: 12,
-    marginBottom: 6,
+    marginBottom: 4,
   },
   strong: {
+    fontFamily: FONTS.heading,
     color: '#0F172A',
     fontWeight: '700' as const,
   },
@@ -112,81 +143,79 @@ const vaultMdStyles = {
     color: '#475569',
   },
   bullet_list: {
-    marginVertical: 6,
+    marginTop: 4,
+    marginBottom: 12,
   },
   ordered_list: {
-    marginVertical: 6,
+    marginTop: 4,
+    marginBottom: 12,
   },
   bullet_list_item: {
-    marginBottom: 4,
+    marginBottom: 6,
   },
   ordered_list_item: {
-    marginBottom: 4,
+    marginBottom: 6,
   },
   list_item: {
     flexDirection: 'row' as const,
     alignItems: 'flex-start' as const,
+    marginBottom: 6,
   },
   bullet_list_icon: {
-    color: '#4F46E5',
-    fontSize: 15,
-    marginRight: 6,
-    marginTop: 2,
+    color: '#0284C7',
+    fontSize: 16,
+    marginRight: 8,
+    marginTop: 1,
+    lineHeight: 24,
   },
   code_inline: {
-    backgroundColor: '#F1F5F9',
-    color: '#4F46E5',
-    borderRadius: 4,
+    backgroundColor: 'rgba(2, 132, 199, 0.08)',
+    color: '#0284C7',
+    borderRadius: 5,
     paddingHorizontal: 6,
     paddingVertical: 2,
+    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
     fontSize: 13,
+    fontWeight: '600' as const,
   },
   fence: {
     backgroundColor: '#0F172A',
-    borderRadius: 10,
-    padding: 12,
-    marginVertical: 8,
+    borderRadius: 12,
+    padding: 14,
+    marginVertical: 10,
   },
   code_block: {
     backgroundColor: '#0F172A',
-    color: '#F8FAFC',
-    borderRadius: 10,
-    padding: 12,
+    borderRadius: 12,
+    padding: 14,
+    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
     fontSize: 13,
+    color: '#F8FAFC',
   },
   blockquote: {
-    backgroundColor: '#F8FAFC',
-    borderLeftColor: '#4F46E5',
-    borderLeftWidth: 4,
-    paddingHorizontal: 12,
+    borderLeftWidth: 3.5,
+    borderLeftColor: '#0284C7',
+    backgroundColor: 'rgba(240, 249, 255, 0.65)',
+    borderRadius: 8,
+    paddingHorizontal: 14,
     paddingVertical: 8,
-    marginVertical: 8,
-    borderRadius: 4,
+    marginVertical: 10,
+    color: '#0F172A',
   },
   hr: {
-    backgroundColor: '#E2E8F0',
+    backgroundColor: 'rgba(186, 230, 253, 0.60)',
     height: 1,
-    marginVertical: 14,
+    marginVertical: 16,
   },
-  table: {
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 8,
-    marginVertical: 10,
-  },
-  tr: {
-    borderBottomWidth: 1,
-    borderColor: '#E2E8F0',
-    flexDirection: 'row' as const,
-  },
+  link: { color: '#0284C7', textDecorationLine: 'underline' as const },
+  table: { borderWidth: 1, borderColor: 'rgba(186, 230, 253, 0.60)', borderRadius: 8 },
   th: {
-    padding: 8,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: 'rgba(240, 249, 255, 0.70)',
+    fontFamily: FONTS.heading,
     fontWeight: '700' as const,
-  },
-  td: {
     padding: 8,
   },
+  td: { padding: 8, borderTopWidth: 1, borderTopColor: 'rgba(186, 230, 253, 0.60)' },
 };
 
 export default function CloudVaultManager() {
@@ -306,21 +335,46 @@ export default function CloudVaultManager() {
   }
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8 }}>
+    <View style={[styles.container, { backgroundColor: '#FFFFFF' }]}>
+      {/* Luminous Ambient White & Blue Refraction Canvas */}
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        <LinearGradient
+          colors={['#FFFFFF', '#F0F9FF', '#E0F2FE', '#BAE6FD', '#F0F9FF']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0.6, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+        {/* Soft Luminous Blue Refraction Orbs */}
+        <View style={{ position: 'absolute', top: -40, right: -30, width: 360, height: 360, borderRadius: 180, backgroundColor: '#38BDF8', opacity: 0.22 }} />
+        <View style={{ position: 'absolute', top: 240, left: -50, width: 340, height: 340, borderRadius: 170, backgroundColor: '#60A5FA', opacity: 0.18 }} />
+        <View style={{ position: 'absolute', top: 580, right: -40, width: 320, height: 320, borderRadius: 160, backgroundColor: '#38BDF8', opacity: 0.16 }} />
+        <View style={{ position: 'absolute', bottom: -40, left: -30, width: 360, height: 360, borderRadius: 180, backgroundColor: '#0284C7', opacity: 0.14 }} />
+        <BlurView
+          style={StyleSheet.absoluteFill}
+          blurType="light"
+          blurAmount={Platform.OS === 'ios' ? 30 : 20}
+          reducedTransparencyFallbackColor="#FFFFFF"
+        />
+      </View>
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: insets.top + 8, paddingBottom: 6 }}>
         <TouchableOpacity
           onPress={() => {
+            Haptics.selectionAsync();
             if (navigation?.canGoBack && navigation.canGoBack()) {
               navigation.goBack();
             } else {
               navigation.navigate('Tabs');
             }
           }}
-          style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card }}
+          style={styles.backBtn}
+          hitSlop={8}
+          activeOpacity={0.8}
         >
-          <Feather name="arrow-left" size={20} color={colors.foreground} />
+          <Feather name="arrow-left" size={19} color="#0F172A" />
         </TouchableOpacity>
       </View>
+
       <FlatList
         data={displayedNotes}
         keyExtractor={(item, index) => item.id || `vault_item_${index}`}
@@ -336,8 +390,8 @@ export default function CloudVaultManager() {
             <View style={styles.heroSection}>
               <View style={styles.heroPillRow}>
                 <View style={styles.heroPill}>
-                  <Feather name="database" size={12} color="#4338CA" />
-                  <Text style={styles.heroPillText}>User Cloud Array</Text>
+                  <Feather name="database" size={12} color="#0284C7" />
+                  <Text style={styles.heroPillText}>Cloud Array</Text>
                 </View>
                 <View style={styles.storagePill}>
                   <Feather name="hard-drive" size={12} color="#059669" />
@@ -348,33 +402,84 @@ export default function CloudVaultManager() {
               </View>
               <Text style={styles.heroTitle}>Secured Data Vault</Text>
               <Text style={styles.heroSubtitle}>
-                Complete chronological tracker of every PDF, document, and structural text node you have explicitly injected into our Cloud infrastructure. Total control over your raw data arrays.
+                Chronological tracker of every PDF, document, and text node injected into your Cloud infrastructure. Total control over your raw data.
               </Text>
               <TouchableOpacity
                 style={styles.uploadVaultBtn}
-                onPress={() => navigation.navigate('RawNotes')}
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  navigation.navigate('RawNotes');
+                }}
+                activeOpacity={0.85}
               >
+                <LinearGradient
+                  colors={['#0284C7', '#0369A1']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
                 <Feather name="upload-cloud" size={16} color="#FFFFFF" />
                 <Text style={styles.uploadVaultBtnText}>Upload New Document</Text>
               </TouchableOpacity>
             </View>
 
-            {/* Metrics */}
+            {/* Metrics Row (Bento Frosted Glass) */}
             <View style={styles.metricsRow}>
-              <View style={styles.metricCardGray}>
-                <Text style={styles.metricLabelGray}>Total Vault Nodes</Text>
-                <Text style={styles.metricValueGray}>{totalUploads}</Text>
+              <View style={styles.metricCard}>
+                <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={20} reducedTransparencyFallbackColor="#FFFFFF" />
+                <LinearGradient
+                  colors={['rgba(255, 255, 255, 0.95)', 'rgba(240, 249, 255, 0.70)', 'rgba(224, 242, 254, 0.60)']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <LinearGradient
+                  colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.25)']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1.5 }}
+                />
+                <Text style={styles.metricLabel}>Total Nodes</Text>
+                <Text style={styles.metricValue}>{totalUploads}</Text>
               </View>
-              <View style={styles.metricCardIndigo}>
-                <Text style={styles.metricLabelIndigo}>Physical Blobs (PDF)</Text>
-                <Text style={styles.metricValueIndigo}>{documentNodesCount}</Text>
+
+              <View style={styles.metricCard}>
+                <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={20} reducedTransparencyFallbackColor="#FFFFFF" />
+                <LinearGradient
+                  colors={['rgba(255, 255, 255, 0.95)', 'rgba(240, 249, 255, 0.70)', 'rgba(224, 242, 254, 0.60)']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <LinearGradient
+                  colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.25)']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1.5 }}
+                />
+                <Text style={styles.metricLabel}>Blobs (PDF)</Text>
+                <Text style={[styles.metricValue, { color: '#0284C7' }]}>{documentNodesCount}</Text>
               </View>
-              <View style={styles.metricCardEmerald}>
-                <Text style={styles.metricLabelEmerald}>Cloud Storage</Text>
-                <Text style={styles.metricValueEmerald} numberOfLines={1} adjustsFontSizeToFit>
+
+              <View style={[styles.metricCard, { flex: 1.2 }]}>
+                <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={20} reducedTransparencyFallbackColor="#FFFFFF" />
+                <LinearGradient
+                  colors={['rgba(255, 255, 255, 0.95)', 'rgba(240, 249, 255, 0.70)', 'rgba(224, 242, 254, 0.60)']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <LinearGradient
+                  colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.25)']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1.5 }}
+                />
+                <Text style={styles.metricLabel}>Storage</Text>
+                <Text style={[styles.metricValue, { color: '#059669' }]} numberOfLines={1} adjustsFontSizeToFit>
                   {formatBytes(dataVolumeBytes)}
                 </Text>
-                <Text style={styles.metricSubEmerald}>
+                <Text style={styles.metricSub}>
                   of {userStorageLimit > 0 ? formatBytes(userStorageLimit) : '0 B'}
                 </Text>
               </View>
@@ -382,6 +487,13 @@ export default function CloudVaultManager() {
 
             {/* Filter Buttons */}
             <View style={styles.filterContainer}>
+              <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={20} reducedTransparencyFallbackColor="#FFFFFF" />
+              <LinearGradient
+                colors={['rgba(255, 255, 255, 0.85)', 'rgba(240, 249, 255, 0.60)']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
               {(['all', 'raw', 'tracker'] as const).map((cat) => {
                 const active = categoryFilter === cat;
                 const label = cat === 'all' ? 'All Data' : cat === 'raw' ? 'Raw Uploads' : 'Notes Tracker';
@@ -397,7 +509,7 @@ export default function CloudVaultManager() {
                       active && styles.filterButtonActive,
                     ]}
                   >
-                    <Text style={[styles.filterButtonText, active ? { color: '#0F172A' } : { color: '#64748B' }]}>
+                    <Text style={[styles.filterButtonText, active ? { color: '#0284C7', fontWeight: '700' } : { color: '#64748B' }]}>
                       {label}
                     </Text>
                   </Pressable>
@@ -408,7 +520,20 @@ export default function CloudVaultManager() {
             {/* Search & Sort */}
             <View style={styles.searchSortContainer}>
               <View style={styles.searchBox}>
-                <Feather name="search" size={16} color="#94A3B8" />
+                <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={20} reducedTransparencyFallbackColor="#FFFFFF" />
+                <LinearGradient
+                  colors={['rgba(255, 255, 255, 0.95)', 'rgba(224, 242, 254, 0.60)']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <LinearGradient
+                  colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.20)']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1.5 }}
+                />
+                <Feather name="search" size={17} color="#0284C7" />
                 <TextInput
                   value={searchQuery}
                   onChangeText={setSearchQuery}
@@ -420,7 +545,7 @@ export default function CloudVaultManager() {
 
               <View style={styles.sortRow}>
                 <View style={styles.sortLabel}>
-                  <Feather name="list" size={12} color="#94A3B8" />
+                  <Feather name="sliders" size={12} color="#0284C7" />
                   <Text style={styles.sortLabelText}>SORT SCOPE:</Text>
                 </View>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -436,10 +561,10 @@ export default function CloudVaultManager() {
                         }}
                         style={[
                           styles.sortButton,
-                          active ? { backgroundColor: '#4F46E5' } : { backgroundColor: '#F8FAFC' },
+                          active ? styles.sortButtonActive : styles.sortButtonInactive,
                         ]}
                       >
-                        <Text style={[styles.sortButtonText, active ? { color: '#FFFFFF' } : { color: '#64748B' }]}>
+                        <Text style={[styles.sortButtonText, active ? { color: '#FFFFFF', fontWeight: '700' } : { color: '#64748B' }]}>
                           {label}
                         </Text>
                       </Pressable>
@@ -451,9 +576,9 @@ export default function CloudVaultManager() {
 
             {/* Warning Message */}
             <View style={styles.warningBox}>
-              <Feather name="alert-triangle" size={14} color="#4338CA" style={{ marginTop: 2 }} />
+              <Feather name="info" size={14} color="#0284C7" style={{ marginTop: 2 }} />
               <Text style={styles.warningText}>
-                Warning: Purging a physical blob natively from the Cloud Vault permanently deletes it from Firebase Data Storage Arrays. AI Extracted texts derived from that blob will remain intact in other system scopes unless manually pruned.
+                Purging a physical blob natively from the Cloud Vault permanently deletes it from Firebase Data Storage Arrays. AI Extracted texts derived from that blob remain intact in your Core Notes.
               </Text>
             </View>
           </View>
@@ -461,12 +586,12 @@ export default function CloudVaultManager() {
         ListEmptyComponent={
           isLoading ? (
             <View style={styles.centerContainer}>
-              <ActivityIndicator size="large" color="#4F46E5" />
+              <ActivityIndicator size="large" color="#0284C7" />
               <Text style={styles.loadingText}>Synchronizing with Firebase Vault...</Text>
             </View>
           ) : (
             <View style={styles.emptyContainer}>
-              <Feather name="database" size={48} color="#CBD5E1" style={{ marginBottom: 16 }} />
+              <Feather name="database" size={48} color="#38BDF8" style={{ marginBottom: 16 }} />
               <Text style={styles.emptyTitle}>Silo is Empty</Text>
               <Text style={styles.emptySubtitle}>
                 You haven't pushed any Raw Notes or PDFs into the Vault Array yet. Or your search query returned zero matches.
@@ -487,9 +612,49 @@ export default function CloudVaultManager() {
 
           return (
             <View style={styles.nodeCard}>
+              <BlurView
+                style={StyleSheet.absoluteFill}
+                blurType="light"
+                blurAmount={28}
+                reducedTransparencyFallbackColor="#FFFFFF"
+              />
+              {/* Frosted White to Azure Glass Gradient */}
+              <LinearGradient
+                colors={[
+                  'rgba(255, 255, 255, 0.95)',
+                  'rgba(255, 255, 255, 0.88)',
+                  'rgba(240, 249, 255, 0.65)',
+                  'rgba(219, 239, 254, 0.55)',
+                ]}
+                locations={[0, 0.45, 0.78, 1]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 0.85, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+              {/* Specular Diagonal Sheen */}
+              <LinearGradient
+                colors={[
+                  'rgba(255, 255, 255, 0.55)',
+                  'rgba(255, 255, 255, 0.12)',
+                  'transparent',
+                  'rgba(224, 242, 254, 0.20)',
+                ]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 0.85, y: 0.5 }}
+                style={StyleSheet.absoluteFill}
+              />
+              {/* Top Specular Rim */}
+              <LinearGradient
+                colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.25)']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1.5 }}
+              />
+
               <View style={styles.cardTopRow}>
-                <View style={styles.nodeIconBox}>
-                  <Feather name={isFile ? 'file' : 'align-left'} size={20} color={isFile ? '#4F46E5' : '#059669'} />
+                {/* Floating Outline Icon: NO background, NO border */}
+                <View style={styles.floatingIcon}>
+                  <Feather name={isFile ? 'file' : 'file-text'} size={21} color="#0284C7" />
                 </View>
                 <View style={styles.cardHeaderContent}>
                   <Text style={styles.nodeTitle} numberOfLines={1}>
@@ -497,12 +662,12 @@ export default function CloudVaultManager() {
                   </Text>
                   <View style={styles.nodeMetaRow}>
                     <View style={styles.metaBadge}>
-                      <Feather name="hash" size={10} color="#64748B" />
+                      <Feather name="hash" size={10.5} color="#0284C7" />
                       <Text style={styles.metaBadgeText}>{item.subject}</Text>
                     </View>
                     <Text style={styles.metaDot}>•</Text>
                     <View style={styles.metaBadge}>
-                      <Feather name="clock" size={10} color="#64748B" />
+                      <Feather name="clock" size={10.5} color="#64748B" />
                       <Text style={styles.metaBadgeText}>{dateStr}</Text>
                     </View>
                   </View>
@@ -510,8 +675,8 @@ export default function CloudVaultManager() {
               </View>
 
               <View style={styles.cardBadgesRow}>
-                <View style={[styles.formatBadge, isFile ? styles.formatBadgeFile : styles.formatBadgeText]}>
-                  <Text style={[styles.formatBadgeTextContent, isFile ? { color: '#475569' } : { color: '#FFFFFF' }]}>
+                <View style={styles.formatBadge}>
+                  <Text style={styles.formatBadgeTextContent}>
                     {formatTypology}
                   </Text>
                 </View>
@@ -535,35 +700,44 @@ export default function CloudVaultManager() {
               <View style={styles.cardBottomRow}>
                 <View style={{ flex: 1 }} />
                 <View style={styles.nodeActions}>
-                  <Pressable
+                  <TouchableOpacity
                     onPress={() => {
                       Haptics.impactAsync();
                       setSelectedNote(item);
                     }}
                     style={styles.actionBtn}
+                    activeOpacity={0.8}
                   >
-                    <Feather name="eye" size={14} color="#475569" />
+                    <Feather name="eye" size={13.5} color="#0284C7" />
                     <Text style={styles.actionBtnText}>View Payload</Text>
-                  </Pressable>
+                  </TouchableOpacity>
 
-                  <Pressable
-                    onPress={() => handleDownloadNode(item)}
-                    style={styles.actionBtn}
+                  <TouchableOpacity
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      handleDownloadNode(item);
+                    }}
+                    style={styles.circleActionBtn}
+                    activeOpacity={0.8}
                   >
-                    <Feather name="download" size={14} color="#475569" />
-                  </Pressable>
+                    <Feather name="download" size={14} color="#0284C7" />
+                  </TouchableOpacity>
 
-                  <Pressable
-                    onPress={() => handleDeleteNode(item)}
+                  <TouchableOpacity
+                    onPress={() => {
+                      Haptics.impactAsync();
+                      handleDeleteNode(item);
+                    }}
                     disabled={isDeleting === item.id}
                     style={styles.trashBtn}
+                    activeOpacity={0.8}
                   >
                     {isDeleting === item.id ? (
                       <ActivityIndicator size="small" color="#EF4444" />
                     ) : (
                       <Feather name="trash-2" size={14} color="#EF4444" />
                     )}
-                  </Pressable>
+                  </TouchableOpacity>
                 </View>
               </View>
             </View>
@@ -573,82 +747,129 @@ export default function CloudVaultManager() {
 
       {/* Payload Viewer Modal */}
       <Modal visible={!!selectedNote} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSelectedNote(null)}>
-        <View style={{ flex: 1, backgroundColor: '#FDFCFB', paddingTop: Platform.OS === 'ios' ? 0 : insets.top }}>
-          {/* Modal Header */}
-          <View style={styles.modalHeader}>
-            <View style={styles.modalHeaderLeft}>
-              <View style={[styles.nodeIconBox, selectedNote?.type === 'file' ? { backgroundColor: '#EEF2FF' } : { backgroundColor: '#ECFDF5' }]}>
-                <Feather name={selectedNote?.type === 'file' ? 'file-text' : 'edit-3'} size={20} color={selectedNote?.type === 'file' ? '#4F46E5' : '#059669'} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.modalTitle} numberOfLines={1}>
-                  {formatNoteTitle(selectedNote?.title || '')}
-                </Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <Feather name="hash" size={11} color="#94A3B8" />
-                  <Text style={{ fontSize: 11, fontWeight: '600', color: '#64748B', textTransform: 'uppercase' }}>{selectedNote?.subject}</Text>
-                </View>
-              </View>
-            </View>
-            <Pressable onPress={() => setSelectedNote(null)} style={styles.modalCloseBtn}>
-              <Feather name="x" size={20} color="#64748B" />
-            </Pressable>
+        <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+          {/* Luminous Ambient White & Blue Refraction Canvas */}
+          <View style={StyleSheet.absoluteFill} pointerEvents="none">
+            <LinearGradient
+              colors={['#FFFFFF', '#F0F9FF', '#E0F2FE', '#BAE6FD', '#F0F9FF']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 0.6, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+            {/* Soft Luminous Blue Refraction Orbs */}
+            <View style={{ position: 'absolute', top: -40, right: -30, width: 360, height: 360, borderRadius: 180, backgroundColor: '#38BDF8', opacity: 0.22 }} />
+            <View style={{ position: 'absolute', top: 260, left: -50, width: 340, height: 340, borderRadius: 170, backgroundColor: '#60A5FA', opacity: 0.18 }} />
+            <View style={{ position: 'absolute', top: 580, right: -40, width: 320, height: 320, borderRadius: 160, backgroundColor: '#38BDF8', opacity: 0.16 }} />
+            <View style={{ position: 'absolute', bottom: -40, left: -30, width: 360, height: 360, borderRadius: 180, backgroundColor: '#0284C7', opacity: 0.14 }} />
+            <BlurView
+              style={StyleSheet.absoluteFill}
+              blurType="light"
+              blurAmount={Platform.OS === 'ios' ? 30 : 20}
+              reducedTransparencyFallbackColor="#FFFFFF"
+            />
           </View>
 
-          {/* Action Toolbar */}
-          <View style={styles.modalToolbar}>
-            {selectedNote?.fileUrl ? (
+          {/* Frosted Glass Top Navigation Bar */}
+          <View style={styles.modalHeader}>
+            {/* Left: Close Button */}
+            <TouchableOpacity
+              onPress={() => setSelectedNote(null)}
+              style={styles.modalNavBtn}
+              hitSlop={8}
+              activeOpacity={0.8}
+            >
+              <Feather name="x" size={19} color="#0F172A" />
+            </TouchableOpacity>
+
+            {/* Center: Frosted Subject Badge */}
+            <View style={styles.modalSubjectPill}>
+              <View style={styles.modalSubjectDot} />
+              <Text style={styles.modalSubjectText}>{selectedNote?.subject || 'Vault'}</Text>
+            </View>
+
+            {/* Right: Actions Cluster */}
+            <View style={styles.modalHeaderActions}>
+              {selectedNote?.fileUrl ? (
+                <TouchableOpacity
+                  onPress={() => {
+                    Haptics.impactAsync();
+                    Linking.openURL(selectedNote.fileUrl!);
+                  }}
+                  style={styles.modalNavBtn}
+                  hitSlop={6}
+                  activeOpacity={0.8}
+                >
+                  <Feather name="external-link" size={15} color="#0284C7" />
+                </TouchableOpacity>
+              ) : null}
+
               <TouchableOpacity
                 onPress={() => {
-                  Haptics.impactAsync();
-                  Linking.openURL(selectedNote.fileUrl!);
+                  const md = getMarkdownContent(selectedNote?.content || '');
+                  Clipboard.setString(md);
+                  Haptics.notificationAsync();
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 2000);
                 }}
-                style={styles.toolbarBtn}
+                style={styles.modalNavBtn}
+                hitSlop={6}
+                activeOpacity={0.8}
               >
-                <Feather name="external-link" size={13} color="#4F46E5" />
-                <Text style={[styles.toolbarBtnText, { color: '#4F46E5' }]}>Original File</Text>
+                <Feather name={copied ? 'check' : 'copy'} size={15} color={copied ? '#059669' : '#64748B'} />
               </TouchableOpacity>
-            ) : null}
 
-            <TouchableOpacity
-              onPress={() => {
-                const md = getMarkdownContent(selectedNote?.content || '');
-                Clipboard.setString(md);
-                Haptics.notificationAsync();
-                setCopied(true);
-                setTimeout(() => setCopied(false), 2000);
-              }}
-              style={styles.toolbarBtn}
-            >
-              <Feather name={copied ? 'check' : 'copy'} size={13} color={copied ? '#059669' : '#334155'} />
-              <Text style={[styles.toolbarBtnText, copied && { color: '#059669' }]}>
-                {copied ? 'Copied!' : 'Copy Markdown'}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={async () => {
-                Haptics.impactAsync();
-                const md = getMarkdownContent(selectedNote?.content || '');
-                try {
-                  await Share.share({
-                    title: selectedNote?.title || 'PrepAssist Note',
-                    message: `# ${selectedNote?.title || 'Notes'}
-
-${md}`,
-                  });
-                } catch (e) {
-                  console.error('Share error', e);
-                }
-              }}
-              style={styles.toolbarBtn}
-            >
-              <Feather name="share-2" size={13} color="#334155" />
-              <Text style={styles.toolbarBtnText}>Share</Text>
-            </TouchableOpacity>
+              <TouchableOpacity
+                onPress={async () => {
+                  Haptics.selectionAsync();
+                  const md = getMarkdownContent(selectedNote?.content || '');
+                  try {
+                    await Share.share({
+                      title: selectedNote?.title || 'PrepAssist Note',
+                      message: `# ${selectedNote?.title || 'Notes'}\n\n${md}`,
+                    });
+                  } catch (e) {
+                    console.error('Share error', e);
+                  }
+                }}
+                style={styles.modalNavBtn}
+                hitSlop={6}
+                activeOpacity={0.8}
+              >
+                <Feather name="share-2" size={15} color="#64748B" />
+              </TouchableOpacity>
+            </View>
           </View>
 
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 40 }}>
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: insets.bottom + 40 }}
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Hero Title & Meta */}
+            <View style={styles.modalHeroBlock}>
+              <Text style={styles.modalHeroTitle}>
+                {formatNoteTitle(selectedNote?.title || '')}
+              </Text>
+              <View style={styles.modalHeroMetaRow}>
+                <View style={styles.modalMetaItem}>
+                  <Feather name="hard-drive" size={12} color="#64748B" />
+                  <Text style={styles.modalMetaText}>
+                    {formatBytes(selectedNote?.fileSizeBytes || selectedNote?.size || 0)}
+                  </Text>
+                </View>
+                <View style={styles.modalMetaDot} />
+                <View style={styles.modalMetaItem}>
+                  <Feather name="clock" size={12} color="#64748B" />
+                  <Text style={styles.modalMetaText}>
+                    {selectedNote?.createdAt
+                      ? new Date(selectedNote.createdAt).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })
+                      : 'Vault Archive'}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.modalHeroDivider} />
+            </View>
+
             {selectedNote?.jobId && selectedNote?.isExtracting ? (
               <View style={{ marginBottom: 16 }}>
                 <ExtractionProgress jobId={selectedNote.jobId} colors={colors} />
@@ -657,10 +878,15 @@ ${md}`,
 
             {selectedNote?.fileUrl ? (
               <View style={styles.sourceDocBanner}>
+                <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={20} reducedTransparencyFallbackColor="#FFFFFF" />
+                <LinearGradient
+                  colors={['rgba(240, 249, 255, 0.90)', 'rgba(224, 242, 254, 0.75)']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
-                  <View style={styles.sourceDocIconBox}>
-                    <Feather name="file" size={16} color="#4F46E5" />
-                  </View>
+                  <Feather name="file" size={18} color="#0284C7" />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.sourceDocTitle} numberOfLines={1}>
                       {selectedNote.title || 'Attached Document'}
@@ -675,14 +901,16 @@ ${md}`,
                 <TouchableOpacity
                   onPress={() => Linking.openURL(selectedNote.fileUrl!)}
                   style={styles.sourceDocOpenBtn}
+                  activeOpacity={0.8}
                 >
                   <Text style={styles.sourceDocOpenText}>View Document</Text>
-                  <Feather name="external-link" size={11} color="#4F46E5" />
+                  <Feather name="external-link" size={11} color="#0284C7" />
                 </TouchableOpacity>
               </View>
             ) : null}
 
-            <View style={styles.markdownContainer}>
+            {/* Seamless Luxury Editorial Flow: NO STARK WHITE CARD BOX */}
+            <View style={styles.readingFlowContainer}>
               <Markdown style={vaultMdStyles}>
                 {getMarkdownContent(selectedNote?.content || 'No extracted content available.')}
               </Markdown>
@@ -697,85 +925,26 @@ ${md}`,
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FDFCFB',
-  },
-  lockedWrapper: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-    marginTop: -40,
-  },
-  lockedCard: {
     backgroundColor: '#FFFFFF',
-    padding: 32,
-    borderRadius: 24,
-    alignItems: 'center',
-    width: '100%',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 4,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    position: 'relative',
-    overflow: 'hidden',
   },
-  lockedTopBar: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 4,
-    backgroundColor: '#EF4444',
-  },
-  lockedIconBox: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: '#F8FAFC',
+  backBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(255, 255, 255, 0.90)',
+    borderWidth: 1.2,
+    borderColor: 'rgba(255, 255, 255, 0.95)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  lockedTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#0F172A',
-    marginBottom: 10,
-    textAlign: 'center',
-  },
-  lockedSubtitle: {
-    fontSize: 14,
-    color: '#64748B',
-    textAlign: 'center',
-    lineHeight: 22,
-    marginBottom: 24,
-  },
-  unlockBtn: {
-    backgroundColor: '#4F46E5',
-    paddingVertical: 14,
-    paddingHorizontal: 24,
-    borderRadius: 14,
-    width: '100%',
-    alignItems: 'center',
-    shadowColor: '#4F46E5',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  unlockBtnText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 2,
   },
   listHeader: {
     paddingHorizontal: 20,
-    paddingTop: 16,
+    paddingTop: 10,
   },
   heroSection: {
     marginBottom: 20,
@@ -785,224 +954,245 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: 8,
-    marginBottom: 16,
+    marginBottom: 14,
   },
   heroPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#EEF2FF',
+    backgroundColor: 'rgba(240, 249, 255, 0.90)',
     borderWidth: 1,
-    borderColor: '#E0E7FF',
+    borderColor: 'rgba(186, 230, 253, 0.75)',
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingVertical: 5.5,
+    borderRadius: 16,
     gap: 6,
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
   },
   heroPillText: {
-    color: '#4338CA',
-    fontSize: 10,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
+    color: '#0284C7',
+    fontSize: 11,
+    fontWeight: '700',
+    fontFamily: FONTS.ui,
+    letterSpacing: -0.2,
   },
   storagePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#ECFDF5',
+    backgroundColor: 'rgba(236, 253, 245, 0.90)',
     borderWidth: 1,
-    borderColor: '#A7F3D0',
+    borderColor: 'rgba(167, 243, 208, 0.75)',
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingVertical: 5.5,
+    borderRadius: 16,
     gap: 6,
+    shadowColor: '#059669',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
   },
   storagePillText: {
-    color: '#047857',
+    color: '#059669',
     fontSize: 11,
     fontWeight: '700',
+    fontFamily: FONTS.ui,
   },
   heroTitle: {
-    fontSize: 34,
+    fontFamily: FONTS.heading,
+    fontSize: 28,
+    fontWeight: '800',
     color: '#0F172A',
     letterSpacing: -0.5,
-    marginBottom: 12,
+    marginBottom: 8,
   },
   heroSubtitle: {
-    fontSize: 15,
+    fontFamily: FONTS.ui,
+    fontSize: 13.5,
     color: '#64748B',
-    lineHeight: 24,
+    lineHeight: 20,
+    marginBottom: 16,
   },
   uploadVaultBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#4F46E5',
+    borderRadius: 14,
     paddingVertical: 12,
-    paddingHorizontal: 18,
-    borderRadius: 12,
-    marginTop: 16,
+    paddingHorizontal: 20,
+    overflow: 'hidden',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.20,
+    shadowRadius: 10,
+    elevation: 3,
   },
   uploadVaultBtnText: {
     color: '#FFFFFF',
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '700',
+    fontFamily: FONTS.ui,
   },
   metricsRow: {
     flexDirection: 'row',
     gap: 10,
-    marginBottom: 24,
+    marginBottom: 20,
   },
-  metricCardGray: {
+  metricCard: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 16,
-    padding: 14,
+    borderRadius: 18,
+    borderWidth: 1.2,
+    borderColor: 'rgba(186, 230, 253, 0.75)',
+    padding: 13,
+    overflow: 'hidden',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 2,
   },
-  metricLabelGray: {
-    fontSize: 9,
-    color: '#94A3B8',
+  metricLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#64748B',
+    fontFamily: FONTS.ui,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 4,
   },
-  metricValueGray: {
-    fontSize: 22,
+  metricValue: {
+    fontFamily: FONTS.heading,
+    fontSize: 20,
+    fontWeight: '800',
     color: '#0F172A',
   },
-  metricCardIndigo: {
-    flex: 1,
-    backgroundColor: '#EEF2FF',
-    borderWidth: 1,
-    borderColor: '#E0E7FF',
-    borderRadius: 16,
-    padding: 14,
-  },
-  metricLabelIndigo: {
-    fontSize: 9,
-    color: '#818CF8',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 4,
-  },
-  metricValueIndigo: {
-    fontSize: 22,
-    color: '#4338CA',
-  },
-  metricCardEmerald: {
-    flex: 1.2,
-    backgroundColor: '#ECFDF5',
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-    borderRadius: 16,
-    padding: 14,
-  },
-  metricLabelEmerald: {
-    fontSize: 9,
-    color: '#059669',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 4,
-  },
-  metricValueEmerald: {
-    fontSize: 18,
-    color: '#047857',
-  },
-  metricSubEmerald: {
+  metricSub: {
     fontSize: 10,
     color: '#059669',
+    fontFamily: FONTS.ui,
+    fontWeight: '600',
     marginTop: 2,
   },
   filterContainer: {
     flexDirection: 'row',
-    backgroundColor: '#F1F5F9',
-    borderRadius: 12,
+    borderRadius: 14,
+    borderWidth: 1.2,
+    borderColor: 'rgba(186, 230, 253, 0.70)',
     padding: 4,
-    marginBottom: 20,
+    marginBottom: 16,
+    overflow: 'hidden',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
   },
   filterButton: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
-    borderRadius: 8,
+    paddingVertical: 9,
+    borderRadius: 10,
   },
   filterButtonActive: {
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#000',
-    shadowOpacity: 0.04,
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    shadowColor: '#0284C7',
+    shadowOpacity: 0.10,
     shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 4,
-    elevation: 1,
+    shadowRadius: 6,
+    elevation: 2,
   },
   filterButtonText: {
-    fontSize: 11,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    fontSize: 11.5,
+    fontFamily: FONTS.ui,
+    letterSpacing: -0.2,
   },
   searchSortContainer: {
-    marginBottom: 20,
+    marginBottom: 18,
   },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
+    borderRadius: 14,
+    borderWidth: 1.2,
+    borderColor: 'rgba(186, 230, 253, 0.75)',
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 11,
+    overflow: 'hidden',
     marginBottom: 12,
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    gap: 10,
   },
   searchInput: {
     flex: 1,
-    marginLeft: 12,
-    fontSize: 14,
+    fontSize: 13.5,
     color: '#0F172A',
+    fontFamily: FONTS.ui,
+    padding: 0,
   },
   sortRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
   },
   sortLabel: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
+    paddingHorizontal: 4,
   },
   sortLabelText: {
-    fontSize: 10,
-    color: '#94A3B8',
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#0284C7',
+    fontFamily: FONTS.ui,
     textTransform: 'uppercase',
-    letterSpacing: 1,
+    letterSpacing: 0.5,
   },
   sortButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 18,
+    borderWidth: 1,
+  },
+  sortButtonActive: {
+    backgroundColor: '#0284C7',
+    borderColor: '#0284C7',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+  },
+  sortButtonInactive: {
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+    borderColor: 'rgba(186, 230, 253, 0.70)',
   },
   sortButtonText: {
-    fontSize: 10,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
+    fontSize: 11,
+    fontFamily: FONTS.ui,
+    letterSpacing: -0.2,
   },
   warningBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: '#EEF2FF',
+    backgroundColor: 'rgba(240, 249, 255, 0.85)',
     borderWidth: 1,
-    borderColor: '#E0E7FF',
-    borderRadius: 12,
-    padding: 16,
-    gap: 12,
-    marginBottom: 24,
+    borderColor: 'rgba(186, 230, 253, 0.70)',
+    borderRadius: 14,
+    padding: 14,
+    gap: 10,
+    marginBottom: 20,
   },
   warningText: {
     flex: 1,
-    fontSize: 11,
-    color: '#4338CA',
+    fontSize: 11.5,
+    color: '#0369A1',
     lineHeight: 18,
+    fontFamily: FONTS.ui,
   },
   centerContainer: {
     flex: 1,
@@ -1012,10 +1202,11 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     marginTop: 16,
-    fontSize: 10,
-    color: '#94A3B8',
-    textTransform: 'uppercase',
-    letterSpacing: 1,
+    fontSize: 11,
+    color: '#0284C7',
+    fontFamily: FONTS.ui,
+    fontWeight: '600',
+    letterSpacing: 0.2,
   },
   emptyContainer: {
     alignItems: 'center',
@@ -1024,43 +1215,42 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
   },
   emptyTitle: {
+    fontFamily: FONTS.heading,
     fontSize: 20,
+    fontWeight: '700',
     color: '#0F172A',
     marginBottom: 8,
   },
   emptySubtitle: {
-    fontSize: 14,
+    fontSize: 13.5,
     color: '#64748B',
+    fontFamily: FONTS.ui,
     textAlign: 'center',
-    lineHeight: 22,
+    lineHeight: 21,
   },
   nodeCard: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
     borderRadius: 20,
-    padding: 20,
+    borderWidth: 1.2,
+    borderColor: 'rgba(186, 230, 253, 0.70)',
+    padding: 18,
     marginHorizontal: 20,
     marginBottom: 16,
-    shadowColor: '#0F172A',
-    shadowOpacity: 0.04,
+    overflow: 'hidden',
+    shadowColor: '#0284C7',
     shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.10,
     shadowRadius: 16,
     elevation: 3,
   },
   cardTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    marginBottom: 16,
+    gap: 12,
+    marginBottom: 12,
   },
-  nodeIconBox: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
+  floatingIcon: {
+    width: 28,
+    height: 28,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1068,9 +1258,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   nodeTitle: {
-    fontSize: 17,
+    fontFamily: FONTS.title,
+    fontSize: 16.5,
+    fontWeight: '700',
     color: '#0F172A',
     marginBottom: 4,
+    letterSpacing: -0.3,
   },
   nodeMetaRow: {
     flexDirection: 'row',
@@ -1081,13 +1274,13 @@ const styles = StyleSheet.create({
   metaBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 3.5,
   },
   metaBadgeText: {
     fontSize: 11,
     color: '#64748B',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    fontFamily: FONTS.ui,
+    fontWeight: '500',
   },
   metaDot: {
     color: '#CBD5E1',
@@ -1098,60 +1291,59 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: 8,
-    marginBottom: 16,
+    marginBottom: 14,
   },
   formatBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
+    backgroundColor: 'rgba(240, 249, 255, 0.90)',
     borderWidth: 1,
-  },
-  formatBadgeFile: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#E2E8F0',
-  },
-  formatBadgeText: {
-    backgroundColor: '#0F172A',
-    borderColor: '#0F172A',
+    borderColor: 'rgba(186, 230, 253, 0.75)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
   },
   formatBadgeTextContent: {
-    fontSize: 10,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#0284C7',
+    fontFamily: FONTS.ui,
+    letterSpacing: -0.2,
   },
   sizeBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
     borderWidth: 1,
-    borderColor: '#F1F5F9',
-    paddingHorizontal: 8,
-    paddingVertical: 5,
+    borderColor: 'rgba(224, 242, 254, 0.80)',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderRadius: 8,
   },
   sizeBadgeText: {
-    fontSize: 10,
-    color: '#475569',
+    fontSize: 10.5,
+    color: '#64748B',
+    fontFamily: FONTS.ui,
+    fontWeight: '500',
   },
   legacyBadge: {
-    backgroundColor: '#FFFBEB',
-    borderColor: '#FDE68A',
+    backgroundColor: 'rgba(254, 243, 199, 0.85)',
+    borderColor: 'rgba(253, 230, 138, 0.80)',
     borderWidth: 1,
     paddingHorizontal: 8,
-    paddingVertical: 5,
+    paddingVertical: 4,
     borderRadius: 8,
   },
   legacyBadgeText: {
     fontSize: 10,
     color: '#D97706',
-    textTransform: 'uppercase',
+    fontWeight: '700',
+    fontFamily: FONTS.ui,
     letterSpacing: 0.5,
   },
   cardDivider: {
     height: 1,
-    backgroundColor: '#F1F5F9',
-    marginBottom: 16,
+    backgroundColor: 'rgba(226, 232, 240, 0.70)',
+    marginBottom: 14,
   },
   cardBottomRow: {
     flexDirection: 'row',
@@ -1167,146 +1359,193 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 10,
-    backgroundColor: '#F8FAFC',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 16,
+    backgroundColor: 'rgba(240, 249, 255, 0.90)',
+    borderWidth: 1,
+    borderColor: 'rgba(186, 230, 253, 0.75)',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
   },
   actionBtnText: {
-    fontSize: 13,
-    color: '#334155',
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#0284C7',
+    fontFamily: FONTS.ui,
   },
-  trashBtn: {
-    padding: 10,
-    borderRadius: 10,
-    backgroundColor: '#FEF2F2',
-  },
-  modalToolbar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    backgroundColor: '#F8FAFC',
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-    flexWrap: 'wrap',
-  },
-  toolbarBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#FFFFFF',
+  circleActionBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255, 255, 255, 0.90)',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 8,
-  },
-  toolbarBtnText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#334155',
-  },
-  sourceDocBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#EEF2FF',
-    borderWidth: 1,
-    borderColor: '#E0E7FF',
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 16,
-    gap: 12,
-  },
-  sourceDocIconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: '#FFFFFF',
+    borderColor: 'rgba(186, 230, 253, 0.75)',
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
   },
-  sourceDocTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#1E293B',
-  },
-  sourceDocSize: {
-    fontSize: 11,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  sourceDocOpenBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#FFFFFF',
+  trashBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(254, 242, 242, 0.85)',
     borderWidth: 1,
-    borderColor: '#C7D2FE',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  sourceDocOpenText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#4F46E5',
+    borderColor: 'rgba(254, 202, 202, 0.70)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 20,
-    backgroundColor: '#F8FAFC',
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: 'rgba(226, 232, 240, 0.70)',
   },
-  modalHeaderLeft: {
+  modalNavBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(255, 255, 255, 0.90)',
+    borderWidth: 1.2,
+    borderColor: 'rgba(255, 255, 255, 0.95)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 5,
+  },
+  modalSubjectPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    flex: 1,
-  },
-  modalTitle: {
-    fontSize: 18,
-    color: '#0F172A',
-    marginBottom: 4,
-  },
-  modalCloseBtn: {
-    padding: 8,
-    borderRadius: 12,
-    backgroundColor: '#E2E8F0',
-  },
-  markdownContainer: {
-    backgroundColor: '#FFFFFF',
+    gap: 6,
+    backgroundColor: 'rgba(240, 249, 255, 0.90)',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: 'rgba(186, 230, 253, 0.75)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: 16,
-    padding: 20,
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
   },
-  pdfPlaceholder: {
-    backgroundColor: '#EEF2FF',
-    borderWidth: 1,
-    borderColor: '#E0E7FF',
-    borderRadius: 16,
-    padding: 40,
+  modalSubjectDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#0284C7',
+  },
+  modalSubjectText: {
+    fontFamily: FONTS.ui,
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#0284C7',
+    letterSpacing: -0.2,
+  },
+  modalHeaderActions: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
   },
-  pdfPlaceholderText: {
-    fontSize: 14,
-    color: '#4338CA',
-    marginBottom: 20,
+  modalHeroBlock: {
+    marginBottom: 16,
   },
-  openPdfBtn: {
-    backgroundColor: '#4F46E5',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
+  modalHeroTitle: {
+    fontFamily: FONTS.heading,
+    fontSize: 23,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.5,
+    lineHeight: 31,
+    marginBottom: 12,
+  },
+  modalHeroMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 14,
+  },
+  modalMetaItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  modalMetaText: {
+    fontFamily: FONTS.ui,
+    fontSize: 12.5,
+    fontWeight: '500',
+    color: '#64748B',
+  },
+  modalMetaDot: {
+    width: 3.5,
+    height: 3.5,
+    borderRadius: 2,
+    backgroundColor: '#CBD5E1',
+  },
+  modalHeroDivider: {
+    height: 1,
+    backgroundColor: 'rgba(226, 232, 240, 0.70)',
+    marginBottom: 6,
+  },
+  sourceDocBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 16,
+    borderWidth: 1.2,
+    borderColor: 'rgba(186, 230, 253, 0.75)',
+    padding: 14,
+    marginBottom: 16,
+    gap: 12,
+    overflow: 'hidden',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 2,
+  },
+  sourceDocTitle: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#0F172A',
+    fontFamily: FONTS.heading,
+  },
+  sourceDocSize: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 2,
+    fontFamily: FONTS.ui,
+  },
+  sourceDocOpenBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(255, 255, 255, 0.90)',
+    borderWidth: 1,
+    borderColor: 'rgba(186, 230, 253, 0.75)',
+    paddingHorizontal: 11,
+    paddingVertical: 7,
     borderRadius: 12,
   },
-  openPdfBtnText: {
-    fontSize: 13,
-    color: '#FFFFFF',
+  sourceDocOpenText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#0284C7',
+    fontFamily: FONTS.ui,
+  },
+  readingFlowContainer: {
+    paddingTop: 8,
+    paddingBottom: 24,
   },
 });

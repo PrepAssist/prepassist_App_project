@@ -88,6 +88,7 @@ export default function VaultMenuScreen() {
         <ListItem icon="cloud-lightning" title="Query your Database" subtitle="Semantic search over notes" route="RagNotes" />
         <ListItem icon="share-2" title="AI Mindmaps" subtitle="Visual knowledge graphs" route="Mindmaps" />
         <ListItem icon="file-text" title="Notes System" subtitle="Official study articles & compendiums" route="NotesSystem" />
+        <ListItem icon="aperture" title="X-Ray Reader" subtitle="Interactive textbook and PDF mentorship scan" route="Xray" />
         <ListItem icon="book-open" title="Notes Tracker" subtitle="Reading progress analytics" route="Notes" badgeCount={notesTrackerBadge} />
         <ListItem icon="database" title="Cloud Data Vault" subtitle="Secure encrypted storage" route="CloudVault" />
 

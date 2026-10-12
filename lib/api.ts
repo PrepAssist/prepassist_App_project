@@ -208,7 +208,7 @@ export async function getDocumentStatusAPI(
 }
 
 
-export async function xrayProcessFileAPI(fileUri: string, fileName: string, mimeType: string, subject?: string) {
+export async function xrayProcessFileAPI(fileUri: string, fileName: string, mimeType: string, subject?: string, pages?: string) {
     const user = auth.currentUser;
     const token = await user?.getIdToken().catch(() => null);
 
@@ -223,6 +223,9 @@ export async function xrayProcessFileAPI(fileUri: string, fileName: string, mime
     } as any);
     if (subject) {
         formData.append('subject', safeSubject.toLowerCase());
+    }
+    if (pages && pages.trim()) {
+        formData.append('pages', pages.trim());
     }
 
     const headers: Record<string, string> = {
@@ -273,6 +276,52 @@ export async function xrayProcessFileAPI(fileUri: string, fileName: string, mime
     }
 
     return data;
+}
+
+export async function xrayQueryAPI(payload: {
+    sentence: string;
+    subject?: string;
+    local_context?: string;
+    section_heading?: string | null;
+}) {
+    const user = auth.currentUser;
+    const token = await user?.getIdToken().catch(() => null);
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 45 * 1000);
+
+    try {
+        const response = await fetch(`${API_BASE_URL}/xray/query`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': token ? `Bearer ${token}` : 'Bearer dev-bypass-token',
+            },
+            body: JSON.stringify(payload),
+            signal: controller.signal,
+        });
+
+        if (!response.ok) {
+            const errText = await response.text();
+            let errMsg = 'X-Ray on-demand query failed.';
+            try {
+                const parsed = JSON.parse(errText);
+                errMsg = parsed.detail || parsed.error || errMsg;
+            } catch {
+                errMsg = `${errMsg} ${errText.slice(0, 100)}`;
+            }
+            throw new Error(errMsg);
+        }
+
+        return await response.json();
+    } catch (err: any) {
+        if (err.name === 'AbortError' || err.message?.includes('aborted')) {
+            throw new Error('X-Ray sentence analysis query timed out.');
+        }
+        throw err;
+    } finally {
+        clearTimeout(timeoutId);
+    }
 }
 
 export async function evaluateMainsAPI(payload: {
@@ -641,7 +690,7 @@ export async function notesGenerateAPI(topic: string, subject?: string, top_k: n
     const response = await fetch(`${API_BASE_URL}/api/notes/generate`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ topic, subject, top_k }),
+        body: JSON.stringify({ topic, subject, top_k, userId: auth.currentUser?.uid }),
     });
 
     if (!response.ok) {

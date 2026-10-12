@@ -1,11 +1,11 @@
 import { getMarkdownContent } from './normalize-content';
-import { collection, deleteDoc, doc, getDocs, query, where, onSnapshot } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocs, query, where, onSnapshot, updateDoc, writeBatch } from 'firebase/firestore';
 import { deleteObject, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import * as FileSystem from 'react-native-fs';
 import { db, storage, auth } from './firebase';
 import { API_BASE_URL } from './api';
 
-export type NoteType = 'text' | 'file' | 'camera' | 'url';
+export type NoteType = 'text' | 'file' | 'camera' | 'url' | 'langchain';
 
 export interface CloudNote {
   id?: string;
@@ -22,6 +22,10 @@ export interface CloudNote {
   tags?: string[];
   createdAt?: number;
   isStaged?: boolean;
+  isStarred?: boolean;
+  isMerged?: boolean;
+  lastMergedTimestamp?: number;
+  lastIgnoredTimestamp?: number;
   hasUpdates?: boolean;
   updatesList?: any[];
   ignoredUpdateIds?: string[];
@@ -68,7 +72,10 @@ export const saveCloudNote = async (note: CloudNote): Promise<string> => {
 
     let API_BASE = API_BASE_URL;
 
-    const sanitizedContent = getMarkdownContent(note.content || '');
+    let sanitizedContent = getMarkdownContent(note.content || '');
+    if (typeof sanitizedContent === 'string' && sanitizedContent.length > 900000) {
+      sanitizedContent = sanitizedContent.substring(0, 900000);
+    }
     const payload = {
       ...note,
       content: sanitizedContent,
@@ -100,6 +107,65 @@ export const saveCloudNote = async (note: CloudNote): Promise<string> => {
   }
 };
 
+export function sanitizeNoteUpdates(note: CloudNote): { sanitized: CloudNote; dirty: boolean } {
+  const isMerged = !!(note.isMerged || note.lastMergedTimestamp || (note.mergedSources && note.mergedSources.length > 0));
+  const ignoredSet = new Set(note.ignoredUpdateIds || []);
+  const lastIgnored = typeof note.lastIgnoredTimestamp === 'number' ? note.lastIgnoredTimestamp : 0;
+  const lastMerged = typeof note.lastMergedTimestamp === 'number' ? note.lastMergedTimestamp : 0;
+  const cutoffTime = Math.max(lastIgnored, lastMerged);
+
+  let dirty = false;
+  const originalList = note.updatesList || [];
+
+  const filteredList = originalList.filter((u: any) => {
+    // 1. If note is merged, strictly NEVER accept raw/vault notes
+    if (isMerged) {
+      const isVault = u.type === 'vault' ||
+        (u.source || '').toLowerCase().includes('raw notes') ||
+        (u.source || '').toLowerCase().includes('user upload') ||
+        (u.source || '').toLowerCase().includes('vault') ||
+        (u.title || '').toLowerCase().includes('[personal vault]') ||
+        (u.title || '').includes('[Vault Data]');
+      if (isVault) {
+        dirty = true;
+        return false;
+      }
+    }
+
+    // 2. If update was previously ignored
+    if (u.id && ignoredSet.has(u.id)) {
+      dirty = true;
+      return false;
+    }
+
+    // 3. If update is older than cutoff timestamp (lastIgnored or lastMerged)
+    if (cutoffTime > 0 && u.date) {
+      const uTime = new Date(u.date).getTime();
+      if (!isNaN(uTime) && uTime <= cutoffTime) {
+        dirty = true;
+        return false;
+      }
+    }
+
+    return true;
+  });
+
+  const cappedList = filteredList.slice(0, 50);
+  const shouldHaveUpdates = cappedList.length > 0;
+  if (dirty || note.hasUpdates !== shouldHaveUpdates || cappedList.length !== originalList.length) {
+    return {
+      sanitized: {
+        ...note,
+        updatesList: cappedList,
+        hasUpdates: shouldHaveUpdates,
+      },
+      dirty: true,
+    };
+  }
+
+  return { sanitized: note, dirty: false };
+}
+
 export const fetchCloudNotes = async (userId: string): Promise<CloudNote[]> => {
   try {
     const q = query(collection(db, 'cloud_notes'), where('userId', '==', userId));
@@ -108,10 +174,19 @@ export const fetchCloudNotes = async (userId: string): Promise<CloudNote[]> => {
     snap.forEach((docSnap) => {
       const data = docSnap.data();
       let content = data.content;
-      if (typeof content === 'string' && content.length > 50000) {
-        content = content.substring(0, 50000);
+      if (typeof content === 'string' && content.length > 900000) {
+        content = content.substring(0, 900000);
       }
-      existing.push({ id: docSnap.id, ...data, content } as CloudNote);
+      const rawNote = { id: docSnap.id, ...data, content } as CloudNote;
+      const { sanitized, dirty } = sanitizeNoteUpdates(rawNote);
+      existing.push(sanitized);
+
+      if (dirty && sanitized.id) {
+        updateDoc(doc(db, 'cloud_notes', sanitized.id), {
+          updatesList: sanitized.updatesList,
+          hasUpdates: sanitized.hasUpdates,
+        }).catch((e) => console.warn('[Sanitize Note] Auto-purge update failed:', e));
+      }
     });
 
     // Sort desc by createdAt natively
@@ -136,10 +211,19 @@ export const subscribeCloudNotes = (
     snap.forEach((docSnap) => {
       const data = docSnap.data();
       let content = data.content;
-      if (typeof content === 'string' && content.length > 50000) {
-        content = content.substring(0, 50000);
+      if (typeof content === 'string' && content.length > 900000) {
+        content = content.substring(0, 900000);
       }
-      existing.push({ id: docSnap.id, ...data, content } as CloudNote);
+      const rawNote = { id: docSnap.id, ...data, content } as CloudNote;
+      const { sanitized, dirty } = sanitizeNoteUpdates(rawNote);
+      existing.push(sanitized);
+
+      if (dirty && sanitized.id) {
+        updateDoc(doc(db, 'cloud_notes', sanitized.id), {
+          updatesList: sanitized.updatesList,
+          hasUpdates: sanitized.hasUpdates,
+        }).catch((e) => console.warn('[Sanitize Note] Auto-purge update failed:', e));
+      }
     });
 
     existing.sort((a, b) => {
@@ -174,6 +258,9 @@ export const deleteCloudNote = async (note: CloudNote): Promise<void> => {
 
     if (note.id) {
       await deleteDoc(doc(db, 'cloud_notes', note.id));
+      try {
+        fetch(`${API_BASE_URL}/api/notes/${note.id}`, { method: 'DELETE' }).catch(() => {});
+      } catch (_) {}
     }
   } catch (error) {
     console.error('Cloud Vault Deletion Error:', error);
@@ -192,5 +279,39 @@ export const formatBytes = (bytes: number, decimals = 2) => {
   const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB'];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`;
+};
+
+export const bulkDeleteCloudNotes = async (userId: string, noteIds: string[]): Promise<void> => {
+  try {
+    const batch = writeBatch(db);
+    noteIds.forEach(id => {
+      const sfRef = doc(db, 'cloud_notes', id);
+      batch.delete(sfRef);
+    });
+    await batch.commit();
+
+    try {
+      noteIds.forEach(id => {
+        fetch(`${API_BASE_URL}/api/notes/${id}`, { method: 'DELETE' }).catch(() => {});
+      });
+    } catch (_) {}
+  } catch (error) {
+    console.error('Cloud Vault Bulk Deletion Error:', error);
+    throw error;
+  }
+};
+
+export const bulkUpdateCloudNotes = async (userId: string, noteIds: string[], updatePayload: Partial<CloudNote>): Promise<void> => {
+  try {
+    const batch = writeBatch(db);
+    noteIds.forEach(id => {
+      const sfRef = doc(db, 'cloud_notes', id);
+      batch.update(sfRef, updatePayload as any);
+    });
+    await batch.commit();
+  } catch (error) {
+    console.error('Cloud Vault Bulk Update Error:', error);
+    throw error;
+  }
 };
 

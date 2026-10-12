@@ -9,6 +9,7 @@ import {
   Dimensions,
   FlatList,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -45,26 +46,15 @@ function FlipCard({ card, onExpand }: { card: Flashcard; onExpand: (card: Flashc
     setFlipped(!flipped);
     Animated.spring(anim, {
       toValue: target,
-      friction: 7,
-      tension: 40,
+      friction: 8,
+      tension: 45,
       useNativeDriver: true,
     }).start();
   }
 
-  const topicColors: Record<string, [string, string]> = {
-    Polity: ['#4F39F6', '#5B8DEF'],
-    History: ['#8B5CF6', '#EC4899'],
-    Geography: ['#10B981', '#06B6D4'],
-    Economy: ['#F59E0B', '#EF4444'],
-    Environment: ['#10B981', '#84CC16'],
-    'Art & Culture': ['#EC4899', '#8B5CF6'],
-    'Science & Tech': ['#06B6D4', '#4F39F6'],
-  };
-  const [g1, g2] = topicColors[card.topic] ?? ['#4F39F6', '#06B6D4'];
-
   return (
     <View style={s.cardWrapper}>
-      {/* Front face */}
+      {/* Front Face (Question) */}
       <Animated.View
         style={[
           s.face,
@@ -75,33 +65,33 @@ function FlipCard({ card, onExpand }: { card: Flashcard; onExpand: (card: Flashc
           },
         ]}
       >
-        <Pressable onPress={flip} style={{ flex: 1, width: '100%', height: '100%' }}>
-          <LinearGradient
-            colors={[g1, g2]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={s.faceGradient}
-          >
-            {/* Topic + hint */}
-            <View style={s.faceTop}>
-              <View style={s.topicBadge}>
-                <Text style={s.topicText} numberOfLines={1}>{card.topic}</Text>
-              </View>
-              <View style={s.tapHint}>
-                <Feather name="refresh-cw" size={10} color="rgba(255,255,255,0.75)" />
-                <Text style={s.tapHintText}>Tap to reveal</Text>
-              </View>
+        <Pressable onPress={flip} style={s.cardInner}>
+          {/* Header: Clean Subject Badge */}
+          <View style={s.cardHeader}>
+            <View style={s.subjectBadge}>
+              <Text style={s.subjectBadgeText}>{card.topic}</Text>
             </View>
+          </View>
 
-            {/* Question */}
-            <Text style={s.frontText} numberOfLines={4}>
+          {/* Question Body */}
+          <View style={s.bodyContainer}>
+            <Text style={s.questionText} numberOfLines={4}>
               {card.frontText}
             </Text>
-          </LinearGradient>
+          </View>
+
+          {/* Footer: Subtle prompt */}
+          <View style={s.cardFooter}>
+            <Text style={s.questionCategoryTag}>Prelims Active Recall</Text>
+            <View style={s.answerRevealLink}>
+              <Text style={s.answerRevealText}>See Answer</Text>
+              <Feather name="arrow-right" size={12} color="#4338CA" />
+            </View>
+          </View>
         </Pressable>
       </Animated.View>
 
-      {/* Back face */}
+      {/* Back Face (Answer) */}
       <Animated.View
         style={[
           s.face,
@@ -116,34 +106,37 @@ function FlipCard({ card, onExpand }: { card: Flashcard; onExpand: (card: Flashc
           },
         ]}
       >
-        <View style={s.faceGradient}>
-          <Pressable onPress={flip} style={{ flex: 1, width: '100%', height: '100%', zIndex: 1 }}>
-            {/* Back header */}
-            <View style={s.faceTop}>
-              <View style={[s.topicBadge, { backgroundColor: g1 + '30', borderColor: g1 + '60', borderWidth: 1 }]}>
-                <Text style={[s.topicText, { color: g1 }]} numberOfLines={1}>{card.topic}</Text>
-              </View>
-              <View style={s.tapHint}>
-                <Feather name="refresh-cw" size={10} color="#94A3B8" />
-                <Text style={[s.tapHintText, { color: '#94A3B8' }]}>Question</Text>
-              </View>
+        <Pressable onPress={flip} style={s.cardInner}>
+          {/* Header */}
+          <View style={s.cardHeader}>
+            <View style={s.answerKeyBadge}>
+              <Feather name="check" size={12} color="#047857" />
+              <Text style={s.answerKeyText}>KEY EXPLANATION</Text>
             </View>
+          </View>
 
-            {/* Answer */}
-            <Text style={s.backText} numberOfLines={4}>
+          {/* Answer Body */}
+          <View style={s.bodyContainer}>
+            <Text style={s.answerText} numberOfLines={4}>
               {card.backText}
             </Text>
-          </Pressable>
+          </View>
 
-          {/* Bottom Actions */}
-          <View style={{ zIndex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
-            <View style={[s.backAccent, { backgroundColor: g1, marginTop: 0 }]} />
-            <TouchableOpacity onPress={() => onExpand(card, g1)} style={s.readMoreBtn}>
-              <Text style={[s.readMoreText, { color: g1 }]}>Read Full</Text>
-              <Feather name="maximize-2" size={12} color={g1} />
+          {/* Footer */}
+          <View style={s.cardFooter}>
+            <TouchableOpacity
+              onPress={(e) => {
+                e.stopPropagation();
+                onExpand(card, '#4338CA');
+              }}
+              style={s.expandLink}
+              activeOpacity={0.7}
+            >
+              <Text style={s.expandLinkText}>Full Study Note</Text>
+              <Feather name="arrow-up-right" size={13} color="#4338CA" />
             </TouchableOpacity>
           </View>
-        </View>
+        </Pressable>
       </Animated.View>
     </View>
   );
@@ -185,8 +178,10 @@ export default function FlashcardCarousel() {
           style={{
             flex: 1,
             color: colors.foreground,
+            fontFamily: Platform.select({ ios: 'Helvetica Neue', android: 'sans-serif-medium', default: 'System' }),
             fontSize: 18,
-            letterSpacing: -0.3,
+            fontWeight: '700',
+            letterSpacing: -0.4,
           }}
         >
           Daily Flashcards
@@ -250,10 +245,6 @@ export default function FlashcardCarousel() {
         />
       )}
 
-      <Text style={[s.hint, { color: colors.mutedForeground }]}>
-        Tap any card to flip it
-      </Text>
-
       {/* Expanded Modal */}
       <Modal
         visible={!!expandedCard}
@@ -298,138 +289,152 @@ const s = StyleSheet.create({
   },
   langToggle: {
     flexDirection: 'row',
-    borderRadius: 20,
+    borderRadius: 999,
     borderWidth: 1,
     overflow: 'hidden',
+    padding: 2,
+    backgroundColor: 'rgba(150, 150, 150, 0.08)',
   },
   langBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 4.5,
+    borderRadius: 999,
   },
   langBtnText: {
-    fontSize: 12,
-    },
+    fontFamily: Platform.select({ ios: 'Helvetica Neue', android: 'sans-serif-medium', default: 'System' }),
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
   listContent: {
     paddingLeft: 20,
     paddingRight: 20,
     gap: 12,
   },
+  pressableFill: {
+    flex: 1,
+    width: '100%',
+    height: '100%',
+  },
   cardWrapper: {
     width: CARD_W,
     height: CARD_H,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 3,
   },
   face: {
     width: CARD_W,
     height: CARD_H,
     borderRadius: 20,
-    overflow: 'hidden',
-  },
-  faceGradient: {
-    flex: 1,
-    width: '100%',
-    height: '100%',
-    padding: 16,
-    borderRadius: 20,
-    justifyContent: 'flex-start',
-    gap: 12,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
     overflow: 'hidden',
   },
   backFace: {
-    backgroundColor: '#fff',
-    borderWidth: 1,
+    backgroundColor: '#FFFFFF',
     borderColor: '#E2E8F0',
   },
-  faceTop: {
+  cardInner: {
+    flex: 1,
+    padding: 18,
+    justifyContent: 'space-between',
+    backgroundColor: '#FFFFFF',
+  },
+  cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    width: '100%',
-    gap: 6,
-    marginBottom: 6,
-    paddingRight: 10,
   },
-  topicBadge: {
-    backgroundColor: 'rgba(255,255,255,0.22)',
-    borderRadius: 20,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    flexShrink: 1,
+  subjectBadge: {
+    backgroundColor: '#EEF2FF',
+    paddingHorizontal: 10,
+    paddingVertical: 4.5,
+    borderRadius: 8,
   },
-  topicText: {
-    color: '#fff',
-    fontSize: 10,
-    letterSpacing: 0.3,
+  subjectBadgeText: {
+    color: '#4338CA',
+    fontFamily: Platform.select({ ios: 'Helvetica Neue', android: 'sans-serif-medium', default: 'System' }),
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.8,
     textTransform: 'uppercase',
   },
-  tapHint: {
+  answerKeyBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    flexShrink: 0,
-    marginRight: 16,
+    gap: 5,
+    backgroundColor: '#ECFDF5',
+    paddingHorizontal: 10,
+    paddingVertical: 4.5,
+    borderRadius: 8,
   },
-  tapHintText: {
-    color: 'rgba(255,255,255,0.85)',
-    fontSize: 9.5,
+  answerKeyText: {
+    color: '#047857',
+    fontFamily: Platform.select({ ios: 'Helvetica Neue', android: 'sans-serif-medium', default: 'System' }),
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.8,
   },
-  frontText: {
-    color: '#fff',
-    fontSize: 14,
-    lineHeight: 20,
-    marginTop: 4,
-    paddingRight: 14,
-  },
-  backText: {
-    color: '#1E293B',
-    fontSize: 13,
-    lineHeight: 18,
-    paddingRight: 14,
-  },
-  backAccent: {
-    height: 3,
-    borderRadius: 2,
-    width: 32,
-    marginTop: 8,
-  },
-  loadingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 20,
-    height: CARD_H,
-  },
-  loadingText: {
-    fontSize: 14,
-    },
-  errorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 20,
-    height: 56,
-  },
-  errorText: {
-    fontSize: 13,
+
+  bodyContainer: {
     flex: 1,
+    justifyContent: 'center',
+    paddingVertical: 6,
   },
-  hint: {
+  questionText: {
+    color: '#0F172A',
+    fontFamily: Platform.select({ ios: 'Helvetica Neue', android: 'sans-serif', default: 'System' }),
+    fontSize: 15,
+    fontWeight: '600',
+    lineHeight: 22,
+    letterSpacing: -0.2,
+  },
+  answerText: {
+    color: '#1E293B',
+    fontFamily: Platform.select({ ios: 'Helvetica Neue', android: 'sans-serif', default: 'System' }),
+    fontSize: 14,
+    fontWeight: '500',
+    lineHeight: 21,
+    letterSpacing: -0.1,
+  },
+  cardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
+  questionCategoryTag: {
+    color: '#94A3B8',
+    fontFamily: Platform.select({ ios: 'Helvetica Neue', android: 'sans-serif', default: 'System' }),
     fontSize: 11,
-    textAlign: 'center',
-    marginTop: 8,
-    marginBottom: 4,
+    fontWeight: '600',
   },
-  readMoreBtn: {
+  answerRevealLink: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    backgroundColor: 'rgba(100,100,100,0.05)',
-    borderRadius: 12,
   },
-  readMoreText: {
-    fontSize: 11,
-    textTransform: 'uppercase',
+  answerRevealText: {
+    color: '#4338CA',
+    fontFamily: Platform.select({ ios: 'Helvetica Neue', android: 'sans-serif-medium', default: 'System' }),
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  expandLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  expandLinkText: {
+    color: '#4338CA',
+    fontFamily: Platform.select({ ios: 'Helvetica Neue', android: 'sans-serif-medium', default: 'System' }),
+    fontSize: 11.5,
+    fontWeight: '700',
   },
   modalOverlay: {
     flex: 1,
@@ -473,6 +478,40 @@ const s = StyleSheet.create({
     height: 1,
     width: '100%',
     marginBottom: 16,
+  },
+  loadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 24,
+  },
+  loadingText: {
+    fontFamily: Platform.select({ ios: 'Helvetica Neue', android: 'sans-serif-medium', default: 'System' }),
+    fontSize: 13,
+  },
+  errorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 24,
+  },
+  errorText: {
+    fontFamily: Platform.select({ ios: 'Helvetica Neue', android: 'sans-serif-medium', default: 'System' }),
+    fontSize: 13,
+  },
+  topicBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  topicText: {
+    fontFamily: Platform.select({ ios: 'Helvetica Neue', android: 'sans-serif-medium', default: 'System' }),
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
   },
   modalBackText: {
     fontSize: 15,

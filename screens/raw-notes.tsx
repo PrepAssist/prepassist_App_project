@@ -1,6 +1,10 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
-const Haptics = { notificationAsync: () => ReactNativeHapticFeedback.trigger('notificationSuccess') };
+const Haptics = {
+  notificationAsync: () => ReactNativeHapticFeedback.trigger('notificationSuccess'),
+  selectionAsync: () => ReactNativeHapticFeedback.trigger('selection'),
+  impactAsync: () => ReactNativeHapticFeedback.trigger('impactLight'),
+};
 import {
   View,
   Text,
@@ -11,7 +15,12 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
+  Modal,
+  Pressable,
+  StatusBar,
 } from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
+import { BlurView } from '@react-native-community/blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Feather from 'react-native-vector-icons/Feather';
 import DocumentPicker from 'react-native-document-picker';
@@ -20,7 +29,7 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import Markdown from 'react-native-markdown-display';
 import { useAuth } from '@/contexts/AuthContext';
 import { useApp } from '@/contexts/AppContext';
-import ExtractionLoader from '@/components/ExtractionLoader';
+import StepExtractionCard from '@/components/StepExtractionCard';
 import { uploadNoteStorage, saveCloudNote, formatBytes } from '@/lib/cloud_notes';
 import { calculateStorageLimit } from '@/lib/credits';
 import { notesExtractOcr } from '@/lib/ai';
@@ -29,7 +38,6 @@ import { getMarkdownContent, cleanRawFilenameToTitle, deriveAiNoteTitleFromConte
 import { CORE_SUBJECTS, OPTIONAL_SUBJECTS } from '@/contexts/AppContext';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
-import DocumentUploadWorkflow from '@/components/DocumentUploadWorkflow';
 import { useDocumentUpload } from '@/hooks/useDocumentUpload';
 import { UploadWorkflowState } from '@/lib/upload-workflow';
 
@@ -42,6 +50,19 @@ interface StagedFile {
   rawText?: string;
 }
 
+const FONTS = {
+  title: Platform.select({
+    ios: 'System',
+    android: 'sans-serif-medium',
+    default: 'System',
+  }),
+  ui: Platform.select({
+    ios: 'System',
+    android: 'sans-serif',
+    default: 'System',
+  }),
+};
+
 export default function RawNotesStaging() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
@@ -49,6 +70,7 @@ export default function RawNotesStaging() {
   const { dataVolumeBytes } = useApp();
 
   const [stagedFiles, setStagedFiles] = useState<StagedFile[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
   const route = useRoute<any>();
   const handledSharedUriRef = useRef<string | null>(null);
 
@@ -59,7 +81,7 @@ export default function RawNotesStaging() {
     let isMounted = true;
     if (user) {
       user.getIdToken().then((tok) => {
-        if (isMounted) {setAuthToken(tok);}
+        if (isMounted) { setAuthToken(tok); }
       }).catch(console.error);
     }
     return () => { isMounted = false; };
@@ -68,7 +90,7 @@ export default function RawNotesStaging() {
   const uploadController = useDocumentUpload(authToken);
 
   const handleWorkflowCompleted = async (workflowState: UploadWorkflowState) => {
-    if (!user || !workflowState.selectedFile) {return;}
+    if (!user || !workflowState.selectedFile) { return; }
 
     try {
       const title = cleanRawFilenameToTitle(workflowState.selectedFile.name);
@@ -137,12 +159,12 @@ export default function RawNotesStaging() {
   const [extractingProgress, setExtractingProgress] = useState<number>(0);
 
   const rawNoteMdStyles = useMemo(() => ({
-    body: { fontSize: 14, lineHeight: 22, color: '#2A2A2A', fontFamily: 'Inter_400Regular' },
-    heading1: { fontSize: 20, fontFamily: 'Inter_800ExtraBold', color: '#2A2A2A', marginTop: 12, marginBottom: 6 },
-    heading2: { fontSize: 17, fontFamily: 'Inter_700Bold', color: '#2A2A2A', marginTop: 10, marginBottom: 4 },
-    heading3: { fontSize: 15, fontFamily: 'Inter_700Bold', color: '#F97316', marginTop: 8, marginBottom: 4 },
-    strong: { fontFamily: 'Inter_700Bold', color: '#2A2A2A' },
-    em: { fontStyle: 'italic' as const },
+    body: { fontSize: 14.5, lineHeight: 22, color: '#334155', fontFamily: FONTS.ui },
+    heading1: { fontSize: 20, fontFamily: FONTS.title, fontWeight: '700' as const, color: '#0F172A', marginTop: 12, marginBottom: 6 },
+    heading2: { fontSize: 17, fontFamily: FONTS.title, fontWeight: '700' as const, color: '#0F172A', marginTop: 10, marginBottom: 4 },
+    heading3: { fontSize: 15, fontFamily: FONTS.title, fontWeight: '700' as const, color: '#0284C7', marginTop: 8, marginBottom: 4 },
+    strong: { fontFamily: FONTS.title, fontWeight: '700' as const, color: '#0F172A' },
+    em: { fontStyle: 'italic' as const, color: '#475569' },
     bullet_list: { marginTop: 4, marginBottom: 6 },
     ordered_list: { marginTop: 4, marginBottom: 6 },
     list_item: { flexDirection: 'row' as const, alignItems: 'flex-start' as const, marginVertical: 2 },
@@ -172,6 +194,7 @@ export default function RawNotesStaging() {
           ...prev,
           { uri: fileUri, name: file.name || 'document.pdf', size: file.size || 0, mimeType: file.type || 'application/pdf' },
         ]);
+        Haptics.notificationAsync();
       }
     } catch (e) {
       console.error(e);
@@ -195,6 +218,7 @@ export default function RawNotesStaging() {
           ...prev,
           { uri: file.uri || '', name: file.fileName || 'Image_Note.jpg', size: file.fileSize || 0, mimeType: file.type || 'image/jpeg' },
         ]);
+        Haptics.notificationAsync();
       }
     } catch (e) {
       console.error(e);
@@ -221,6 +245,7 @@ export default function RawNotesStaging() {
     setNewTextNoteContent('');
     setTextNoteTab('write');
     setIsTextNoteModalOpen(false);
+    Haptics.notificationAsync();
   };
 
   const openIntegrationModal = (file: StagedFile) => {
@@ -233,10 +258,10 @@ export default function RawNotesStaging() {
 
   const finalizeFeed = async (fileOverride?: StagedFile, titleOverride?: string) => {
     const targetFile = fileOverride || activeFile;
-    if (!targetFile || !user) {return;}
+    if (!targetFile || !user) { return; }
     const resolvedTitle = (titleOverride || pageTitle || cleanRawFilenameToTitle(targetFile.name)).trim();
     if (!resolvedTitle) {
-      Alert.alert('Required', 'Title map required securely.');
+      Alert.alert('Required', 'Title is required.');
       return;
     }
 
@@ -270,7 +295,6 @@ export default function RawNotesStaging() {
         const isDocx = targetFile.name.toLowerCase().endsWith('.docx') || targetFile.name.toLowerCase().endsWith('.doc') || targetFile.mimeType.includes('wordprocessingml');
         const isPdf = targetFile.mimeType === 'application/pdf' || targetFile.name.toLowerCase().endsWith('.pdf');
 
-        // 1. Extract AI Text & Markdown Notes
         try {
           if (isImage) {
             setFeedingStatus('Reading Document with Vision AI...');
@@ -307,7 +331,6 @@ export default function RawNotesStaging() {
             const endpoint = isDocx ? '/api/extract/advanced/docx' : '/api/extract/advanced/pdf';
             const token = await auth.currentUser?.getIdToken();
 
-            // Fire background extraction request to FastAPI
             fetch(`${API_BASE_URL}${endpoint}`, {
               method: 'POST',
               headers: {
@@ -316,7 +339,6 @@ export default function RawNotesStaging() {
               body: formData,
             }).catch((err) => console.warn('Background extraction trigger warning:', err));
 
-            // Await extraction job completion via Firestore real-time listener (matching Website)
             extractedText = await new Promise<string>((resolve, reject) => {
               let unsubscribe: () => void = () => {};
               const timeout = setTimeout(() => {
@@ -356,7 +378,6 @@ export default function RawNotesStaging() {
           extractedText = 'AI Extraction in background: Content will be available shortly.';
         }
 
-        // Upload Physical Blob to Storage
         setFeedingStatus('Pushing Bytes to Vault Storage...');
         setExtractingProgress(90);
         secureUrl = await uploadNoteStorage(targetFile.uri, user.uid, targetFile.name);
@@ -391,6 +412,7 @@ export default function RawNotesStaging() {
       setExtractingProgress(100);
       setFeedSuccess(true);
       setStagedFiles((prev) => prev.filter((f) => f.name !== targetFile.name));
+      Haptics.notificationAsync();
 
       setTimeout(() => {
         setActiveFile(null);
@@ -404,426 +426,1458 @@ export default function RawNotesStaging() {
     }
   };
 
+  const storageLimit = calculateStorageLimit(profile);
+  const usedBytes = dataVolumeBytes || 0;
+  const limitBytes = storageLimit > 0 ? storageLimit : 3 * 1024 * 1024 * 1024;
+  const usedPercent = Math.min(100, Math.round((usedBytes / limitBytes) * 1000) / 10);
+  const remainingBytes = Math.max(0, limitBytes - usedBytes);
+
+  const filteredStagedFiles = useMemo(() => {
+    if (!searchQuery.trim()) { return stagedFiles; }
+    const q = searchQuery.toLowerCase();
+    return stagedFiles.filter((f) => f.name.toLowerCase().includes(q));
+  }, [stagedFiles, searchQuery]);
+
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => {
-            if (navigation?.canGoBack && navigation.canGoBack()) {
-              navigation.goBack();
-            } else {
-              navigation.navigate('Tabs');
-            }
-          }}
-          style={styles.backBtn}
-        >
-          <Feather name="arrow-left" size={24} color="#2A2A2A" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>
-          Upload to <Text style={{ color: '#F97316' }}>Cloud</Text>
-        </Text>
+    <View style={s.safeArea}>
+      {/* ─── PRISTINE AMBIENT LIGHTING CANVAS ─── */}
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        <LinearGradient
+          colors={['#FFFFFF', '#F8FAFC', '#F0F9FF', '#FFFFFF']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+        <View style={{ position: 'absolute', top: -60, left: -40, width: 340, height: 340, borderRadius: 170, backgroundColor: '#38BDF8', opacity: 0.12 }} />
+        <View style={{ position: 'absolute', top: 220, right: -60, width: 360, height: 360, borderRadius: 180, backgroundColor: '#60A5FA', opacity: 0.10 }} />
+        <View style={{ position: 'absolute', top: 560, left: -60, width: 320, height: 320, borderRadius: 160, backgroundColor: '#0284C7', opacity: 0.08 }} />
+        <BlurView
+          style={StyleSheet.absoluteFill}
+          blurType="light"
+          blurAmount={Platform.OS === 'ios' ? 25 : 20}
+          reducedTransparencyFallbackColor="#FFFFFF"
+        />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <Text style={styles.subtitle}>
-          Drop PDFs, Docs, or Images here to feed them directly into your assigned Cloud database using explicit dynamic hashtags and structural folders.
-        </Text>
+      <View style={{ flex: 1, paddingTop: insets.top }}>
+        <StatusBar translucent={true} backgroundColor="transparent" barStyle="dark-content" />
 
-        {/* Primary Document Upload Workflow */}
-        <DocumentUploadWorkflow
-          authToken={authToken}
-          controller={uploadController}
-          onCompleted={handleWorkflowCompleted}
-          onViewInVault={() => navigation.navigate('CloudVault')}
-        />
-
-        <View style={styles.uploadBox}>
-          <View style={styles.uploadIconWrap}>
-            <Feather name="upload-cloud" size={32} color="#8B5A2B" />
-          </View>
-          <Text style={styles.uploadTitle}>Stage Resources to Matrix</Text>
-          <Text style={styles.uploadSubtitle}>Secure universal vault. Drag any resource or create text notes manually below.</Text>
-
-          <View style={styles.uploadBtnRow}>
-            <TouchableOpacity style={styles.browseBtn} onPress={pickDocument}>
-              <Feather name="file" size={16} color="#2A2A2A" />
-              <Text style={styles.browseBtnText}>Browse Files</Text>
+        {/* ─── ELEGANT APPLE-GRADE HEADER ─── */}
+        <View style={s.header}>
+          <View style={s.headerLeft}>
+            <TouchableOpacity
+              onPress={() => {
+                Haptics.selectionAsync();
+                if (navigation?.canGoBack && navigation.canGoBack()) {
+                  navigation.goBack();
+                } else {
+                  navigation.navigate('Tabs');
+                }
+              }}
+              style={s.backBtn}
+              hitSlop={8}
+            >
+              <Feather name="arrow-left" size={20} color="#0F172A" />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.browseBtn} onPress={pickImage}>
-              <Feather name="image" size={16} color="#2A2A2A" />
-              <Text style={styles.browseBtnText}>Gallery</Text>
-            </TouchableOpacity>
+            <View style={{ flex: 1 }}>
+              <Text style={s.headerTitle} numberOfLines={1}>
+                Upload to Cloud
+              </Text>
+              <Text style={s.headerSubtitle} numberOfLines={1}>
+                Sync notes, books & scans
+              </Text>
+            </View>
           </View>
 
-          <TouchableOpacity style={styles.textNoteBtn} onPress={() => setIsTextNoteModalOpen(true)}>
-            <Feather name="edit-3" size={16} color="#fff" />
-            <Text style={styles.textNoteBtnText}>Create Text Note</Text>
+          <TouchableOpacity
+            style={s.vaultHeaderPill}
+            activeOpacity={0.8}
+            onPress={() => {
+              Haptics.selectionAsync();
+              navigation.navigate('CloudVault');
+            }}
+          >
+            <Feather name="folder" size={13} color="#0284C7" />
+            <Text style={s.vaultHeaderPillText}>Cloud Vault</Text>
+            <Feather name="arrow-up-right" size={11} color="#0284C7" />
           </TouchableOpacity>
         </View>
 
-        {stagedFiles.length > 0 && (
-          <View style={styles.stagedSection}>
-            <View style={styles.stagedHeader}>
-              <View style={styles.stagedTitleRow}>
-                <Feather name="folder-plus" size={18} color="#F97316" />
-                <Text style={styles.stagedTitle}>Staged Nodes ({stagedFiles.length})</Text>
-              </View>
-              <TouchableOpacity onPress={() => setStagedFiles([])}>
-                <Text style={styles.clearAllText}>CLEAR ALL</Text>
-              </TouchableOpacity>
-            </View>
+        <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
+          {/* ─── CLOUD VAULT STORAGE BENTO CARD ─── */}
+          <View style={s.storageCard}>
+            <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={25} reducedTransparencyFallbackColor="#FFFFFF" />
+            <LinearGradient
+              colors={['rgba(255, 255, 255, 0.95)', 'rgba(240, 249, 255, 0.65)']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+            <LinearGradient
+              colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.20)']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={s.specularSheen}
+            />
 
-            {stagedFiles.map((file, idx) => {
-              const isImage = file.mimeType.startsWith('image/');
-              return (
-                <View key={idx} style={styles.fileCard}>
-                  <View style={styles.fileCardTop}>
-                    <View style={styles.fileInfoRow}>
-                      <View style={[styles.fileIconBox, isImage ? { backgroundColor: '#EEF2FF', borderColor: '#C7D2FE' } : { backgroundColor: '#FDF4ED', borderColor: 'rgba(249,115,22,0.2)' }]}>
-                        <Feather name={isImage ? 'image' : 'file-text'} size={20} color={isImage ? '#6366F1' : '#F97316'} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.fileName} numberOfLines={1}>{file.name}</Text>
-                        <Text style={styles.fileSize}>{(file.size / 1024 / 1024).toFixed(2)} MB</Text>
-                      </View>
-                    </View>
-                    <TouchableOpacity onPress={() => setStagedFiles((prev) => prev.filter((_, i) => i !== idx))}>
-                      <Feather name="x" size={20} color="#A89F91" />
-                    </TouchableOpacity>
-                  </View>
-                  <TouchableOpacity style={styles.feedBtn} onPress={() => openIntegrationModal(file)}>
-                    <Text style={styles.feedBtnText}>Feed To Cloud Target</Text>
-                    <Feather name="book-open" size={16} color="#2E4A35" />
-                  </TouchableOpacity>
+            <View style={s.storageHeaderRow}>
+              <View style={s.storageHeaderLeft}>
+                <View style={s.storageIconBadge}>
+                  <Feather name="cloud" size={15} color="#0284C7" />
                 </View>
-              );
-            })}
-          </View>
-        )}
-      </ScrollView>
-
-      {/* Manual Note Modal */}
-      {isTextNoteModalOpen && (
-        <View style={styles.modalOverlay}>
-          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalWrap}>
-            <View style={styles.modalHeader}>
-              <View style={styles.modalTitleRow}>
-                <Feather name="pen-tool" size={20} color="#F97316" />
-                <Text style={styles.modalTitleText}>Create Manual Note</Text>
+                <View>
+                  <Text style={s.storageTitle}>Cloud Storage</Text>
+                  <Text style={s.storageSubtitle}>
+                    {formatBytes(remainingBytes)} remaining
+                  </Text>
+                </View>
               </View>
-              <TouchableOpacity onPress={() => setIsTextNoteModalOpen(false)}>
-                <Feather name="x" size={24} color="#A89F91" />
-              </TouchableOpacity>
+
+              <View style={s.storageHeaderRight}>
+                <Text style={s.storageCapacityNumbers}>
+                  {formatBytes(usedBytes)} <Text style={s.storageCapacityTotal}>/ {formatBytes(limitBytes)}</Text>
+                </Text>
+                <View style={s.storagePercentBadge}>
+                  <Text style={s.storagePercentText}>{usedPercent}%</Text>
+                </View>
+              </View>
             </View>
-            <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
-              <Text style={styles.inputLabel}>NOTE TITLE</Text>
-              <TextInput
-                style={styles.textInput}
-                placeholder="e.g. Personal Summary on Polity"
-                value={newTextNoteTitle}
-                onChangeText={setNewTextNoteTitle}
-                placeholderTextColor="#A89F91"
+
+            {/* Storage Progress Track */}
+            <View style={s.progressTrack}>
+              <LinearGradient
+                colors={['#38BDF8', '#0284C7']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={[s.progressBar, { width: `${Math.min(100, Math.max(4, usedPercent))}%` }]}
+              />
+            </View>
+
+            <View style={s.storageFooterRow}>
+              <View style={s.storageFeaturePill}>
+                <Feather name="zap" size={11} color="#0284C7" />
+                <Text style={s.storageFeatureText}>AI Smart Search Ready</Text>
+              </View>
+              <Text style={s.storageLimitHint}>Max 100 MB per document</Text>
+            </View>
+          </View>
+
+          {/* ─── ACTIVE EXTRACTION PIPELINE CARD ─── */}
+          {(uploadController.isBusy || isFeeding) && (
+            <View style={{ marginBottom: 20 }}>
+              <StepExtractionCard
+                fileName={
+                  activeFile?.name ||
+                  uploadController.state.selectedFile?.name ||
+                  'Study Document'
+                }
+                progress={
+                  isFeeding
+                    ? extractingProgress
+                    : uploadController.state.stage === 'completed'
+                    ? 100
+                    : uploadController.state.stage === 'running'
+                    ? 70
+                    : uploadController.state.stage === 'uploading'
+                    ? 35
+                    : 15
+                }
+                isCompleting={uploadController.state.stage === 'completed' || feedSuccess}
+                statusText={
+                  feedingStatus ||
+                  uploadController.state.progressMessage ||
+                  'Processing document & synchronizing Cloud matrices...'
+                }
+                mode="single"
+              />
+            </View>
+          )}
+
+          {/* ─── HERO UPLOAD CENTER (PRIMARY ACTION) ─── */}
+          <View style={s.heroCard}>
+            <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={30} reducedTransparencyFallbackColor="#FFFFFF" />
+            <LinearGradient
+              colors={[
+                'rgba(255, 255, 255, 0.98)',
+                'rgba(240, 249, 255, 0.85)',
+                'rgba(224, 242, 254, 0.60)',
+              ]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 0.3, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+            <LinearGradient
+              colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.25)']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={s.specularSheen}
+            />
+
+            {/* Glowing Icon Badge */}
+            <View style={s.heroIconOuter}>
+              <LinearGradient
+                colors={['#0284C7', '#0369A1']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={s.heroIconInner}
+              >
+                <Feather name="upload-cloud" size={26} color="#FFFFFF" />
+              </LinearGradient>
+            </View>
+
+            <Text style={s.heroTitle}>Select Study Documents</Text>
+            <Text style={s.heroSubtitle}>
+              Upload PDFs, DOCX or books. AI automatically indexes text into your knowledge vault for fast vector search.
+            </Text>
+
+            {/* Primary Action Button */}
+            <TouchableOpacity
+              activeOpacity={0.88}
+              onPress={() => {
+                Haptics.selectionAsync();
+                uploadController.pickAndUploadDocument();
+              }}
+              style={s.primaryUploadBtn}
+            >
+              <LinearGradient
+                colors={['#0284C7', '#0369A1']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={StyleSheet.absoluteFill}
+              />
+              <LinearGradient
+                colors={['rgba(255, 255, 255, 0.35)', 'rgba(255, 255, 255, 0.0)']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 0, y: 1 }}
+                style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '50%' }}
+              />
+              <View style={s.primaryUploadBtnContent}>
+                <Feather name="file-plus" size={18} color="#FFFFFF" />
+                <Text style={s.primaryUploadBtnText}>Choose Document or PDF</Text>
+                <Feather name="arrow-right" size={16} color="rgba(255, 255, 255, 0.75)" />
+              </View>
+            </TouchableOpacity>
+
+            {/* Format Pills Row */}
+            <View style={s.formatPillsRow}>
+              <View style={s.formatBadge}>
+                <Text style={s.formatBadgeText}>PDF</Text>
+              </View>
+              <Text style={s.formatDot}>•</Text>
+              <View style={s.formatBadge}>
+                <Text style={s.formatBadgeText}>DOCX</Text>
+              </View>
+              <Text style={s.formatDot}>•</Text>
+              <View style={s.formatBadge}>
+                <Text style={s.formatBadgeText}>TXT</Text>
+              </View>
+              <Text style={s.formatDot}>•</Text>
+              <Text style={s.formatHintText}>Up to 100 MB</Text>
+            </View>
+
+            <TouchableOpacity
+              onPress={() => {
+                Haptics.selectionAsync();
+                pickDocument();
+              }}
+              hitSlop={6}
+              style={s.stageManualLink}
+            >
+              <Text style={s.stageManualLinkText}>Or stage file manually without AI indexing ↗</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* ─── QUICK CAPTURE MODES (COMPANION BENTO ROW) ─── */}
+          <View style={s.companionRow}>
+            {/* Card 1: Photo & Scan OCR */}
+            <Pressable
+              onPress={() => {
+                Haptics.selectionAsync();
+                pickImage();
+              }}
+              style={({ pressed }) => [
+                s.companionCard,
+                pressed && { transform: [{ scale: 0.97 }], opacity: 0.92 },
+              ]}
+            >
+              <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={25} reducedTransparencyFallbackColor="#FFFFFF" />
+              <LinearGradient
+                colors={['rgba(255, 255, 255, 0.95)', 'rgba(240, 249, 255, 0.70)']}
+                style={StyleSheet.absoluteFill}
+              />
+              <LinearGradient
+                colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.20)']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={s.specularSheen}
               />
 
-              <View style={styles.tabRow}>
+              <View style={s.companionTopRow}>
+                <View style={[s.companionIconBadge, { backgroundColor: 'rgba(99, 102, 241, 0.10)' }]}>
+                  <Feather name="camera" size={17} color="#6366F1" />
+                </View>
+                <View style={s.companionTag}>
+                  <Text style={[s.companionTagText, { color: '#6366F1' }]}>Vision AI</Text>
+                </View>
+              </View>
+
+              <Text style={s.companionTitle}>Scan / Photo OCR</Text>
+              <Text style={s.companionSubtitle}>Extract notes from camera or gallery</Text>
+
+              <View style={s.companionActionPill}>
+                <Text style={s.companionActionText}>Scan Photo</Text>
+                <Feather name="arrow-up-right" size={12} color="#0284C7" />
+              </View>
+            </Pressable>
+
+            {/* Card 2: Manual Markdown Note */}
+            <Pressable
+              onPress={() => {
+                Haptics.selectionAsync();
+                setIsTextNoteModalOpen(true);
+              }}
+              style={({ pressed }) => [
+                s.companionCard,
+                pressed && { transform: [{ scale: 0.97 }], opacity: 0.92 },
+              ]}
+            >
+              <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={25} reducedTransparencyFallbackColor="#FFFFFF" />
+              <LinearGradient
+                colors={['rgba(255, 255, 255, 0.95)', 'rgba(240, 249, 255, 0.70)']}
+                style={StyleSheet.absoluteFill}
+              />
+              <LinearGradient
+                colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.20)']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={s.specularSheen}
+              />
+
+              <View style={s.companionTopRow}>
+                <View style={[s.companionIconBadge, { backgroundColor: 'rgba(2, 132, 199, 0.10)' }]}>
+                  <Feather name="edit-3" size={17} color="#0284C7" />
+                </View>
+                <View style={s.companionTag}>
+                  <Text style={[s.companionTagText, { color: '#0284C7' }]}>Markdown</Text>
+                </View>
+              </View>
+
+              <Text style={s.companionTitle}>Write Note</Text>
+              <Text style={s.companionSubtitle}>Draft or paste study notes directly</Text>
+
+              <View style={s.companionActionPill}>
+                <Text style={s.companionActionText}>New Note</Text>
+                <Feather name="plus" size={12} color="#0284C7" />
+              </View>
+            </Pressable>
+          </View>
+
+          {/* ─── STAGED DOCUMENTS QUEUE (IF FILES EXIST) ─── */}
+          {stagedFiles.length > 0 && (
+            <View style={s.stagedSection}>
+              <View style={s.sectionHeaderRow}>
+                <View>
+                  <Text style={s.sectionTitle}>
+                    Staged Documents ({filteredStagedFiles.length})
+                  </Text>
+                  <Text style={s.sectionSubtitle}>
+                    Files ready to be categorized and fed into Cloud Vault
+                  </Text>
+                </View>
                 <TouchableOpacity
-                  onPress={() => setTextNoteTab('write')}
-                  style={[styles.tabBtn, textNoteTab === 'write' && styles.tabBtnActive]}
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    setStagedFiles([]);
+                  }}
+                  hitSlop={8}
                 >
-                  <Feather name="edit-2" size={13} color={textNoteTab === 'write' ? '#F97316' : '#8B5A2B'} />
-                  <Text style={[styles.tabBtnText, textNoteTab === 'write' && styles.tabBtnTextActive]}>Write</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => setTextNoteTab('preview')}
-                  style={[styles.tabBtn, textNoteTab === 'preview' && styles.tabBtnActive]}
-                >
-                  <Feather name="eye" size={13} color={textNoteTab === 'preview' ? '#F97316' : '#8B5A2B'} />
-                  <Text style={[styles.tabBtnText, textNoteTab === 'preview' && styles.tabBtnTextActive]}>Preview Markdown</Text>
+                  <Text style={s.clearAllText}>CLEAR ALL</Text>
                 </TouchableOpacity>
               </View>
 
-              {textNoteTab === 'write' ? (
-                <>
-                  <Text style={styles.inputLabel}>CONTENT MATRIX (MARKDOWN SUPPORTED)</Text>
+              {stagedFiles.length > 3 && (
+                <View style={s.miniSearchRow}>
+                  <Feather name="search" size={14} color="#0284C7" style={{ marginRight: 8 }} />
                   <TextInput
-                    style={[styles.textInput, styles.textArea]}
-                    placeholder="Type your notes here in Markdown...\n\n# Key Headings\n**Bold concepts**\n- Bullet lists"
-                    value={newTextNoteContent}
-                    onChangeText={setNewTextNoteContent}
-                    multiline
-                    textAlignVertical="top"
-                    placeholderTextColor="#A89F91"
+                    style={s.miniSearchInput}
+                    placeholder="Filter staged files..."
+                    placeholderTextColor="rgba(100, 116, 139, 0.65)"
+                    value={searchQuery}
+                    onChangeText={setSearchQuery}
                   />
-                </>
-              ) : (
-                <View style={styles.previewBox}>
-                  <Markdown style={rawNoteMdStyles}>
-                    {getMarkdownContent(newTextNoteContent || '*No content entered yet. Switch to the Write tab to begin.*')}
-                  </Markdown>
+                  {searchQuery.length > 0 && (
+                    <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={6}>
+                      <Feather name="x-circle" size={14} color="#64748B" />
+                    </TouchableOpacity>
+                  )}
                 </View>
               )}
 
-              <View style={styles.modalActions}>
-                <TouchableOpacity style={styles.cancelBtn} onPress={() => setIsTextNoteModalOpen(false)}>
-                  <Text style={styles.cancelBtnText}>Cancel</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#F97316' }]} onPress={createManualTextNote}>
-                  <Text style={styles.actionBtnText}>Add to Staging Array</Text>
+              {filteredStagedFiles.map((file, idx) => {
+                const isImage = file.mimeType.startsWith('image/');
+                const isText = file.isManualText;
+                const iconName = isImage ? 'image' : isText ? 'edit-2' : 'file-text';
+                const badgeColor = isImage ? '#6366F1' : isText ? '#10B981' : '#0284C7';
+
+                return (
+                  <Pressable
+                    key={idx}
+                    style={({ pressed }) => [
+                      s.noteCard,
+                      pressed && { opacity: 0.94, transform: [{ scale: 0.985 }] },
+                    ]}
+                    onPress={() => openIntegrationModal(file)}
+                  >
+                    <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={25} reducedTransparencyFallbackColor="#FFFFFF" />
+                    <LinearGradient
+                      colors={[
+                        'rgba(255, 255, 255, 0.97)',
+                        'rgba(240, 249, 255, 0.75)',
+                      ]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={StyleSheet.absoluteFill}
+                    />
+                    <LinearGradient
+                      colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.20)']}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                      style={s.specularSheen}
+                    />
+
+                    <View style={s.noteCardContent}>
+                      <View style={s.noteCardTop}>
+                        <View style={[s.fileTypeIconBox, { backgroundColor: badgeColor + '15' }]}>
+                          <Feather name={iconName} size={18} color={badgeColor} />
+                        </View>
+
+                        <View style={{ flex: 1, marginLeft: 12 }}>
+                          <Text style={s.noteTitle} numberOfLines={1}>
+                            {file.name}
+                          </Text>
+                          <Text style={s.noteSnippet}>
+                            {formatBytes(file.size)} • {file.isManualText ? 'Manual Text' : file.mimeType}
+                          </Text>
+                        </View>
+
+                        <TouchableOpacity
+                          onPress={() => {
+                            Haptics.selectionAsync();
+                            setStagedFiles((prev) => prev.filter((_, i) => i !== idx));
+                          }}
+                          hitSlop={8}
+                          style={s.deleteBtn}
+                        >
+                          <Feather name="trash-2" size={14} color="#94A3B8" />
+                        </TouchableOpacity>
+                      </View>
+
+                      <View style={s.noteCardFooter}>
+                        <View style={s.noteStatusPill}>
+                          <View style={[s.dotIndicator, { backgroundColor: '#F59E0B' }]} />
+                          <Text style={s.noteStatusText}>Ready to Feed</Text>
+                        </View>
+
+                        <TouchableOpacity
+                          style={s.feedActionPill}
+                          onPress={() => {
+                            Haptics.selectionAsync();
+                            openIntegrationModal(file);
+                          }}
+                          activeOpacity={0.8}
+                        >
+                          <Text style={s.feedActionPillText}>Feed to Vault</Text>
+                          <Feather name="arrow-up-right" size={13} color="#0284C7" />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+
+          {/* ─── SECURITY & REASSURANCE BANNER ─── */}
+          <View style={s.securityBanner}>
+            <Feather name="shield" size={15} color="#0284C7" />
+            <Text style={s.securityBannerText}>
+              All uploaded study notes are encrypted & synchronized in your private Cloud Vault.
+            </Text>
+          </View>
+        </ScrollView>
+      </View>
+
+      {/* ─── MANUAL NOTE MODAL ─── */}
+      <Modal
+        visible={isTextNoteModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsTextNoteModalOpen(false)}
+      >
+        <View style={s.modalOverlay}>
+          <BlurView style={StyleSheet.absoluteFill} blurType="dark" blurAmount={20} reducedTransparencyFallbackColor="rgba(15,23,42,0.6)" />
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.modalWrap}>
+            <View style={s.modalGlassCard}>
+              <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={30} reducedTransparencyFallbackColor="#FFFFFF" />
+              <LinearGradient
+                colors={['rgba(255, 255, 255, 0.98)', 'rgba(240, 249, 255, 0.85)']}
+                style={StyleSheet.absoluteFill}
+              />
+              <LinearGradient
+                colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.20)']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={s.specularSheen}
+              />
+
+              <View style={s.modalHeader}>
+                <View style={s.modalTitleRow}>
+                  <View style={s.modalIconCircle}>
+                    <Feather name="edit-3" size={16} color="#0284C7" />
+                  </View>
+                  <Text style={s.modalTitleText}>New Manual Note</Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    setIsTextNoteModalOpen(false);
+                  }}
+                  style={s.modalCloseBtn}
+                >
+                  <Feather name="x" size={18} color="#64748B" />
                 </TouchableOpacity>
               </View>
-            </ScrollView>
-          </KeyboardAvoidingView>
-        </View>
-      )}
 
-      {/* Feed Integration Modal */}
-      {activeFile && (
-        <View style={styles.modalOverlay}>
-          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalWrap}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitleText}>Configure Cloud Node Metadata</Text>
-              <TouchableOpacity onPress={() => !isFeeding && setActiveFile(null)}>
-                <Feather name="x" size={24} color="#A89F91" />
-              </TouchableOpacity>
-            </View>
-
-            {!feedSuccess ? (
-              <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
-                <View style={styles.activeFileBadge}>
-                  <Feather name="file" size={16} color="#F97316" />
-                  <Text style={styles.activeFileName} numberOfLines={1}>{activeFile.name}</Text>
-                </View>
-
-                <Text style={styles.inputLabel}>IDENTIFIER MAP</Text>
+              <ScrollView style={s.modalBody} showsVerticalScrollIndicator={false}>
+                <Text style={s.inputLabel}>NOTE TITLE</Text>
                 <TextInput
-                  style={styles.textInput}
-                  value={pageTitle}
-                  onChangeText={setPageTitle}
-                  placeholderTextColor="#A89F91"
+                  style={s.textInput}
+                  placeholder="e.g. Constitutional Amendments Overview"
+                  value={newTextNoteTitle}
+                  onChangeText={setNewTextNoteTitle}
+                  placeholderTextColor="#94A3B8"
                 />
 
-                <Text style={styles.inputLabel}>HASHTAG VECTORS (OPTIONAL)</Text>
-                <TextInput
-                  style={styles.textInput}
-                  value={hashtags}
-                  onChangeText={setHashtags}
-                  placeholder="#UPSC, #History, #Exam..."
-                  placeholderTextColor="#A89F91"
-                />
-                <Text style={styles.helperText}>Tracking tags strictly separated by commas.</Text>
-
-                <Text style={styles.inputLabel}>SUBJECT FOLDER PIPELINE</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.subjectScroll}>
-                  {CORE_SUBJECTS.map((sub) => (
-                    <TouchableOpacity
-                      key={sub}
-                      style={[styles.subjectPill, selectedSubject === sub && styles.subjectPillActive]}
-                      onPress={() => setSelectedSubject(sub)}
-                    >
-                      <Text style={[styles.subjectPillText, selectedSubject === sub && styles.subjectPillTextActive]}>{sub}</Text>
-                    </TouchableOpacity>
-                  ))}
-                  {OPTIONAL_SUBJECTS.map((sub) => (
-                    <TouchableOpacity
-                      key={sub}
-                      style={[styles.subjectPill, selectedSubject === sub && styles.subjectPillActive, { borderColor: '#6366F1' }]}
-                      onPress={() => setSelectedSubject(sub)}
-                    >
-                      <Text style={[styles.subjectPillText, selectedSubject === sub && { color: '#fff' }]}>{sub}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-
-                <View style={[styles.modalActions, { marginTop: 20 }]}>
-                  <TouchableOpacity style={styles.cancelBtn} onPress={() => setActiveFile(null)} disabled={isFeeding}>
-                    <Text style={styles.cancelBtnText}>Abort Sequence</Text>
+                <View style={s.tabSegmentTrack}>
+                  <TouchableOpacity
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      setTextNoteTab('write');
+                    }}
+                    style={[s.tabSegmentBtn, textNoteTab === 'write' && s.tabSegmentBtnActive]}
+                  >
+                    <Feather name="edit-2" size={13} color={textNoteTab === 'write' ? '#0284C7' : '#64748B'} />
+                    <Text style={[s.tabSegmentText, textNoteTab === 'write' && s.tabSegmentTextActive]}>Write</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={[
-                      styles.actionBtn,
-                      { backgroundColor: '#F97316' },
-                      (isFeeding || !pageTitle.trim()) && { opacity: 0.55 },
-                    ]}
-                    onPress={() => finalizeFeed()}
-                    disabled={isFeeding || !pageTitle.trim()}
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      setTextNoteTab('preview');
+                    }}
+                    style={[s.tabSegmentBtn, textNoteTab === 'preview' && s.tabSegmentBtnActive]}
                   >
-                    {isFeeding ? (
-                      <ExtractionLoader statusText={feedingStatus || 'Uploading to Cloud Vault... Please wait'} progress={extractingProgress} color="#fff" size={24} />
-                    ) : (
-                      <Text style={styles.actionBtnText}>Initialize Cloud Feeding</Text>
-                    )}
+                    <Feather name="eye" size={13} color={textNoteTab === 'preview' ? '#0284C7' : '#64748B'} />
+                    <Text style={[s.tabSegmentText, textNoteTab === 'preview' && s.tabSegmentTextActive]}>Preview Markdown</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {textNoteTab === 'write' ? (
+                  <>
+                    <Text style={s.inputLabel}>NOTE CONTENT (MARKDOWN SUPPORTED)</Text>
+                    <TextInput
+                      style={[s.textInput, s.textArea]}
+                      placeholder="Type your notes here in Markdown...&#10;&#10;# Key Headings&#10;**Bold concepts**&#10;- Bullet lists"
+                      value={newTextNoteContent}
+                      onChangeText={setNewTextNoteContent}
+                      multiline
+                      textAlignVertical="top"
+                      placeholderTextColor="#94A3B8"
+                    />
+                  </>
+                ) : (
+                  <View style={s.previewBox}>
+                    <Markdown style={rawNoteMdStyles}>
+                      {getMarkdownContent(newTextNoteContent || '*No content entered yet. Switch to the Write tab to begin.*')}
+                    </Markdown>
+                  </View>
+                )}
+
+                <View style={s.modalActions}>
+                  <TouchableOpacity
+                    style={s.cancelModalBtn}
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      setIsTextNoteModalOpen(false);
+                    }}
+                  >
+                    <Text style={s.cancelModalBtnText}>Cancel</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={s.actionModalBtn}
+                    onPress={createManualTextNote}
+                    activeOpacity={0.85}
+                  >
+                    <LinearGradient
+                      colors={['#0284C7', '#0369A1']}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={StyleSheet.absoluteFill}
+                    />
+                    <Text style={s.actionModalBtnText}>Add to Staging</Text>
                   </TouchableOpacity>
                 </View>
               </ScrollView>
-            ) : (
-              <View style={styles.successBox}>
-                <View style={styles.successIconBox}>
-                  <Feather name="check-circle" size={32} color="#2E4A35" />
-                </View>
-                <Text style={styles.successTitle}>Nodes Feed Successfully!</Text>
-                <Text style={styles.successSubtitle}>Target explicitly secured in Cloud Arrays.</Text>
-              </View>
-            )}
+            </View>
           </KeyboardAvoidingView>
         </View>
-      )}
+      </Modal>
+
+      {/* ─── FEED INTEGRATION MODAL ─── */}
+      <Modal
+        visible={!!activeFile}
+        transparent
+        animationType="fade"
+        onRequestClose={() => !isFeeding && setActiveFile(null)}
+      >
+        <View style={s.modalOverlay}>
+          <BlurView style={StyleSheet.absoluteFill} blurType="dark" blurAmount={20} reducedTransparencyFallbackColor="rgba(15,23,42,0.6)" />
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.modalWrap}>
+            <View style={s.modalGlassCard}>
+              <BlurView style={StyleSheet.absoluteFill} blurType="light" blurAmount={30} reducedTransparencyFallbackColor="#FFFFFF" />
+              <LinearGradient
+                colors={['rgba(255, 255, 255, 0.98)', 'rgba(240, 249, 255, 0.85)']}
+                style={StyleSheet.absoluteFill}
+              />
+              <LinearGradient
+                colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.20)']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={s.specularSheen}
+              />
+
+              <View style={s.modalHeader}>
+                <View style={s.modalTitleRow}>
+                  <View style={s.modalIconCircle}>
+                    <Feather name="cloud" size={16} color="#0284C7" />
+                  </View>
+                  <Text style={s.modalTitleText}>Feed to Cloud Vault</Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => {
+                    if (!isFeeding) {
+                      Haptics.selectionAsync();
+                      setActiveFile(null);
+                    }
+                  }}
+                  disabled={isFeeding}
+                  style={[s.modalCloseBtn, isFeeding && { opacity: 0.3 }]}
+                >
+                  <Feather name="x" size={18} color="#64748B" />
+                </TouchableOpacity>
+              </View>
+
+              {!feedSuccess ? (
+                <ScrollView style={s.modalBody} showsVerticalScrollIndicator={false}>
+                  {activeFile && (
+                    <View style={s.activeFileBadge}>
+                      <View style={s.activeFileIconBox}>
+                        <Feather name="file-text" size={16} color="#0284C7" />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={s.activeFileName} numberOfLines={1}>{activeFile.name}</Text>
+                        <Text style={s.activeFileSize}>{(activeFile.size / 1024 / 1024).toFixed(2)} MB • Ready to feed</Text>
+                      </View>
+                    </View>
+                  )}
+
+                  <Text style={s.inputLabel}>NOTE TITLE IN CLOUD VAULT</Text>
+                  <TextInput
+                    style={s.textInput}
+                    value={pageTitle}
+                    onChangeText={setPageTitle}
+                    placeholder="Document Title in Cloud Vault"
+                    placeholderTextColor="#94A3B8"
+                  />
+
+                  <Text style={s.inputLabel}>HASHTAGS (OPTIONAL)</Text>
+                  <TextInput
+                    style={s.textInput}
+                    value={hashtags}
+                    onChangeText={setHashtags}
+                    placeholder="#UPSC, #History, #Prelims..."
+                    placeholderTextColor="#94A3B8"
+                  />
+                  <Text style={s.helperText}>Separate tags with commas for subject clustering.</Text>
+
+                  <Text style={s.inputLabel}>SUBJECT CATEGORY</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.subjectScroll} contentContainerStyle={{ gap: 8 }}>
+                    {CORE_SUBJECTS.map((sub) => {
+                      const active = selectedSubject === sub;
+                      return (
+                        <TouchableOpacity
+                          key={sub}
+                          style={[s.subjectPill, active && s.subjectPillActive]}
+                          onPress={() => {
+                            Haptics.selectionAsync();
+                            setSelectedSubject(sub);
+                          }}
+                          activeOpacity={0.8}
+                        >
+                          {active && (
+                            <LinearGradient
+                              colors={['#0284C7', '#0369A1']}
+                              start={{ x: 0, y: 0 }}
+                              end={{ x: 1, y: 1 }}
+                              style={StyleSheet.absoluteFill}
+                            />
+                          )}
+                          <Text style={[s.subjectPillText, active && s.subjectPillTextActive]}>{sub}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                    {OPTIONAL_SUBJECTS.map((sub) => {
+                      const active = selectedSubject === sub;
+                      return (
+                        <TouchableOpacity
+                          key={sub}
+                          style={[s.subjectPill, active && s.subjectPillActive]}
+                          onPress={() => {
+                            Haptics.selectionAsync();
+                            setSelectedSubject(sub);
+                          }}
+                          activeOpacity={0.8}
+                        >
+                          {active && (
+                            <LinearGradient
+                              colors={['#0284C7', '#0369A1']}
+                              start={{ x: 0, y: 0 }}
+                              end={{ x: 1, y: 1 }}
+                              style={StyleSheet.absoluteFill}
+                            />
+                          )}
+                          <Text style={[s.subjectPillText, active && s.subjectPillTextActive]}>{sub}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+
+                  <View style={[s.modalActions, { marginTop: 20 }]}>
+                    <TouchableOpacity
+                      style={s.cancelModalBtn}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        setActiveFile(null);
+                      }}
+                      disabled={isFeeding}
+                    >
+                      <Text style={s.cancelModalBtnText}>Cancel</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[
+                        s.actionModalBtn,
+                        (isFeeding || !pageTitle.trim()) && { opacity: 0.65 },
+                      ]}
+                      onPress={() => finalizeFeed()}
+                      disabled={isFeeding || !pageTitle.trim()}
+                      activeOpacity={0.85}
+                    >
+                      <LinearGradient
+                        colors={['#0284C7', '#0369A1']}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                        style={StyleSheet.absoluteFill}
+                      />
+                      <Text style={s.actionModalBtnText}>Feed into Vault</Text>
+                    </TouchableOpacity>
+                  </View>
+                </ScrollView>
+              ) : (
+                <View style={s.successBox}>
+                  <View style={s.successIconBox}>
+                    <LinearGradient
+                      colors={['#10B981', '#059669']}
+                      style={StyleSheet.absoluteFill}
+                    />
+                    <Feather name="check" size={32} color="#FFFFFF" />
+                  </View>
+                  <Text style={s.successTitle}>Note Fed Successfully!</Text>
+                  <Text style={s.successSubtitle}>Target explicitly secured and vectorized in your Cloud Vault.</Text>
+                </View>
+              )}
+            </View>
+          </KeyboardAvoidingView>
+        </View>
+      </Modal>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FDFCFB' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 16 },
-  backBtn: { marginRight: 12 },
-  headerTitle: { fontSize: 28, fontFamily: 'Inter_900Black', color: '#2A2A2A' },
-  scroll: { paddingHorizontal: 20, paddingBottom: 40 },
-  subtitle: { fontSize: 13, fontFamily: 'Inter_500Medium', color: 'rgba(139,90,43,0.8)', marginBottom: 24, lineHeight: 20 },
-  uploadBox: {
-    backgroundColor: 'rgba(243,239,233,0.4)',
-    borderWidth: 2,
-    borderColor: '#D1C8B8',
-    borderStyle: 'dashed',
-    borderRadius: 24,
-    padding: 32,
-    alignItems: 'center',
-    marginBottom: 32,
+const s = StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: 'transparent' },
+  specularSheen: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 1.5,
   },
-  uploadIconWrap: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#E5E0D8',
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 16,
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flex: 1,
+    marginRight: 10,
+  },
+  backBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    borderWidth: 1.2,
+    borderColor: 'rgba(255, 255, 255, 0.95)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
-    shadowColor: '#000',
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
-    shadowRadius: 4,
+    shadowRadius: 6,
   },
-  uploadTitle: { fontSize: 18, fontFamily: 'Inter_900Black', color: '#2A2A2A', marginBottom: 8 },
-  uploadSubtitle: { fontSize: 13, fontFamily: 'Inter_500Medium', color: '#8B5A2B', textAlign: 'center', marginBottom: 24 },
-  uploadBtnRow: { flexDirection: 'row', gap: 12, marginBottom: 12 },
-  browseBtn: {
+  headerTitle: {
+    fontSize: 21,
+    fontWeight: '700',
+    fontFamily: FONTS.title,
+    color: '#0F172A',
+    letterSpacing: -0.3,
+  },
+  headerSubtitle: {
+    fontSize: 12,
+    fontWeight: '400',
+    fontFamily: FONTS.ui,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  vaultHeaderPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#D1C8B8',
+    gap: 5,
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    borderWidth: 1.2,
+    borderColor: 'rgba(186, 230, 253, 0.8)',
+    paddingHorizontal: 11,
+    paddingVertical: 6.5,
+    borderRadius: 20,
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+  },
+  vaultHeaderPillText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    fontFamily: FONTS.ui,
+    color: '#0284C7',
+    letterSpacing: -0.2,
+  },
+  scroll: {
     paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 12,
+    paddingBottom: 40,
   },
-  browseBtnText: { fontSize: 14, fontFamily: 'Inter_700Bold', color: '#2A2A2A' },
-  textNoteBtn: {
+
+  // ─── STORAGE CARD ───
+  storageCard: {
+    borderRadius: 24,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1.2,
+    borderColor: 'rgba(255, 255, 255, 0.95)',
+    overflow: 'hidden',
+    shadowColor: '#38BDF8',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.10,
+    shadowRadius: 16,
+    elevation: 3,
+  },
+  storageHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#F97316',
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 12,
-  },
-  textNoteBtnText: { fontSize: 14, fontFamily: 'Inter_700Bold', color: '#fff' },
-  stagedSection: { marginTop: 8 },
-  stagedHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
-  stagedTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  stagedTitle: { fontSize: 18, fontFamily: 'Inter_900Black', color: '#2A2A2A' },
-  clearAllText: { fontSize: 11, fontFamily: 'Inter_700Bold', color: '#A89F91', letterSpacing: 0.5 },
-  fileCard: {
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#E5E0D8',
-    borderRadius: 18,
-    padding: 16,
+    justifyContent: 'space-between',
     marginBottom: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 2,
   },
-  fileCardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
-  fileInfoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, paddingRight: 8 },
-  fileIconBox: { width: 42, height: 42, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  fileName: { fontSize: 14, fontFamily: 'Inter_700Bold', color: '#2A2A2A' },
-  fileSize: { fontSize: 11, fontFamily: 'Inter_500Medium', color: 'rgba(139,90,43,0.6)', marginTop: 2 },
-  feedBtn: {
+  storageHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  storageIconBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(2, 132, 199, 0.10)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  storageTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    fontFamily: FONTS.title,
+    color: '#0F172A',
+    letterSpacing: -0.2,
+  },
+  storageSubtitle: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    fontFamily: FONTS.ui,
+    color: '#64748B',
+    marginTop: 1,
+  },
+  storageHeaderRight: {
+    alignItems: 'flex-end',
+    gap: 4,
+  },
+  storageCapacityNumbers: {
+    fontSize: 13,
+    fontWeight: '700',
+    fontFamily: FONTS.ui,
+    color: '#0284C7',
+    fontVariant: ['tabular-nums'],
+  },
+  storageCapacityTotal: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#64748B',
+  },
+  storagePercentBadge: {
+    backgroundColor: 'rgba(2, 132, 199, 0.10)',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  storagePercentText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    fontFamily: FONTS.ui,
+    color: '#0284C7',
+    fontVariant: ['tabular-nums'],
+  },
+  progressTrack: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: 'rgba(226, 232, 240, 0.8)',
+    overflow: 'hidden',
+    marginBottom: 10,
+  },
+  progressBar: {
+    height: '100%',
+    borderRadius: 3,
+  },
+  storageFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  storageFeaturePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  storageFeatureText: {
+    fontSize: 11,
+    fontWeight: '600',
+    fontFamily: FONTS.ui,
+    color: '#0284C7',
+  },
+  storageLimitHint: {
+    fontSize: 11,
+    fontWeight: '500',
+    fontFamily: FONTS.ui,
+    color: '#94A3B8',
+  },
+
+  // ─── HERO UPLOAD CENTER ───
+  heroCard: {
+    borderRadius: 28,
+    padding: 22,
+    marginBottom: 16,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.95)',
+    overflow: 'hidden',
+    alignItems: 'center',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.12,
+    shadowRadius: 22,
+    elevation: 4,
+  },
+  heroIconOuter: {
+    width: 66,
+    height: 66,
+    borderRadius: 33,
+    backgroundColor: 'rgba(2, 132, 199, 0.08)',
+    borderWidth: 1.2,
+    borderColor: 'rgba(56, 189, 248, 0.3)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  heroIconInner: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  heroTitle: {
+    fontSize: 19,
+    fontWeight: '700',
+    fontFamily: FONTS.title,
+    color: '#0F172A',
+    letterSpacing: -0.4,
+    marginBottom: 6,
+    textAlign: 'center',
+  },
+  heroSubtitle: {
+    fontSize: 13,
+    lineHeight: 18.5,
+    fontWeight: '400',
+    fontFamily: FONTS.ui,
+    color: '#64748B',
+    textAlign: 'center',
+    marginBottom: 18,
+    paddingHorizontal: 8,
+  },
+  primaryUploadBtn: {
+    width: '100%',
+    height: 50,
+    borderRadius: 25,
+    overflow: 'hidden',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.28,
+    shadowRadius: 12,
+    elevation: 4,
+    marginBottom: 14,
+  },
+  primaryUploadBtnContent: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    backgroundColor: '#EEF9F0',
+    gap: 10,
+    paddingHorizontal: 20,
+  },
+  primaryUploadBtnText: {
+    fontSize: 14.5,
+    fontWeight: '700',
+    fontFamily: FONTS.ui,
+    color: '#FFFFFF',
+    letterSpacing: -0.2,
+  },
+  formatPillsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 10,
+  },
+  formatBadge: {
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
     borderWidth: 1,
-    borderColor: '#D1E8D5',
-    paddingVertical: 12,
+    borderColor: 'rgba(186, 230, 253, 0.7)',
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: 6,
+  },
+  formatBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    fontFamily: FONTS.ui,
+    color: '#0284C7',
+  },
+  formatDot: {
+    fontSize: 10,
+    color: '#94A3B8',
+  },
+  formatHintText: {
+    fontSize: 11,
+    fontWeight: '500',
+    fontFamily: FONTS.ui,
+    color: '#64748B',
+  },
+  stageManualLink: {
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+  },
+  stageManualLinkText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    fontFamily: FONTS.ui,
+    color: '#0284C7',
+  },
+
+  // ─── COMPANION BENTO ROW ───
+  companionRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 18,
+  },
+  companionCard: {
+    flex: 1,
+    borderRadius: 22,
+    padding: 16,
+    borderWidth: 1.2,
+    borderColor: 'rgba(255, 255, 255, 0.95)',
+    overflow: 'hidden',
+    shadowColor: '#38BDF8',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.10,
+    shadowRadius: 14,
+    elevation: 2,
+    justifyContent: 'space-between',
+    minHeight: 140,
+  },
+  companionTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  companionIconBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  companionTag: {
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.95)',
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: 8,
+  },
+  companionTagText: {
+    fontSize: 10,
+    fontWeight: '700',
+    fontFamily: FONTS.ui,
+  },
+  companionTitle: {
+    fontSize: 14.5,
+    fontWeight: '700',
+    fontFamily: FONTS.title,
+    color: '#0F172A',
+    letterSpacing: -0.3,
+    marginBottom: 2,
+  },
+  companionSubtitle: {
+    fontSize: 11.5,
+    fontWeight: '400',
+    fontFamily: FONTS.ui,
+    color: '#64748B',
+    lineHeight: 15,
+    marginBottom: 10,
+  },
+  companionActionPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: 'rgba(255, 255, 255, 0.88)',
+    borderWidth: 1,
+    borderColor: 'rgba(186, 230, 253, 0.7)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: 12,
   },
-  feedBtnText: { fontSize: 13, fontFamily: 'Inter_700Bold', color: '#2E4A35' },
+  companionActionText: {
+    fontSize: 11,
+    fontWeight: '700',
+    fontFamily: FONTS.ui,
+    color: '#0284C7',
+  },
+
+  // ─── STAGED DOCUMENTS QUEUE ───
+  stagedSection: {
+    marginTop: 6,
+    marginBottom: 16,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  sectionTitle: {
+    fontSize: 16.5,
+    fontWeight: '700',
+    fontFamily: FONTS.title,
+    color: '#0F172A',
+    letterSpacing: -0.3,
+  },
+  sectionSubtitle: {
+    fontSize: 12,
+    fontWeight: '400',
+    fontFamily: FONTS.ui,
+    color: '#64748B',
+    marginTop: 1,
+  },
+  clearAllText: {
+    fontSize: 11,
+    fontWeight: '700',
+    fontFamily: FONTS.ui,
+    color: '#DC2626',
+    letterSpacing: 0.5,
+  },
+  miniSearchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    borderWidth: 1,
+    borderColor: 'rgba(186, 230, 253, 0.7)',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    height: 38,
+    marginBottom: 12,
+  },
+  miniSearchInput: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: FONTS.ui,
+    color: '#0F172A',
+  },
+  noteCard: {
+    borderRadius: 20,
+    marginBottom: 12,
+    borderWidth: 1.2,
+    borderColor: 'rgba(255, 255, 255, 0.95)',
+    overflow: 'hidden',
+    shadowColor: '#38BDF8',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.08,
+    shadowRadius: 14,
+    elevation: 2,
+  },
+  noteCardContent: {
+    padding: 14,
+  },
+  noteCardTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  fileTypeIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  noteTitle: {
+    fontFamily: FONTS.title,
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: '#0F172A',
+    letterSpacing: -0.2,
+    marginBottom: 2,
+  },
+  noteSnippet: {
+    fontFamily: FONTS.ui,
+    fontSize: 11.5,
+    color: '#64748B',
+  },
+  deleteBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+    borderWidth: 1,
+    borderColor: 'rgba(226, 232, 240, 0.8)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  noteCardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 10,
+    marginTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(226, 232, 240, 0.65)',
+  },
+  noteStatusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  dotIndicator: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  noteStatusText: {
+    fontSize: 11,
+    fontWeight: '600',
+    fontFamily: FONTS.ui,
+    color: '#64748B',
+  },
+  feedActionPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    borderWidth: 1,
+    borderColor: 'rgba(186, 230, 253, 0.8)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+  },
+  feedActionPillText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    fontFamily: FONTS.ui,
+    color: '#0284C7',
+  },
+
+  // ─── SECURITY BANNER ───
+  securityBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: 'rgba(240, 249, 255, 0.75)',
+    borderWidth: 1,
+    borderColor: 'rgba(186, 230, 253, 0.6)',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 16,
+    marginTop: 4,
+  },
+  securityBannerText: {
+    flex: 1,
+    fontSize: 11.5,
+    lineHeight: 16,
+    fontFamily: FONTS.ui,
+    color: '#475569',
+  },
+
+  // ─── MODALS ───
   modalOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: 'transparent',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
     zIndex: 99,
   },
   modalWrap: {
-    backgroundColor: '#fff',
-    borderRadius: 24,
     width: '100%',
     maxHeight: '85%',
-    borderWidth: 1,
-    borderColor: '#D1C8B8',
+  },
+  modalGlassCard: {
+    borderRadius: 24,
+    borderWidth: 1.2,
+    borderColor: 'rgba(255, 255, 255, 0.95)',
     overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.15,
+    shadowRadius: 24,
+    elevation: 8,
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 20,
+    padding: 18,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E0D8',
-    backgroundColor: '#FDFCFB',
+    borderBottomColor: 'rgba(226, 232, 240, 0.7)',
   },
-  modalTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  modalTitleText: { fontSize: 18, fontFamily: 'Inter_900Black', color: '#2A2A2A' },
-  modalBody: { padding: 20 },
-  inputLabel: { fontSize: 11, fontFamily: 'Inter_900Black', color: '#8B5A2B', letterSpacing: 0.5, marginBottom: 8 },
+  modalTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  modalIconCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(224, 242, 254, 0.9)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalTitleText: {
+    fontSize: 17,
+    fontFamily: FONTS.title,
+    fontWeight: '700',
+    color: '#0F172A',
+    letterSpacing: -0.3,
+  },
+  modalCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(241, 245, 249, 0.9)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalBody: {
+    padding: 18,
+  },
+  inputLabel: {
+    fontSize: 11,
+    fontFamily: FONTS.ui,
+    fontWeight: '700',
+    color: '#0284C7',
+    letterSpacing: 0.5,
+    marginBottom: 8,
+    textTransform: 'uppercase',
+  },
   textInput: {
-    backgroundColor: '#F3EFE9',
-    borderWidth: 1,
-    borderColor: '#E5E0D8',
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    borderWidth: 1.2,
+    borderColor: 'rgba(203, 213, 225, 0.8)',
     borderRadius: 14,
     paddingHorizontal: 16,
     paddingVertical: 12,
     fontSize: 14,
-    fontFamily: 'Inter_600SemiBold',
-    color: '#2A2A2A',
+    fontFamily: FONTS.ui,
+    color: '#0F172A',
     marginBottom: 16,
   },
-  textArea: { height: 160, textAlignVertical: 'top' },
+  textArea: {
+    height: 150,
+    textAlignVertical: 'top',
+  },
   previewBox: {
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#E5E0D8',
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    borderWidth: 1.2,
+    borderColor: 'rgba(203, 213, 225, 0.8)',
     borderRadius: 14,
     padding: 16,
-    minHeight: 160,
-    maxHeight: 240,
+    minHeight: 150,
+    maxHeight: 220,
     marginBottom: 16,
   },
-  tabRow: {
+  tabSegmentTrack: {
     flexDirection: 'row',
     gap: 8,
-    marginBottom: 12,
-    backgroundColor: '#F3EFE9',
+    marginBottom: 14,
+    backgroundColor: 'rgba(241, 245, 249, 0.85)',
     padding: 4,
-    borderRadius: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(226, 232, 240, 0.8)',
   },
-  tabBtn: {
+  tabSegmentBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
@@ -832,80 +1886,159 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 10,
   },
-  tabBtnActive: {
-    backgroundColor: '#fff',
+  tabSegmentBtnActive: {
+    backgroundColor: '#FFFFFF',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
   },
-  tabBtnText: {
-    fontSize: 12,
-    fontFamily: 'Inter_600SemiBold',
-    color: '#8B5A2B',
+  tabSegmentText: {
+    fontSize: 12.5,
+    fontFamily: FONTS.ui,
+    fontWeight: '600',
+    color: '#64748B',
   },
-  tabBtnTextActive: {
-    fontFamily: 'Inter_700Bold',
-    color: '#F97316',
+  tabSegmentTextActive: {
+    color: '#0284C7',
+    fontWeight: '700',
   },
-  helperText: { fontSize: 11, fontFamily: 'Inter_500Medium', color: '#A89F91', marginTop: -10, marginBottom: 16 },
+  helperText: {
+    fontSize: 11,
+    fontFamily: FONTS.ui,
+    color: '#64748B',
+    marginTop: -10,
+    marginBottom: 16,
+  },
   activeFileBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#FDF4ED',
-    borderWidth: 1,
-    borderColor: 'rgba(249,115,22,0.2)',
-    padding: 12,
-    borderRadius: 12,
+    gap: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    borderWidth: 1.2,
+    borderColor: 'rgba(186, 230, 253, 0.8)',
+    padding: 14,
+    borderRadius: 16,
     marginBottom: 16,
   },
-  activeFileName: { fontSize: 13, fontFamily: 'Inter_700Bold', color: '#8B5A2B', flex: 1 },
-  subjectScroll: { flexDirection: 'row', marginBottom: 20 },
+  activeFileIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: 'rgba(224, 242, 254, 0.9)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  activeFileName: {
+    fontSize: 13.5,
+    fontFamily: FONTS.ui,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  activeFileSize: {
+    fontSize: 11.5,
+    fontFamily: FONTS.ui,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  subjectScroll: {
+    flexDirection: 'row',
+    marginBottom: 20,
+  },
   subjectPill: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingHorizontal: 15,
+    paddingVertical: 9,
     borderRadius: 12,
-    backgroundColor: '#F3EFE9',
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
     borderWidth: 1,
-    borderColor: '#E5E0D8',
-    marginRight: 8,
+    borderColor: 'rgba(203, 213, 225, 0.8)',
+    overflow: 'hidden',
   },
-  subjectPillActive: { backgroundColor: '#F97316', borderColor: '#F97316' },
-  subjectPillText: { fontSize: 13, fontFamily: 'Inter_600SemiBold', color: '#2A2A2A' },
-  subjectPillTextActive: { color: '#fff', fontFamily: 'Inter_700Bold' },
-  modalActions: { flexDirection: 'row', gap: 12, marginTop: 8 },
-  cancelBtn: {
+  subjectPillActive: {
+    borderColor: '#0284C7',
+  },
+  subjectPillText: {
+    fontSize: 12.5,
+    fontFamily: FONTS.ui,
+    fontWeight: '600',
+    color: '#334155',
+  },
+  subjectPillTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 8,
+    marginBottom: 10,
+  },
+  cancelModalBtn: {
     flex: 1,
-    paddingVertical: 14,
+    paddingVertical: 13,
     borderRadius: 14,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    borderWidth: 1.2,
+    borderColor: 'rgba(203, 213, 225, 0.8)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cancelBtnText: { fontSize: 14, fontFamily: 'Inter_700Bold', color: '#64748B' },
-  actionBtn: {
+  cancelModalBtnText: {
+    fontSize: 13.5,
+    fontFamily: FONTS.ui,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  actionModalBtn: {
     flex: 2,
-    paddingVertical: 14,
+    paddingVertical: 13,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.18,
+    shadowRadius: 10,
+    elevation: 3,
   },
-  actionBtnText: { fontSize: 14, fontFamily: 'Inter_700Bold', color: '#fff' },
-  successBox: { padding: 32, alignItems: 'center', justifyContent: 'center' },
-  successIconBox: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: '#EEF9F0',
-    borderWidth: 4,
-    borderColor: '#D1E8D5',
+  actionModalBtnText: {
+    fontSize: 13.5,
+    fontFamily: FONTS.ui,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  successBox: {
+    padding: 32,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
   },
-  successTitle: { fontSize: 20, fontFamily: 'Inter_900Black', color: '#2E4A35', marginBottom: 6 },
-  successSubtitle: { fontSize: 13, fontFamily: 'Inter_500Medium', color: '#4E7658' },
+  successIconBox: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+    overflow: 'hidden',
+    shadowColor: '#10B981',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+  },
+  successTitle: {
+    fontSize: 19,
+    fontFamily: FONTS.title,
+    fontWeight: '700',
+    color: '#065F46',
+    marginBottom: 6,
+    letterSpacing: -0.3,
+  },
+  successSubtitle: {
+    fontSize: 13,
+    fontFamily: FONTS.ui,
+    color: '#047857',
+    textAlign: 'center',
+    lineHeight: 18,
+  },
 });

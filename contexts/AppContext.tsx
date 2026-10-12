@@ -82,6 +82,8 @@ export type TrackerNote = {
   isStarred: boolean;
   imageUri?: string;
   sourceUrl?: string;
+  fileUrl?: string;
+  type?: string;
   createdAt: number;
   cloudId?: string;
   isStaged?: boolean;
@@ -92,6 +94,9 @@ export type TrackerNote = {
   ignoredUpdateIds?: string[];
   isExtracting?: boolean;
   jobId?: string;
+  isMerged?: boolean;
+  lastMergedTimestamp?: number;
+  lastIgnoredTimestamp?: number;
 };
 
 export type SavedArticle = {
